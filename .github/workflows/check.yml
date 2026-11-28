@@ -27,3 +27,6 @@ jobs:
             jq -e --arg r "$GITHUB_REPOSITORY" --arg b "$HOST_BRANCH" '.repository == $r and .base == $b' .chrono-harness/pr.json
             mise exec -- chrono-pr pr-reminders
           fi
+      - name: Prove and compare the first-setup policy
+        if: github.repository == 'chrono-harness/chrono-harness-template'
+        run: sh .chrono-harness/verification/check.sh
