@@ -1,0 +1,14 @@
+{
+  "name": "chrono-app-api",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "dev": "node --watch src/server.mjs",
+    "test": "node --test test/api.test.mjs"
+  },
+  "dependencies": {
+    "jose": "6.2.18"
+  }
+}

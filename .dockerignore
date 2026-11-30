@@ -1,0 +1,11 @@
+**
+!api/
+!api/package*.json
+!api/src/
+!api/src/**
+!app.config.json
+!web/
+!web/**
+web/node_modules/
+web/dist/
+web/.env*
