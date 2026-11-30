@@ -3,9 +3,12 @@ import { ArrowLeft, ArrowUpRight, BookOpen, Braces, KeyRound, LogIn, LogOut, Net
 import { authNotice, requestSession } from './account'
 import type { BrowserSession } from './account'
 
-const templateApiDocs = 'https://github.com/ChronoAIProject/chrono-app-template/blob/HEAD/api/'
+import { messages, docsUrl } from './messages'
+import type { Locale } from './locale'
 
-export function Account({ appName }: { appName?: string }) {
+export function Account({ appName, locale }: { appName?: string; locale: Locale }) {
+  const copy = messages(locale, 'account')
+  const displayName = appName || copy.appFallback
   const [session, setSession] = useState<BrowserSession | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [leaving, setLeaving] = useState(false)
@@ -24,8 +27,8 @@ export function Account({ appName }: { appName?: string }) {
     const controller = new AbortController()
     requestSession('session', controller.signal)
       .then(next => { if (!controller.signal.aborted) setSession(next) })
-      .catch(cause => {
-        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'The session API is unavailable.')
+      .catch(() => {
+        if (!controller.signal.aborted) setError('sessionError')
       })
     function refreshRestoredPage(event: PageTransitionEvent) {
       if (event.persisted) {
@@ -46,49 +49,49 @@ export function Account({ appName }: { appName?: string }) {
     setNotice('')
     try {
       setSession(await requestSession('logout'))
-      setNotice('Signed out of this app.')
+      setNotice('signedOut')
     } catch {
       setSession(null)
-      setError('Sign-out could not be confirmed. Check your session before trying again.')
+      setError('logoutError')
     } finally {
       setLeaving(false)
     }
   }
 
   return <main className="shell account">
-    <a className="back-link" href="#"><ArrowLeft size={13} /> Overview</a>
-    <h1>NyxID account</h1>
-    {notice && <p className="notice" role="status">{notice}</p>}
+    <a className="back-link" href="#"><ArrowLeft size={13} /> {copy.overview}</a>
+    <h1>{copy.title}</h1>
+    {notice && <p className="notice" role="status">{copy[notice]}</p>}
     <div className="account-grid">
       <section className="account-card" aria-labelledby="browser-heading">
         <span className="resource-icon tone-violet"><KeyRound size={20} /></span>
-        <h2 id="browser-heading">Browser session</h2>
+        <h2 id="browser-heading">{copy.session}</h2>
         {error ? <>
-          <p role="alert">{error}</p>
-          <button className="secondary-button" onClick={() => { setError(''); setAttempt(attempt + 1) }}><RefreshCw size={15} /> Check session</button>
-        </> : !session ? <p role="status">Checking your session…</p>
+          <p role="alert">{copy[error]}</p>
+          <button className="secondary-button" onClick={() => { setError(''); setAttempt(attempt + 1) }}><RefreshCw size={15} /> {copy.check}</button>
+        </> : !session ? <p role="status">{copy.checking}</p>
         : session.user ? <>
-          <p>Signed in to {appName || 'this app'}.</p>
+          <p>{copy.signedIn.replace('{appName}', () => displayName)}</p>
           <dl className="account-details">
-            {session.user.name && <><dt>Name</dt><dd>{session.user.name}</dd></>}
-            <dt>Account ID</dt><dd><code>{session.user.subject}</code></dd>
+            {session.user.name && <><dt>{copy.name}</dt><dd>{session.user.name}</dd></>}
+            <dt>{copy.accountId}</dt><dd><code>{session.user.subject}</code></dd>
           </dl>
-          <button disabled={leaving} className="secondary-button" onClick={logout}><LogOut size={15} />{leaving ? 'Signing out…' : 'Sign out'}</button>
+          <button disabled={leaving} className="secondary-button" onClick={logout}><LogOut size={15} />{leaving ? copy.signingOut : copy.signOut}</button>
         </> : session.enabled ? <>
-          <p>Sign in to {appName || 'this app'} with your NyxID account.</p>
-          <a className="primary-button" href="/api/auth/nyxid/login"><LogIn size={15} /> Sign in with NyxID</a>
+          <p>{copy.signInDescription.replace('{appName}', () => displayName)}</p>
+          <a className="primary-button" href={'/api/auth/nyxid/login?' + new URLSearchParams({ lang: locale })}><LogIn size={15} /> {copy.signIn}</a>
         </> : <>
-          <p>Browser sign-in is disabled. App owners can enable it by registering an OAuth client for this deployment.</p>
-          <a className="secondary-button" href={templateApiDocs + 'oauth.md'} target="_blank" rel="noreferrer">Set up browser sign-in <ArrowUpRight size={14} /></a>
+          <p>{copy.disabled}</p>
+          <a className="secondary-button" href={docsUrl('api/oauth.md', locale)} target="_blank" rel="noreferrer">{copy.setup} <ArrowUpRight size={14} /></a>
         </>}
       </section>
       <section className="account-card" aria-labelledby="registration-heading">
         <span className="resource-icon tone-blue"><Network size={20} /></span>
-        <h2 id="registration-heading">Service registration</h2>
-        <p>Register this app’s API as a NyxID service so authorized agents can call it.</p>
+        <h2 id="registration-heading">{copy.registration}</h2>
+        <p>{copy.registrationDescription}</p>
         <div className="account-links">
-          <a href="/api/openapi.json" target="_blank" rel="noreferrer"><Braces size={16} /> OpenAPI specification <ArrowUpRight size={14} /></a>
-          <a href={templateApiDocs + 'README.md'} target="_blank" rel="noreferrer"><BookOpen size={16} /> Service registration guide <ArrowUpRight size={14} /></a>
+          <a href="/api/openapi.json" target="_blank" rel="noreferrer"><Braces size={16} /> {copy.openapi} <ArrowUpRight size={14} /></a>
+          <a href="#identity"><BookOpen size={16} /> {copy.guide}</a>
         </div>
       </section>
     </div>

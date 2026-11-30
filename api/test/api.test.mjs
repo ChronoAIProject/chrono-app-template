@@ -37,8 +37,8 @@ async function listen(t, env, fetchJwks = async (url) => {
 }
 
 test('config accepts every preset and rejects malformed or unsupported defaults', () => {
-  for (const theme of ['nyx', 'cma']) {
-    for (const layout of ['workspace', 'gallery', 'focus']) {
+  for (const theme of ['nyx', 'cma', 'chronoai']) {
+    for (const layout of ['workspace', 'gallery', 'focus', 'corporate']) {
       assert.deepEqual(validateConfig({ name: '  示例  ', theme, layout }), { name: '示例', theme, layout });
     }
   }
@@ -50,7 +50,7 @@ test('config accepts every preset and rejects malformed or unsupported defaults'
 
 test('public app and health work without NyxID, identity fails closed', async t => {
   const read = await listen(t, {});
-  assert.deepEqual(await (await read('/api/app')).json(), sample);
+  assert.deepEqual(await (await read('/api/app')).json(), { ...sample, assistant: true });
   assert.deepEqual(await (await read('/api/healthz')).json(), { status: 'ok' });
   assert.equal((await read('/api/v1/me')).status, 503);
   assert.equal((await read('/api/app/subpath')).status, 404);
@@ -59,6 +59,16 @@ test('public app and health work without NyxID, identity fails closed', async t 
   assert.ok(post.headers.get('allow').includes('GET'));
   assert.throws(() => createApi(sample, { NYXID_SERVICE_ID: 'only-one' }), /NYXID_/);
   assert.throws(() => createApi(sample, { ...settings, NYXID_JWKS_URL: 'http://public.example/jwks' }), /NYXID_JWKS_URL/);
+});
+
+test('Assistant can be enabled or disabled with an explicit deployment override', async t => {
+  for (const value of ['true', 'false']) {
+    const read = await listen(t, { NYX_ASSISTANT_ENABLED: value });
+    assert.equal((await (await read('/api/app')).json()).assistant, value === 'true');
+  }
+  for (const invalid of ['', 'off', ' true']) {
+    assert.throws(() => createApi(sample, { NYX_ASSISTANT_ENABLED: invalid }), /NYX_ASSISTANT_ENABLED/);
+  }
 });
 
 test('one proxy assertion yields exactly one subject even on concurrent requests', async t => {

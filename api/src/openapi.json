@@ -42,12 +42,12 @@
     "schemas": {
       "AppConfig": {
         "type": "object",
-        "required": ["name", "layout", "theme"],
+        "required": ["name", "layout", "theme", "assistant"],
         "properties": {
           "name": { "type": "string", "minLength": 1, "maxLength": 80 },
-          "layout": { "type": "string", "enum": ["workspace", "gallery", "focus"] },
-          "theme": { "type": "string", "enum": ["nyx", "cma"] },
-          "assistant": { "type": "boolean", "description": "Enable the optional Nyx Assistant widget" }
+          "layout": { "type": "string", "enum": ["workspace", "gallery", "focus", "corporate"] },
+          "theme": { "type": "string", "enum": ["nyx", "cma", "chronoai"] },
+          "assistant": { "type": "boolean", "default": true, "description": "Whether the Nyx Assistant widget is enabled for this deployment" }
         }
       },
       "Identity": {

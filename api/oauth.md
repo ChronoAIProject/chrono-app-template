@@ -1,10 +1,12 @@
-# 让访客使用 NyxID 登录
+# Sign visitors in with NyxID
 
-示例站的 **Account → Sign in with NyxID** 使用 OpenID Connect 授权码流程。登录成功后，页面显示 NyxID 确认的用户身份。部署自己的应用时，使用自己的 OAuth 客户端；Agent 经代理调用 API 的连接另按[服务注册指南](README.md)登记。
+**English** · [简体中文](oauth.zh.md)
 
-## 注册 OAuth 客户端
+**Account → Sign in with NyxID** uses OpenID Connect's authorization code flow. After sign-in the page shows the user identity NyxID confirmed. Each deployment registers its own OAuth client. Agents calling the API through NyxID use a separately registered connection. [API registration](README.md)
 
-将 `APP_URL` 设为 chrono-cd 返回的 HTTPS 站点根地址，末尾去掉斜杠。组织应用在下面的注册命令加入 `--org <自己的组织 UUID>`。已登录 NyxID 的终端可以使用以下命令。请在同一个 Bash 会话中执行本页命令，以便临时目录及变量继续有效。
+## Register an OAuth client
+
+Set `APP_URL` to the HTTPS site origin returned by chrono-cd, without the trailing slash. For an organization app add `--org <your organization UUID>` to the registration command. Sign in to the NyxID CLI and use the same Bash session for the commands on this page so the variables and temporary directory stay available.
 
 ```bash
 set +x
@@ -15,11 +17,11 @@ nyxid developer-app create --name 'My Nyx app' --client-type confidential \
   --delegation-scopes '' --broker-capability false --terminal --output json > "$oauth_dir/client.json"
 ```
 
-`id` 是公开的客户端 ID，`client_secret` 只交给 API。官方 NyxID 提供 S256 PKCE、RS256 签名和 `client_secret_post`。自托管 NyxID 可通过 API 环境变量 `NYXID_OAUTH_DISCOVERY_URL` 指向其 HTTPS OIDC 发现文档。
+`id` is the public client ID. Store the `client_secret` with the API. The official NyxID provider supports S256 PKCE, RS256 signatures and `client_secret_post`. For a self-hosted NyxID instance, set `NYXID_OAUTH_DISCOVERY_URL` on the API to its HTTPS discovery document.
 
-## 配置 chrono-cd
+## Configure chrono-cd
 
-设好自己的 `CD_PROJECT`、`CD_APP`、`API_SERVICE`（创建工件中路由为 `/api` 的服务名），组织应用再设置 `CD_ORG`。在 API 服务存入两项密钥，然后将公开配置和密钥名称加入规格。下例读取当前 generation 和完整密钥名称，保留已有配置。
+Set `CD_PROJECT`, `CD_APP` and `API_SERVICE` to your deployment values. The API service is the one with route `/api` in the create artifact. Set `CD_ORG` for an organization app. The following commands store two secrets, read the current generation and secret names, then merge the client's public configuration and declarations into the service spec.
 
 ```bash
 (
@@ -43,6 +45,6 @@ nyxid developer-app create --name 'My Nyx app' --client-type confidential \
 )
 ```
 
-将需要留存的密钥移入自己的密钥管理器，然后删除本次临时文件。更换 Cookie 密钥会使既有网页会话失效。若仓库已启用自动部署，按[更新部署 Key 权限](../infra/chrono-cd/credentials.md)从新规格刷新受限权限。
+Move the secrets you need to keep to your secrets manager, then remove the temporary files. Rotating the cookie key invalidates existing browser sessions. If CI/CD is enabled, refresh the deployment credential's scope against the new spec. [Deployment credential scope](../infra/chrono-cd/credentials.md)
 
-打开 `/#account` 完成授权，确认页面出现账号并尝试 **Sign out**。API 验证 state、nonce 和签名，只把应用所需的主体和可用的姓名写入加密的 HttpOnly Cookie。会话最长一小时，同时受 ID token 到期时间限制。退出操作清除此浏览器的本站会话。只在本地开发时，`PUBLIC_BASE_URL` 可用 `http://localhost:5173`；须在测试客户端登记完全相同的回调地址。
+Open `/en/#account`, complete sign-in, check the displayed account, then choose **Sign out**. The API verifies state, nonce and signature, and stores the subject and available display name in an encrypted HttpOnly cookie. Sessions last up to one hour, bounded by the ID token expiry. Signing out clears the site's session for that browser. Local development can use `PUBLIC_BASE_URL=http://localhost:5173` with the exact corresponding callback registered on a test client.

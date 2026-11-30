@@ -6,9 +6,9 @@ import type { AppConfig } from './config.ts'
 const base: AppConfig = { name: 'Fixture', layout: 'workspace', theme: 'nyx' }
 const draft: AppConfig = { name: 'Studio', layout: 'gallery', theme: 'cma' }
 
-test('six supported layout and palette pairs survive export', () => {
-  for (const layout of ['workspace', 'gallery', 'focus'] as const) {
-    for (const theme of ['nyx', 'cma'] as const) {
+test('all supported layout and palette pairs survive export', () => {
+  for (const layout of ['workspace', 'gallery', 'focus', 'corporate'] as const) {
+    for (const theme of ['nyx', 'cma', 'chronoai'] as const) {
       const chosen = { ...base, layout, theme }
       assert.ok(isAppConfig(chosen))
       assert.deepEqual(JSON.parse(configFile(chosen)), chosen)

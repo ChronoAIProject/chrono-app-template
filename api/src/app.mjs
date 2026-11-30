@@ -11,17 +11,19 @@ export function validateConfig(value) {
     throw new Error('app.config.json requires a name of 1–80 characters without control characters');
   }
   if (!fields.layout.enum.includes(value.layout)) {
-    throw new Error('app.config.json layout must be workspace, gallery or focus');
+    throw new Error('app.config.json layout must be one of ' + fields.layout.enum.join(', '));
   }
   if (!fields.theme.enum.includes(value.theme)) {
-    throw new Error('app.config.json theme must be nyx or cma');
+    throw new Error('app.config.json theme must be one of ' + fields.theme.enum.join(', '));
   }
   return { name: name.trim(), layout: value.layout, theme: value.theme };
 }
 
 export function createApi(config, env, fetchJwks, fetchOidc) {
   const app = validateConfig(config);
-  if (env.NYX_ASSISTANT_ENABLED === 'true') app.assistant = true;
+  const assistant = env.NYX_ASSISTANT_ENABLED ?? 'true';
+  if (!['true', 'false'].includes(assistant)) throw new Error('NYX_ASSISTANT_ENABLED must be true or false');
+  app.assistant = assistant === 'true';
   const specification = { ...openapi, info: { ...openapi.info, title: app.name } };
   const verify = identityVerifier(env, fetchJwks);
   const browser = browserAuth(env, fetchOidc);
