@@ -2,25 +2,27 @@
 
 应用上线后，Agent 可以通过 NyxID 读取应用配置和当前调用者的身份。服务在 `GET /api/openapi.json` 发布这两个操作。新增业务接口时，在同一提交中更新路由和操作说明。[HTTP 路由](src/app.mjs) · [OpenAPI 定义](src/openapi.json)
 
+需要让访客在网页上登录，见[浏览器 OAuth 客户端配置](oauth.md)。
+
 ## 登记自己的连接
 
-从 chrono-cd 部署响应的 `url` 复制应用根地址到 `APP_URL`，去掉末尾的斜杠。为自己的连接选一个 `SERVICE_SLUG`。在已登录的终端执行以下命令，组织连接在添加命令末尾加 `--org <组织 UUID>`。[部署步骤](../infra/chrono-cd/README.md)
+从 chrono-cd 部署响应的 `url` 复制应用根地址到 `APP_URL`，去掉末尾的斜杠。为自己的连接选一个 `SERVICE_SLUG`。先用 `nyxid service list --output json` 查找对应的 slug 和 `endpoint_url`。已有连接可以直接进入身份配置。创建组织连接时，先用 `nyxid org list --output json` 查出自己管理的组织，在添加命令末尾加 `--org <组织 UUID>`。[部署步骤](../infra/chrono-cd/README.md)
 
 ```sh
 nyxid service add --custom --slug "$SERVICE_SLUG" --label "$SERVICE_SLUG" \
   --endpoint-url "$APP_URL" --openapi-spec-url "$APP_URL/api/openapi.json" \
   --auth-method none --output json
-nyxid service list --output json
+nyxid catalog endpoints "$SERVICE_SLUG" --output json
 ```
 
-在列表中找到该连接的 `id`，记为 `SERVICE_ID`。把应用的 HTTPS 根地址用作 JWT audience。
+创建响应中的 `id` 是 `SERVICE_ID`。端点列表应显示 `GET /api/app` 和 `GET /api/v1/me`。用 `nyxid proxy request "$SERVICE_SLUG" api/app --via-service "$SERVICE_ID" --output json` 核对部署的名称、布局和配色。把同一 HTTPS 应用根地址用作 JWT audience。
 
-登录创建该连接的 NyxID 网页控制台，在**控制台站点**的浏览器开发者工具中运行下面的请求。替换两处示例值。请求使用控制台当前会话调用 `PUT /api/v1/user-services/{service_id}`。成功返回 200，日志应显示该连接的 ID、`jwt` 和你填写的 audience。[NyxID 自助连接更新接口](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/handlers/user_services_handler.rs) · [控制台认证请求](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/frontend/src/lib/api-client.ts)
+在 NyxID 网页登录该连接的个人账号或所属组织的管理员账号，打开连接详情 `https://nyxid.ai/keys/<SERVICE_ID>`。CLI 0.71 没有用于设置身份传播模式和 audience 的选项。在**该控制台页面**的浏览器开发者工具中执行下面的请求，替换两处示例值。请求使用控制台当前会话调用 `PUT /api/v1/keys/{service_id}`。成功返回 200，日志应显示该连接的 ID、`jwt` 和你填写的 audience。[NyxID 自助连接更新接口](https://github.com/ChronoAIProject/NyxID/blob/898fdf245d7d5b1f0bfb3ae9a00f2e659579133e/backend/src/handlers/keys.rs) · [控制台认证请求](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/frontend/src/lib/api-client.ts)
 
 ```js
 const serviceId = '替换为该连接的 UUID';
 const audience = '替换为自己的 HTTPS 应用根地址';
-const response = await fetch('/api/v1/user-services/' + encodeURIComponent(serviceId), {
+const response = await fetch('/api/v1/keys/' + encodeURIComponent(serviceId), {
   method: 'PUT',
   credentials: 'same-origin',
   headers: { 'Content-Type': 'application/json' },

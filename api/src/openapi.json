@@ -46,7 +46,8 @@
         "properties": {
           "name": { "type": "string", "minLength": 1, "maxLength": 80 },
           "layout": { "type": "string", "enum": ["workspace", "gallery", "focus"] },
-          "theme": { "type": "string", "enum": ["nyx", "cma"] }
+          "theme": { "type": "string", "enum": ["nyx", "cma"] },
+          "assistant": { "type": "boolean", "description": "Enable the optional Nyx Assistant widget" }
         }
       },
       "Identity": {

@@ -33,6 +33,12 @@ mise run app-dev
 
 已启用连续部署的仓库只需合并 PR。默认分支检查通过后，Actions 会构建并推送两个镜像，使用该仓库的生产部署凭据更新应用，核对线上就绪副本与镜像摘要。模板示例站使用这条流程。[在下游仓库启用 CI/CD](infra/chrono-cd/README.md#启用自动部署)
 
+## 登录、服务注册与可选助手
+
+- 访客可在 **Account** 使用 NyxID 登录或退出。派生应用登记自己的 OAuth 客户端及回调地址，再将客户端密钥交给 API。[体验登录](https://chrono-app-starter-chronoai.apps.nyxid.ai/#account) · [OAuth 接入](api/oauth.md)
+- 将站点的 `/api/openapi.json` 注册为 NyxID 自定义服务，授权的 Agent 即可调用 `getAppConfig` 和 `getMyIdentity`。[注册自己的服务](api/README.md)
+- 可选助手使用 Nyx Assistant SDK v0.2.4。构建时 npm 按锁文件校验官方发行包。API 服务环境变量 `NYX_ASSISTANT_ENABLED=true` 时，网页从本站按需加载聊天挂件。省略或关闭该变量时不加载 SDK。示例站已开启文字聊天，用户在挂件内单独授权 NyxID，子凭据仅保留在本页内存。默认使用 SDK 官方转发服务。[Assistant SDK 说明](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/v0.2.4/README.md)
+
 ## 开发自己的功能
 
 | 入口 | 修改内容 |
