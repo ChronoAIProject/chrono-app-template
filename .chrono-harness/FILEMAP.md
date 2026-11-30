@@ -19,3 +19,6 @@
 | 部署检查 | `infra/chrono-cd/release.test.mjs`、`.github/workflows/deploy-check.yml` | 修改规格、发布流程或权限时，运行部署检查中登记的三个 Node 测试文件，验证目标、镜像、验收和权限边界 |
 | CD | `infra/chrono-cd/deploy.mjs`、`infra/chrono-cd/deploy.test.mjs` | production 作业消费本仓发布工件，通过受限 Key 对目标应用更新并验收实际运行的镜像；JavaScript 请求 mock 验证错误和重试行为 |
 | 凭据 | `infra/chrono-cd/scope.mjs`、`infra/chrono-cd/scope.test.mjs`、`infra/chrono-cd/credentials.md` | 派生仓维护者通过线上规格与 NyxID 操作清单生成 Key 范围，Node 测试核对精确目标；生产 Key 只放 GitHub 环境 Secret |
+| 浏览器登录 | `api/src/browser-auth.mjs`、`api/test/browser-auth.test.mjs`、`api/test/oidc-discovery.json`、`api/oauth.md` | 开发者配置客户端，访客通过登录、回调和退出管理本站会话；Node 测试验证 OIDC 响应与加密 Cookie |
+| 账号页面 | `web/src/AccountPage.tsx`、`web/src/account.ts`、`web/src/account.test.ts` | React 读取会话并呈现用户及登录入口；TypeScript 测试验证会话与异常行为 |
+| 可选助手 | `web/src/Assistant.tsx` | 仅在 /api/app 启用时由浏览器加载经完整性核对的 SDK 固定发行版；文字聊天使用用户独立授权 |

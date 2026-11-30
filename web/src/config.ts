@@ -11,12 +11,13 @@ export const themes = {
 
 export type Layout = keyof typeof layouts
 export type Theme = keyof typeof themes
-export type AppConfig = { name: string; layout: Layout; theme: Theme }
+export type AppConfig = { name: string; layout: Layout; theme: Theme; assistant?: boolean }
 
 export function isAppConfig(value: unknown): value is AppConfig {
   if (!value || typeof value !== 'object') return false
   const record = value as Record<string, unknown>
-  return typeof record.name === 'string' && record.name.trim().length > 0 &&
+  return (record.assistant === undefined || typeof record.assistant === 'boolean') &&
+    typeof record.name === 'string' && record.name.trim().length > 0 &&
     record.name === record.name.trim() && [...record.name].length <= 80 &&
     !/\p{Cc}/u.test(record.name) &&
     typeof record.layout === 'string' && Object.hasOwn(layouts, record.layout) &&

@@ -34,3 +34,10 @@ test('config validation respects Unicode names and known options', () => {
   assert.equal(isAppConfig({ ...base, layout: 'toString' }), false)
   assert.equal(isAppConfig({ ...base, theme: 'light' }), false)
 })
+
+test('site feature flags are validated and excluded from appearance exports', () => {
+  const enabled = { ...base, assistant: true }
+  assert.ok(isAppConfig(enabled))
+  assert.equal(isAppConfig({ ...base, assistant: 'true' }), false)
+  assert.deepEqual(JSON.parse(configFile(enabled)), base)
+})

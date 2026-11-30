@@ -135,6 +135,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       org: env.CD_ORG, key: env.CHRONO_CD_API_KEY,
     }, JSON.parse(readFileSync(process.argv[2], 'utf8')), { report: console.log });
     console.log(JSON.stringify(result));
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, 'url=' + result.url + '\n');
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY,
       '\n## 部署完成\n\n[' + result.app + '](' + result.url + ') · generation ' +
         result.generation + ' · revision ' + result.revision + '\n');

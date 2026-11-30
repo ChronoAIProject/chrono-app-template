@@ -2,13 +2,16 @@
   "name": "chrono-app-api",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "node src/server.mjs",
     "dev": "node --watch src/server.mjs",
-    "test": "node --test test/api.test.mjs"
+    "test": "node --test test/api.test.mjs test/browser-auth.test.mjs"
   },
   "dependencies": {
-    "jose": "6.2.18"
+    "jose": "6.2.18",
+    "openid-client": "6.9.1"
   }
 }
