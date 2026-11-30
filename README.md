@@ -34,7 +34,7 @@ Open **Discussions** to browse public threads without signing in. Sign in on the
 | Focus | A single task or reading column |
 | ChronoAI editorial (`corporate`) | A split masthead and a resource index for a company or team |
 
-Open **Interface studio** and combine a layout with **NyxID** (violet on obsidian), **Metaverse CMA** (lime on graphite) or **ChronoAI** (brand blue, black and white). Preview desktop and mobile sizes. The browser keeps the draft. Use **Export config** to replace the repository's `app.config.json`, set `name` to your app's name and commit. The next API image publishes these defaults for all visitors. [Try the studio](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#studio) · [NyxID brand guidelines](https://github.com/ChronoAIProject/Branding/blob/0d9efe7587198529bd89e9924f1db800c3192203/NyxID/README.en.md) · [ChronoAI brand guidelines](https://github.com/ChronoAIProject/Branding/tree/0d9efe7587198529bd89e9924f1db800c3192203/ChronoAI) · [CMA design tokens](https://github.com/ChronoAIProject/chrono-metaverse/blob/bc8f94b1e3408d65c59ba92bf1a87f7f923ce180/web/src/styles/design-platform.css)
+Open **Interface studio** and combine a layout with **NyxID** (violet on obsidian), **Metaverse CMA** (lime on graphite) or **ChronoAI** (brand blue, black and white). Preview desktop and mobile sizes. The browser keeps the draft. Use **Export config** to replace the repository's `app.config.json`, set `name` to your app's name and commit. The next API image publishes these defaults for all visitors. [Try the studio](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#studio)
 
 ![Interface studio showing a responsive layout preview](docs/studio.webp)
 

@@ -61,7 +61,6 @@ export function Studio({ draft, update, reset, locale }: {
             <span className="radio-mark" aria-hidden="true">{draft.theme === id && <Check size={11} />}</span>
           </label>)}
         </fieldset>
-        <p className="brand-source"><a href="https://github.com/ChronoAIProject/Branding/tree/0d9efe7587198529bd89e9924f1db800c3192203/ChronoAI" target="_blank" rel="noreferrer">{t.source} ↗</a></p>
         <button className="reset-button" onClick={() => { reset(); setNotice('restored') }}><RotateCcw size={14} /> {t.reset}</button>
       </section>
     </div>

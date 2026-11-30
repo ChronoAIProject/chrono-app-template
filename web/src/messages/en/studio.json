@@ -17,6 +17,5 @@
   "chronoai": "Brand blue, black and white",
   "reset": "Reset to app defaults",
   "restored": "Restored the defaults served by your app.",
-  "downloaded": "Place the downloaded app.config.json at the root of your repository.",
-  "source": "ChronoAI brand guidelines"
+  "downloaded": "Place the downloaded app.config.json at the root of your repository."
 }

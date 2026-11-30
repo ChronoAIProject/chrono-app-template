@@ -8,7 +8,7 @@ GitHub Actions builds and pushes separate Linux amd64 web and API images from yo
 
 1. Open **Actions → Publish Nyx app → Run workflow** in your repository and choose the branch. Supply `project` and `app`. For a personal app leave `org_id` empty. For an organization app supply its NyxID UUID and sign in as an organization admin. The first app creates its project.
 2. Open the successful run's **Summary**. Use the first command block to sign in to NyxID and download this run's `app.json` and `images.patch.json` with the GitHub CLI. You can also download **Artifacts** from the run and unzip them into the directory named in the Summary. Artifacts expire after seven days. [Install the NyxID CLI](https://github.com/ChronoAIProject/NyxID/blob/main/skills/INSTALL.md) · [GitHub CLI](https://cli.github.com/)
-3. For private GHCR packages run `nyxid connect github --scope read:packages` and connect a GitHub account with read access to both images. Public packages need no pull credential. The connected credential path requires GitHub credential forwarding on the platform. You can also supply `registry_credential` in a private local copy of the creation request. [Registry credential options](https://github.com/ChronoAIProject/chrono-cd/blob/ea32caa9df85037e598eb231cfd330cc9dca31c9/docs/protocol/api.md)
+3. For private GHCR packages run `nyxid connect github --scope read:packages` and connect a GitHub account with read access to both images. Public packages need no pull credential. The connected credential path requires GitHub credential forwarding on the platform. You can also supply `registry_credential` in a private local copy of the creation request.
 4. Run the **create** command in the Summary. It submits the full spec with `PUT` and `If-Match:0`. A `409 stale_generation` means you should check the destination. If upgrading your own existing app, run the **update images** command.
 5. Open the response's `url`. Use the Summary's status command to check `/status` for `phase: ready`, ready replicas for both services and `route.serving: true`. Read `/api/app` at the same origin to check the deployed name, layout and palette.
 
@@ -33,7 +33,7 @@ For an existing installation created before MongoDB was enabled, set `CD_APP_PAT
 )
 ```
 
-Refresh any existing deployment key's scope from the updated spec, then publish the API. Ordinary image updates retain the add-on and its data. The app view reports `addons.mongodb.database` and `provisioned_at`. The built-in rotation endpoint changes the database credential and rolls services using it. Deleting an app releases its scoped database user. The explicit deletion option `purge=true` also drops that app's data. If first creation returns a capacity-related `409 conflict`, check the platform's add-on capacity with its operator. [Deployment key scopes](credentials.md) · [chrono-cd MongoDB and application lifecycle](https://github.com/ChronoAIProject/chrono-cd/blob/ea32caa9df85037e598eb231cfd330cc9dca31c9/docs/protocol/api.md)
+Refresh any existing deployment key's scope from the updated spec, then publish the API. Ordinary image updates retain the add-on and its data. The app view reports `addons.mongodb.database` and `provisioned_at`. The built-in rotation endpoint changes the database credential and rolls services using it. Deleting an app releases its scoped database user. The explicit deletion option `purge=true` also drops that app's data. If first creation returns a capacity-related `409 conflict`, check the platform's add-on capacity with its operator. [Deployment key scopes](credentials.md)
 
 For local development, `mise run app-dev` installs MongoDB 7.0.34 and runs it on `127.0.0.1:27018` alongside the API and web processes. Local data persists in the ignored `.local/mongodb/` directory after Ctrl+C. To use an existing development database, export both `MONGODB_URI` and `MONGODB_DATABASE` before running the same command.
 
@@ -57,7 +57,7 @@ For a manual update choose the same project, app and organization in **Publish N
 
 After an automatic apply, the deployment job allows 60 seconds for startup and reads status once. If the app is still `progressing`, retain the run's artifact. Once rollout completes, rerun the deployment job with that artifact. An already-applied release can be verified without another write.
 
-After a timeout or apply error, inspect the app and `/status` using the paths in the Summary. The app view's `spec.services` gives the intended images. `pods[].app_container.image_id` identifies the running images. Compare them with the two digests from the run before deciding whether another update is needed. [chrono-cd protocol](https://github.com/ChronoAIProject/chrono-cd/blob/ea32caa9df85037e598eb231cfd330cc9dca31c9/docs/protocol/api.md)
+After a timeout or apply error, inspect the app and `/status` using the paths in the Summary. The app view's `spec.services` gives the intended images. `pods[].app_container.image_id` identifies the running images. Compare them with the two digests from the run before deciding whether another update is needed.
 
 ## Services
 
@@ -66,4 +66,4 @@ After a timeout or apply error, inspect the app and `/status` using the paths in
 | web | `/` | 8080 | `/healthz` |
 | api | `/api` | 8080 | `/api/healthz` |
 
-chrono-cd uses longest-prefix routing on the app origin. Both containers run as numeric non-root users. The build tags record the Git commit. Deployment uses the exact `@sha256:…` references returned by the push. Service names are normally `<app>-web` and `<app>-api`. Long app names and reserved service prefixes produce short derived names. Use the actual keys in the artifact. [Upstream metaverse deployment](https://github.com/ChronoAIProject/chrono-metaverse/tree/bc8f94b1e3408d65c59ba92bf1a87f7f923ce180/infra/chrono-cd)
+chrono-cd uses longest-prefix routing on the app origin. Both containers run as numeric non-root users. The build tags record the Git commit. Deployment uses the exact `@sha256:…` references returned by the push. Service names are normally `<app>-web` and `<app>-api`. Long app names and reserved service prefixes produce short derived names. Use the actual keys in the artifact.
