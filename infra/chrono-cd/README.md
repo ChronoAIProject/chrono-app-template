@@ -1,6 +1,6 @@
 # 把应用部署到 chrono-cd
 
-派生仓的 GitHub Actions 构建并推送两个 Linux amd64 镜像。开发者在本机用自己的 NyxID 登录，把本次构建的镜像交给 chrono-cd。仓库里的 `app.config.json` 随 API 镜像发布。
+派生仓的 GitHub Actions 构建并推送两个 Linux amd64 镜像。首次上线可在本机用自己的 NyxID 登录。配置生产环境后，默认分支由 GitHub Actions 自动更新。仓库里的 `app.config.json` 随 API 镜像发布。
 
 ## 首次上线
 
@@ -12,9 +12,25 @@
 
 项目名和应用名接受 1–40 位小写字母、数字和内部连字符。应用名须在个人或组织范围内唯一，平台另有保留名。`nyxid proxy request chrono-cd api/v1/account --output json` 可查看部署权限、配额及组织 ID。
 
+## 启用自动部署
+
+先完成上面的首次上线。在派生仓库配置以下项目，即可让开发者通过合并 PR 发布应用。
+
+| GitHub 设置 | 填写内容 |
+| --- | --- |
+| Settings → Rules → Rulesets | 目标选默认分支，要求通过 PR 合入，必需状态检查选 GitHub Actions 的 `check`。先运行一次 PR 即可从列表选择这个检查。 |
+| Settings → Environments → production | Deployment branches and tags 只允许自己的默认分支。在此环境添加 `CHRONO_CD_API_KEY`。按[创建、限制和轮换部署凭据](credentials.md)获取自己应用的部署 Key。 |
+| Settings → Secrets and variables → Actions → Variables | 新建仓库变量 `CD_PROJECT` 和 `CD_APP`。组织应用再添加 `CD_ORG`，值为自己的组织 UUID。变量必须和首次部署的目标一致。 |
+
+每个 PR 都会产生 `check`。它检查本次改动涉及的部分，以及工程工具的首次启动。启用 CD 后，默认分支改动涉及发布输入时，流程会验证两个服务和部署工具，再向 GHCR 发布两个镜像。生产作业从同一次运行下载创建规格，在部署锁内检查是否已有更新的发布提交，用当前 generation 条件更新镜像。运行 Summary 会列出实际应用 URL 和已验收的版本。手动发布保留为首次创建和恢复的入口。
+
+这个仓库将默认分支 `dev` 部署到 ChronoAI 组织下的 `apps / chrono-app-starter`。模板生成的新仓库需要独立设置自己的变量、凭据和分支规则。[在线示例](https://chrono-app-starter-chronoai.apps.nyxid.ai/) · [工作流](../../.github/workflows/publish.yml)
+
 ## 更新与恢复
 
 下次发布，在 **Publish Nyx app** 选择相同的项目、应用和组织。下载新运行的规格，再执行 Summary 的更新命令。`PATCH` 只提交两个服务的 `image`，保留线上增加的环境变量、服务、资源和密钥声明。需要恢复某次发布时，可向相同目标提交那次成功运行的 `images.patch.json`。旧摘要须仍可从 GHCR 拉取。
+
+自动验收会在写入后等待 60 秒并只读取一次状态。chrono-cd 仍显示 `progressing` 时，保留同一份运行工件，等平台完成后再次运行相同的部署命令。命令不会在未知结果时重复写入。
 
 请求超时或返回 apply 错误时，先按本次运行 Summary 给出的路径查询应用及 `/status`。应用视图中的 `spec.services` 给出期望镜像，状态里的 `pods[].app_container.image_id` 给出运行中的镜像。用运行的两个摘要核对后再决定是否更新。[chrono-cd 应用与状态协议](https://github.com/ChronoAIProject/chrono-cd/blob/ea32caa9df85037e598eb231cfd330cc9dca31c9/docs/protocol/api.md)
 

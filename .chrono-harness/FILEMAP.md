@@ -16,4 +16,6 @@
 | 部署 | `infra/chrono-cd/release.mjs`、`.github/workflows/publish.yml`、`infra/chrono-cd/README.md` | 开发者在派生仓指定目标，Actions 使用本次构建摘要生成创建规格和更新补丁。工件保留 7 天，开发者可从运行 Summary 取得实际部署命令 |
 | 网页检查 | `web/src/config.test.ts`、`.github/workflows/web.yml` | 变更网页输入时，用 npm test --prefix web 验证配置、导出和草稿；CI 构建并启动实际镜像、读取探针和首页 |
 | API 检查 | `api/test/api.test.mjs`、`api/test/nyxid-assertion.json`、`.github/workflows/api.yml` | 变更 API 或根配置时，npm test --prefix api 使用本地签名样本及模拟 JWKS 运行身份和路由检查；CI 验证实际 API 镜像 |
-| 部署检查 | `infra/chrono-cd/release.test.mjs`、`.github/workflows/deploy-check.yml` | 修改规格生成或发布流程时，用 node --test infra/chrono-cd/release.test.mjs 验证目标、路由、镜像摘要与更新补丁 |
+| 部署检查 | `infra/chrono-cd/release.test.mjs`、`.github/workflows/deploy-check.yml` | 修改规格、发布流程或权限时，运行部署检查中登记的三个 Node 测试文件，验证目标、镜像、验收和权限边界 |
+| CD | `infra/chrono-cd/deploy.mjs`、`infra/chrono-cd/deploy.test.mjs` | production 作业消费本仓发布工件，通过受限 Key 对目标应用更新并验收实际运行的镜像；JavaScript 请求 mock 验证错误和重试行为 |
+| 凭据 | `infra/chrono-cd/scope.mjs`、`infra/chrono-cd/scope.test.mjs`、`infra/chrono-cd/credentials.md` | 派生仓维护者通过线上规格与 NyxID 操作清单生成 Key 范围，Node 测试核对精确目标；生产 Key 只放 GitHub 环境 Secret |
