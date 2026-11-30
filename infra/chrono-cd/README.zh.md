@@ -35,7 +35,7 @@
 
 已配置连续部署的仓库须按更新后的规格刷新部署 Key 的范围，再发布 API。日常替换镜像会保留插件和数据。在应用视图查看 `addons.mongodb.database` 与 `provisioned_at` 可确认开通结果。平台提供凭据轮换操作，会同步重启使用该凭据的服务。删除应用会释放专属数据库用户，删除时显式指定 `purge=true` 还会清除该应用的数据。若首次申请因容量不足返回 `409 conflict`，请与平台维护方核对插件容量。[配置部署 Key](credentials.zh.md) · [chrono-cd 的 MongoDB 与应用生命周期](https://github.com/ChronoAIProject/chrono-cd/blob/ea32caa9df85037e598eb231cfd330cc9dca31c9/docs/protocol/api.md)
 
-本地开发执行 `mise run app-dev`，mise 安装 MongoDB 8.0.23，在 `127.0.0.1:27018` 监听，并与 API 和网页一起运行。Ctrl+C 结束进程后数据保存在 Git 忽略的 `.local/mongodb/`。如果已有开发数据库，在运行同一命令前设置 `MONGODB_URI` 和 `MONGODB_DATABASE`。
+本地开发执行 `mise run app-dev`，mise 安装 MongoDB 7.0.34，在 `127.0.0.1:27018` 监听，并与 API 和网页一起运行。Ctrl+C 结束进程后数据保存在 Git 忽略的 `.local/mongodb/`。如果已有开发数据库，在运行同一命令前设置 `MONGODB_URI` 和 `MONGODB_DATABASE`。
 
 ## 启用自动部署
 

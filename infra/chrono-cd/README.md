@@ -35,7 +35,7 @@ For an existing installation created before MongoDB was enabled, set `CD_APP_PAT
 
 Refresh any existing deployment key's scope from the updated spec, then publish the API. Ordinary image updates retain the add-on and its data. The app view reports `addons.mongodb.database` and `provisioned_at`. The built-in rotation endpoint changes the database credential and rolls services using it. Deleting an app releases its scoped database user. The explicit deletion option `purge=true` also drops that app's data. If first creation returns a capacity-related `409 conflict`, check the platform's add-on capacity with its operator. [Deployment key scopes](credentials.md) · [chrono-cd MongoDB and application lifecycle](https://github.com/ChronoAIProject/chrono-cd/blob/ea32caa9df85037e598eb231cfd330cc9dca31c9/docs/protocol/api.md)
 
-For local development, `mise run app-dev` installs MongoDB 8.0.23 and runs it on `127.0.0.1:27018` alongside the API and web processes. Local data persists in the ignored `.local/mongodb/` directory after Ctrl+C. To use an existing development database, export both `MONGODB_URI` and `MONGODB_DATABASE` before running the same command.
+For local development, `mise run app-dev` installs MongoDB 7.0.34 and runs it on `127.0.0.1:27018` alongside the API and web processes. Local data persists in the ignored `.local/mongodb/` directory after Ctrl+C. To use an existing development database, export both `MONGODB_URI` and `MONGODB_DATABASE` before running the same command.
 
 ## Enable continuous deployment
 

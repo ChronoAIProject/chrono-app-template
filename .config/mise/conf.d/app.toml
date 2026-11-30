@@ -19,7 +19,7 @@ depends = ["app-install-mongo"]
 run = '''
 if [ -z "${MONGODB_URI:-}" ]; then
     mkdir -p .local/mongodb
-    exec mise exec mongodb@8.0.23 -- mongod --dbpath .local/mongodb --bind_ip 127.0.0.1 --port 27018 --quiet
+    exec mise exec mongodb@7.0.34 -- mongod --dbpath .local/mongodb --bind_ip 127.0.0.1 --port 27018 --quiet
 fi
 '''
 
@@ -27,7 +27,7 @@ fi
 hide = true
 run = '''
 if [ -z "${MONGODB_URI:-}" ]; then
-    mise install mongodb@8.0.23
+    mise install mongodb@7.0.34
 fi
 '''
 
