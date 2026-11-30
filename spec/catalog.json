@@ -77,7 +77,8 @@
       "title": "Enable Nyx Assistant by default",
       "behavior": "A pinned SDK provides text chat. The visitor grants access separately at NyxID.",
       "acceptance": [
-        "Enable the widget when the API variable is absent. An explicit false skips loading the widget code. Keep the deployment flag out of appearance exports."
+        "Enable the widget when the API variable is absent. An explicit false skips loading the widget code. Keep the deployment flag out of appearance exports.",
+        "The launcher and open chat panel follow the active site palette. Previewing another palette updates the same widget in place."
       ]
     },
     {
