@@ -81,6 +81,12 @@ verify() {
 config_dir=$PWD/.config/mise/conf.d
 work=$(mktemp -d "$config_dir/.chrono-install.XXXXXXXX")
 downloads=
+# GitHub CDN redirects carry short-lived signatures. Each Actions attempt requests a fresh one.
+release_query=
+case "${GITHUB_RUN_ID:-}:${GITHUB_RUN_ATTEMPT:-}" in
+    *[!0-9:]*|:*|*:) ;;
+    *) release_query="?run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" ;;
+esac
 cleanup() {
     rm -rf -- "$work"
     if [ -n "$downloads" ]; then rm -rf -- "$downloads"; fi
@@ -148,7 +154,7 @@ resolve_dynamic() {
         downloads=$(mktemp -d "$temp_parent/chrono-install.XXXXXXXX")
         seed=$downloads/chrono-host-release
         curl --disable --proto '=https' --proto-redir '=https' --fail --silent --show-error --location \
-            "https://github.com/chrono-harness/chrono-harness-host-release/releases/download/v0.1.4/chrono-host-release-$asset" -o "$seed"
+            "https://github.com/chrono-harness/chrono-harness-host-release/releases/download/v0.1.4/chrono-host-release-$asset$release_query" -o "$seed"
         verify "$seed" "$seed_sha"
         chmod 700 "$seed"
     fi
@@ -192,6 +198,11 @@ while read -r command repository default_selector; do
     else
         resolve_dynamic
         source=$manifest
+        if [ -n "$release_query" ]; then
+            field="tools.\"http:$command\".platforms.$platform.url"
+            asset_url=$(mise config get --file "$source" "$field")
+            mise config set --file "$source" "$field" "$asset_url$release_query"
+        fi
     fi
     version=$(mise config get --file "$source" "tools.\"http:$command\".version")
     expected=$(mise config get --file "$source" "tools.\"http:$command\".platforms.$platform.checksum")
