@@ -13,11 +13,13 @@ export function authNotice(marker: string | null): string {
 }
 
 export async function requestSession(
-  action: 'session' | 'logout', signal?: AbortSignal, request: typeof fetch = fetch,
+  action: 'session' | 'logout', signal?: AbortSignal, request: typeof fetch = fetch, expectedSubject?: string,
 ): Promise<BrowserSession> {
   const response = await request('/api/auth/nyxid/' + action, {
     method: action === 'logout' ? 'POST' : 'GET', credentials: 'same-origin',
-    headers: { Accept: 'application/json' }, cache: 'no-store', signal,
+    headers: { Accept: 'application/json', ...(expectedSubject === undefined ? {} : {
+      'X-Chrono-Expected-Subject': encodeURIComponent(expectedSubject),
+    }) }, cache: 'no-store', signal,
   })
   if (!response.ok) throw new Error('The session API returned HTTP ' + response.status + '.')
   const data = await response.json()

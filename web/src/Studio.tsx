@@ -1,30 +1,19 @@
-import { useState } from 'react'
+import type { Device } from './portalTools'
 import {
   ArrowLeft, Check, Download, Monitor, RotateCcw, Smartphone, SquareDashed,
 } from 'lucide-react'
 import { AppPage } from './AppPage'
-import { configFile, layouts, themes } from './config'
+import { layouts, themes } from './config'
 import type { AppConfig } from './config'
 import type { Locale } from './locale'
 import { messages } from './messages'
 
-export function Studio({ draft, update, reset, locale }: {
+export function Studio({ draft, update, reset, locale, device, setDevice, notice, download }: {
   locale: Locale; draft: AppConfig; update: (value: AppConfig) => void; reset: () => void
+  device: Device; setDevice: (device: Device) => void; notice: string; download: () => void
 }) {
   const t = messages(locale, 'studio')
   const app = messages(locale, 'app')
-  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop')
-  const [notice, setNotice] = useState('')
-  function select(next: AppConfig) { update(next); setNotice('') }
-  function download() {
-    const url = URL.createObjectURL(new Blob([configFile(draft)], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'app.config.json'
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setNotice('downloaded')
-  }
   return <main className="shell studio">
     <div className="page-heading">
       <div><a className="back-link" href="#"><ArrowLeft size={13} /> {t.overview}</a><h1>{t.title}</h1></div>
@@ -46,7 +35,7 @@ export function Studio({ draft, update, reset, locale }: {
         <fieldset>
           <legend>{app.layout}</legend>
           {layouts.map(id => <label className="choice" key={id}>
-            <input type="radio" name="layout" value={id} checked={draft.layout === id} onChange={() => select({ ...draft, layout: id })} />
+            <input type="radio" name="layout" value={id} checked={draft.layout === id} onChange={() => update({ ...draft, layout: id })} />
             <span aria-hidden="true" className={'wireframe wire-' + id}><i /><b /><em /></span>
             <span className="choice-copy"><strong>{app[id]}</strong><small>{t[id]}</small></span>
             <span className="radio-mark" aria-hidden="true">{draft.layout === id && <Check size={11} />}</span>
@@ -55,13 +44,13 @@ export function Studio({ draft, update, reset, locale }: {
         <fieldset>
           <legend>{app.palette}</legend>
           {themes.map(id => <label className="choice" key={id}>
-            <input type="radio" name="theme" value={id} checked={draft.theme === id} onChange={() => select({ ...draft, theme: id })} />
+            <input type="radio" name="theme" value={id} checked={draft.theme === id} onChange={() => update({ ...draft, theme: id })} />
             <span aria-hidden="true" className={'swatches swatch-' + id}><i /><i /><i /></span>
             <span className="choice-copy"><strong>{app[id]}</strong><small>{t[id]}</small></span>
             <span className="radio-mark" aria-hidden="true">{draft.theme === id && <Check size={11} />}</span>
           </label>)}
         </fieldset>
-        <button className="reset-button" onClick={() => { reset(); setNotice('restored') }}><RotateCcw size={14} /> {t.reset}</button>
+        <button className="reset-button" onClick={reset}><RotateCcw size={14} /> {t.reset}</button>
       </section>
     </div>
     <p className="notice" role="status">{t[notice]}</p>

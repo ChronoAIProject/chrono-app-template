@@ -74,11 +74,19 @@
     },
     {
       "id": "app/nyx-assistant",
-      "title": "Enable Nyx Assistant by default",
-      "behavior": "A pinned SDK provides text chat. The visitor grants access separately at NyxID.",
+      "title": "Use Nyx Assistant for text, voice and portal actions",
+      "behavior": "Visitors authorize an Assistant key for text chat and temporary voice, and can act on the portal through the same registered page tools in either mode.",
       "acceptance": [
         "Enable the widget when the API variable is absent. An explicit false skips loading the widget code. Keep the deployment flag out of appearance exports.",
-        "The launcher and open chat panel follow the active site palette. Previewing another palette updates the same widget in place."
+        "The launcher and open chat panel follow the active site palette. Previewing another palette updates the same widget in place.",
+        "On a supported browser the SDK restores the verified encrypted grant. Reloading the same tab and portal account restores the open panel, composer draft and recent text conversation for the same child credential. Switching accounts or credentials isolates those records. Refreshing ends an active voice call.",
+        "With microphone permission a visitor can start a temporary voice call through the authorized llm-openai connection. Text and temporary voice can navigate, switch any registered locale, find resources and preview, reset or export a studio layout.",
+        "Public discussion reads work anonymously. Private reads and writes require a verified personal Assistant key that matches the active browser user and NyxID authority. The API checks the browser subject, organization role and thread audience when executing a request.",
+        "A visitor can manage account sign-in, browse spaces, read threads and comments with pagination, and create, edit or delete permitted discussions through the registered tools. Deleting a thread or reply shows the target and audience and requires the visitor’s confirmation."
+      ],
+      "evidence": [
+        "https://github.com/ChronoAIProject/chrono-app-template/issues/23",
+        "https://github.com/ChronoAIProject/chrono-app-template/issues/24"
       ]
     },
     {

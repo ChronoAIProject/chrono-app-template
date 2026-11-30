@@ -102,6 +102,12 @@ test('verified code flow produces only a browser profile, portable across replic
   const session = await replica('/session', { headers });
   assert.equal(session.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await session.json(), { enabled: true, user: { subject: 'member-1', name: 'Jules' } });
+  const guarded = { ...headers, 'X-Chrono-Expected-Subject': 'member-1', origin: options.PUBLIC_BASE_URL };
+  // Same user ID on a self-hosted discovery service belongs to a different realm.
+  assert.equal((await replica('/session', { headers: guarded })).status, 409);
+  const blockedLogout = await replica('/logout', { method: 'POST', headers: guarded });
+  assert.equal(blockedLogout.status, 409);
+  assert.deepEqual(blockedLogout.headers.getSetCookie(), []);
   const badCookie = pair(cookie).replace(/=./, '=!');
   assert.equal((await (await read('/session', { headers: { cookie: badCookie } })).json()).user, null);
   assert.equal((await replica('/logout', { method: 'POST', headers })).status, 403);

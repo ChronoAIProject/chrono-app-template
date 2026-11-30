@@ -33,7 +33,7 @@ export function createApi(config, env, fetchJwks, fetchOidc, options = {}) {
   const store = options.store ?? discussionMongo(env);
   const browser = browserAuth(env, fetchOidc, store.database);
   const auth = options.auth ?? discussionsAuth({ browser, verify, env });
-  const discussions = discussionRoutes({ store, auth });
+  const discussions = discussionRoutes({ store, auth, discovery: env.NYXID_OAUTH_DISCOVERY_URL });
   const server = createServer(async (request, response) => {
     const send = (status, payload) => {
       response.writeHead(status, {

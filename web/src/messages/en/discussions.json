@@ -57,5 +57,11 @@
   "reloadVisibility": "The audience for this thread changed. Copy your draft, then reload to review who can see it before posting.",
   "reloadThread": "Reload thread",
   "reloadThreadEdit": "Your changes were not saved. Review the latest audience and comments before editing again. Copy your draft before reloading.",
-  "commentCount": "Comments: {count}"
+  "commentCount": "Comments: {count}",
+  "assistantAccount": "Acting account",
+  "assistantThread": "Thread ID",
+  "assistantComment": "Comment ID",
+  "updatesWaiting": "Discussions changed while you were editing. Save or copy your draft before reloading.",
+  "reloadDiscussions": "Reload discussions",
+  "accountChanged": "Reconnect the assistant using the same NyxID account as this app."
 }

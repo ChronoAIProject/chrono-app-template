@@ -14,3 +14,14 @@ export function messages(locale: Locale, feature: string): Catalog {
   if (!fallback) throw new Error('Missing default message catalog for ' + feature)
   return { ...fallback, ...catalogs['./messages/' + locale + '/' + feature + '.json'] }
 }
+
+export function resourceLinks(locale: Locale) {
+  return {
+    create: 'https://github.com/ChronoAIProject/chrono-app-template/generate',
+    source: import.meta.env.VITE_SOURCE_URL as string,
+    docs: docsUrl('README.md', locale),
+    openapi: '/api/openapi.json',
+    deployment: docsUrl('infra/chrono-cd/README.md', locale),
+    oauth: docsUrl('api/oauth.md', locale),
+  }
+}

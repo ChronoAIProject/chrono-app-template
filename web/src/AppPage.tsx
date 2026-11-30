@@ -3,21 +3,20 @@ import {
   Fingerprint, Layers3, LayoutTemplate, Palette,
 } from 'lucide-react'
 import type { AppConfig } from './config'
-import { docsUrl, messages } from './messages'
+import { resourceLinks, messages } from './messages'
 import type { Locale } from './locale'
 import { Orbit } from './Orbit'
-
-export const repository = 'https://github.com/ChronoAIProject/chrono-app-template'
 
 export function AppPage({ config, locale, preview = false }: { config: AppConfig; locale: Locale; preview?: boolean }) {
   const { name, layout, theme } = config
   const t = messages(locale, 'app')
   const Heading = preview ? 'h2' : 'h1'
+  const links = resourceLinks(locale)
   const resources = [
     { key: 'studio', icon: LayoutTemplate, href: preview ? '#settings' : '#studio', tone: 'violet' },
     { key: 'identity', icon: Fingerprint, href: '#identity', tone: 'blue' },
-    { key: 'api', icon: Braces, href: '/api/openapi.json', tone: 'blue' },
-    { key: 'deploy', icon: BookOpen, href: docsUrl('infra/chrono-cd/README.md', locale), tone: 'amber' },
+    { key: 'api', icon: Braces, href: links.openapi, tone: 'blue' },
+    { key: 'deploy', icon: BookOpen, href: links.deployment, tone: 'amber' },
   ]
   return <div className={'app-page layout-' + layout} data-theme={theme}>
     <section className="app-hero">
@@ -26,7 +25,7 @@ export function AppPage({ config, locale, preview = false }: { config: AppConfig
         <span className="hero-context"><span className="context-line" />{t.context}</span>
         <Heading>{name}</Heading>
         <p>{t.description}</p>
-        <a className="primary-button" href={repository + '/generate'} target="_blank" rel="noreferrer">{t.create}<ArrowRight size={15} /></a>
+        <a className="primary-button" href={links.create} target="_blank" rel="noreferrer">{t.create}<ArrowRight size={15} /></a>
       </div>
     </section>
     <div className="workspace-content">

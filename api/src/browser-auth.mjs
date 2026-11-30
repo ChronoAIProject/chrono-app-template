@@ -1,11 +1,10 @@
 import * as oidc from 'openid-client';
 import { EncryptJWT, jwtDecrypt } from 'jose';
 import { randomUUID } from 'node:crypto';
-import { IdentityError } from './identity.mjs';
+import { IdentityError, matchesBrowserSubject, nyxDiscovery } from './identity.mjs';
 import languages from '../../locales.json' with { type: 'json' };
 
 const authPath = '/api/auth/nyxid';
-const defaultDiscovery = 'https://api.nyxid.ai/.well-known/openid-configuration';
 const flowLifetime = 600;
 const sessionLifetime = 3600;
 const localeCodes = new Set(languages.locales.map(item => item.code));
@@ -38,7 +37,7 @@ function settings(env) {
   }
   const base = secureUrl(env.PUBLIC_BASE_URL, 'PUBLIC_BASE_URL', true);
   if (base.pathname !== '/') throw new Error('PUBLIC_BASE_URL must be an origin');
-  const discovery = secureUrl(env.NYXID_OAUTH_DISCOVERY_URL ?? defaultDiscovery, 'NYXID_OAUTH_DISCOVERY_URL');
+  const discovery = secureUrl(env.NYXID_OAUTH_DISCOVERY_URL ?? nyxDiscovery, 'NYXID_OAUTH_DISCOVERY_URL');
   if (!discovery.pathname.includes('/.well-known/')) throw new Error('Expected the OIDC discovery document URL');
   const key = Buffer.from(env.NYXID_OAUTH_ENCRYPTION_KEY, 'base64');
   if (key.length !== 32 || key.toString('base64') !== env.NYXID_OAUTH_ENCRYPTION_KEY) {
@@ -136,11 +135,13 @@ export function browserAuth(env, providerFetch = fetch, database) {
     switch (route) {
       case '/session': {
         const session = jar && await jar.read('session', request);
+        if (!matchesBrowserSubject(request, session?.user?.subject ?? null, config?.discovery.href)) return send(409, { error: 'account_changed' });
         return send(200, { enabled: !!config, user: session?.user ?? null });
       }
       case '/logout': {
         if (config && request.headers.origin !== config.origin) return send(403, { error: 'invalid_origin' });
         const session = jar && await jar.read('session', request);
+        if (!matchesBrowserSubject(request, session?.user?.subject ?? null, config?.discovery.href)) return send(409, { error: 'account_changed' });
         if (session?.grant && database) {
           try {
             await (await grants()).deleteOne({ _id: session.grant, subject: session.user.subject });

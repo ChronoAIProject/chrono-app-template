@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { ArrowUpRight, BookOpen, CircleAlert, Command, Fingerprint, MessagesSquare, PanelsTopLeft, SlidersHorizontal, UserRound } from 'lucide-react'
 import '@fontsource-variable/mona-sans/wght.css'
@@ -7,14 +8,17 @@ import { AppPage } from './AppPage'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { Studio } from './Studio'
 import { Account } from './AccountPage'
+import { useBrowserAccount } from './useBrowserAccount'
+import { requestSession } from './account'
+import type { Device, Portal } from './portalTools'
 import { Assistant } from './Assistant'
 import { Discussions } from './DiscussionsPage'
 import { IdentityGuide } from './IdentityGuide'
-import { isAppConfig, storedDraft } from './config'
+import { configFile, isAppConfig, storedDraft } from './config'
 import type { AppConfig } from './config'
 import { languageLocation, resolveRoute } from './locale'
-import type { Locale } from './locale'
-import { docsUrl, messages } from './messages'
+import type { Locale, Page } from './locale'
+import { resourceLinks, messages } from './messages'
 import './styles.css'
 import './navigation.css'
 import './corporate.css'
@@ -50,6 +54,10 @@ function Application() {
   const [error, setError] = useState<ConfigError | null>(null)
   const [attempt, setAttempt] = useState(0)
   const t = messages(locale, 'shell')
+  const links = resourceLinks(locale)
+  const account = useBrowserAccount(base?.assistant === true || page === 'account')
+  const [device, setDevice] = useState<Device>('desktop')
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     function navigate() {
@@ -103,6 +111,56 @@ function Application() {
     try { localStorage.setItem(draftKey, JSON.stringify({ base, draft: value })) } catch { /* Preserve the current selection in memory. */ }
   }
 
+  function navigate(page: Page) {
+    const href = pages.find(item => item.id === page)!.href
+    if (location.hash !== href) history.pushState(null, '', href)
+    setRoute(readRoute())
+    window.scrollTo(0, 0)
+  }
+
+  function select(value: AppConfig) { save(value); setNotice('') }
+  function reset() { if (base) { save(base); setNotice('restored') } }
+  function download() {
+    if (!draft) return
+    const url = URL.createObjectURL(new Blob([configFile(draft)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'app.config.json'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setNotice('downloaded')
+  }
+
+  const portal: Portal | null = base?.assistant && draft ? {
+    page, locale, base, draft, device,
+    navigate: next => flushSync(() => navigate(next)),
+    language: next => flushSync(() => selectLanguage(next)),
+    preview: ({ layout, theme, device: size }) => flushSync(() => {
+      navigate('studio')
+      select({ ...draft, layout: layout ?? draft.layout, theme: theme ?? draft.theme })
+      if (size) setDevice(size)
+    }),
+    reset: () => flushSync(() => { navigate('studio'); reset() }),
+    download: () => { flushSync(() => navigate('studio')); download() },
+    resource: resource => {
+      flushSync(() => navigate(resource === 'oauth' ? 'account' : 'overview'))
+      const url = new URL(links[resource], location.href).href
+      Array.from(document.links).find(link => link.href === url)?.focus()
+      return url
+    },
+    guide: () => {
+      flushSync(() => navigate('identity'))
+      return document.querySelector<HTMLElement>('.identity-guide article')!.innerText
+    },
+    account: (signal, expected) => requestSession('session', signal, fetch, expected),
+    signIn: () => {
+      flushSync(() => navigate('account'))
+      const link = document.getElementById('nyxid-sign-in')
+      link?.focus()
+      return Boolean(link)
+    },
+    logout: account.logout,
+  } : null
   const theme = (page === 'studio' ? draft : base)?.theme ?? 'nyx'
   return <div className="site" data-theme={theme}>
     <header className="topbar portal-header"><div className="topbar-inner">
@@ -111,19 +169,20 @@ function Application() {
         {pages.map(({ id, href, icon: Icon }) => <a key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} href={href}><Icon size={15} aria-hidden="true" />{t[id]}</a>)}
       </nav>
       <div className="portal-tools">
-        <a className="docs-link" href={docsUrl('README.md', locale)} aria-label={t.docs} target="_blank" rel="noreferrer"><BookOpen size={15} /><span>{t.docs}</span><ArrowUpRight size={13} /></a>
+        <a className="docs-link" href={links.docs} aria-label={t.docs} target="_blank" rel="noreferrer"><BookOpen size={15} /><span>{t.docs}</span><ArrowUpRight size={13} /></a>
         <LanguageSwitcher locale={locale} label={t.language} onSelect={selectLanguage} />
       </div>
     </div></header>
-    {page === 'discussions' ? <Discussions locale={locale} hash={location.hash} /> : page === 'identity' ? <IdentityGuide locale={locale} /> : page === 'account' ? <Account appName={base?.name} locale={locale} />
+    {page === 'discussions' ? <Discussions key={account.session?.user?.subject} locale={locale} hash={location.hash} /> : page === 'identity' ? <IdentityGuide locale={locale} /> : page === 'account' ? <Account appName={base?.name} locale={locale} account={account} />
       : error !== null ? <main className="shell state-panel" role="alert"><CircleAlert size={25} /><h1>{t.unavailable}</h1>
         <p>{typeof error === 'number' ? t.http.replace('{status}', String(error)) : t[error]}</p>
         <button className="primary-button" onClick={() => { setError(null); setAttempt(attempt + 1) }}>{t.retry}</button></main>
       : !base || !draft ? <main className="shell state-panel" role="status">{t.loading}</main>
-      : page === 'studio' ? <Studio locale={locale} draft={draft} update={save} reset={() => save(base)} />
+      : page === 'studio' ? <Studio locale={locale} draft={draft} update={select} reset={reset} device={device} setDevice={setDevice} notice={notice} download={download} />
       : <main className="shell overview"><div className="page-heading"><h2>{t.overview}</h2><span className="connected"><i />{t.connected}</span></div><AppPage config={base} locale={locale} /></main>}
-    <footer className="footer"><span>{t.template}</span><a href="https://github.com/ChronoAIProject/chrono-app-template" target="_blank" rel="noreferrer">{t.source} <ArrowUpRight size={12} /></a></footer>
-    {base?.assistant === true && <Assistant locale={locale} />}
+    <footer className="footer"><span>{t.template}</span><a href={links.source} target="_blank" rel="noreferrer">{t.source} <ArrowUpRight size={12} /></a></footer>
+    {portal && (account.session || account.error) && <Assistant portal={portal}
+      key={JSON.stringify(account.session?.user?.subject ?? null)} subject={account.session?.user?.subject ?? null} />}
   </div>
 }
 

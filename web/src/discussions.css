@@ -48,3 +48,11 @@
 }
 .discussion-title > div, .discussion-heading h2, .discussion-meta > * { min-width: 0; overflow-wrap: anywhere; }
 .discussion-heading .primary-button { flex: none; }
+.discussion-confirmation {
+  width: min(580px, calc(100vw - 32px)); max-height: 85dvh; margin: auto; padding: 24px;
+  overflow: auto; border: 1px solid var(--line); border-radius: 12px; color: var(--fg); background: var(--panel);
+}
+.discussion-confirmation::backdrop { background: rgb(5 8 12 / 65%); }
+.discussion-confirmation dt { margin-top: 12px; font-size: 13px; color: var(--muted); }
+.discussion-confirmation dd { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.discussion-confirmation form, .discussion-confirmation p { margin-top: 18px; }

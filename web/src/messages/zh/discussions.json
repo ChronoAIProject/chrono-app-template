@@ -57,5 +57,11 @@
   "reloadVisibility": "话题的可见范围已变更。请先复制草稿，再重新加载话题，确认读者范围后提交。",
   "reloadThread": "重新加载话题",
   "reloadThreadEdit": "修改未保存。请先复制草稿，再重新加载话题，核对最新的可见范围与评论后编辑。",
-  "commentCount": "评论 {count} 条"
+  "commentCount": "评论 {count} 条",
+  "assistantAccount": "操作账号",
+  "assistantThread": "话题 ID",
+  "assistantComment": "评论 ID",
+  "updatesWaiting": "编辑期间讨论已更新。请先保存或复制草稿，再重新加载。",
+  "reloadDiscussions": "重新加载讨论",
+  "accountChanged": "请使用与本应用相同的 NyxID 账号重新连接助手。"
 }
