@@ -5,9 +5,9 @@ export type BrowserSession = {
 
 export function authNotice(marker: string | null): string {
   switch (marker) {
-    case 'cancelled': return 'Sign-in was cancelled.'
-    case 'failed': return 'Sign-in could not be completed. Try signing in again.'
-    case 'unavailable': return 'NyxID sign-in is temporarily unavailable. Try again later.'
+    case 'cancelled':
+    case 'failed':
+    case 'unavailable': return marker
     default: return ''
   }
 }

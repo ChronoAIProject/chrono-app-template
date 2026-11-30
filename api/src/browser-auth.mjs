@@ -1,10 +1,22 @@
 import * as oidc from 'openid-client';
 import { EncryptJWT, jwtDecrypt } from 'jose';
+import languages from '../../locales.json' with { type: 'json' };
 
 const authPath = '/api/auth/nyxid';
 const defaultDiscovery = 'https://api.nyxid.ai/.well-known/openid-configuration';
 const flowLifetime = 600;
 const sessionLifetime = 3600;
+const localeCodes = new Set(languages.locales.map(item => item.code));
+
+function accountLocation(locale, marker) {
+  const code = localeCodes.has(locale) ? locale : languages.defaultLocale;
+  return '/' + encodeURIComponent(code) + '/' + (marker ? '?auth=' + marker : '') + '#account';
+}
+
+function flowPurpose(state) {
+  // Scope a browser's flow cookie to a single login so concurrent tabs can finish independently.
+  return typeof state === 'string' && /^[A-Za-z0-9_-]{43}$/.test(state) ? 'flow-' + state : null;
+}
 
 function secureUrl(raw, label, allowLocal = false) {
   const url = URL.canParse(raw) ? new URL(raw) : undefined;
@@ -42,6 +54,11 @@ function cookies(config) {
   const audience = purpose => JSON.stringify([config.origin, config.clientId, config.discovery.href, purpose]);
   return {
     clear: purpose => serialize(purpose, '', 0),
+    activeFlows(request) {
+      const prefix = cookieName('flow-');
+      return (request.headers.cookie ?? '').split(';').map(pair => pair.trim().split('=')[0])
+        .filter(name => name.startsWith(prefix)).map(name => flowPurpose(name.slice(prefix.length))).filter(Boolean);
+    },
     async seal(purpose, data, seconds) {
       const token = await new EncryptJWT(data)
         .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
@@ -107,10 +124,12 @@ export function browserAuth(env, providerFetch = fetch) {
       }
       case '/logout':
         if (config && request.headers.origin !== config.origin) return send(403, { error: 'invalid_origin' });
-        if (jar) response.setHeader('Set-Cookie', [jar.clear('session'), jar.clear('flow')]);
+        if (jar) response.setHeader('Set-Cookie', ['session', 'flow', ...jar.activeFlows(request)].map(jar.clear));
         return send(200, { enabled: !!config, user: null });
       case '/login': {
-        if (!config) return redirect('/?auth=unavailable#account');
+        const requested = new URLSearchParams(request.url.slice(path.length)).get('lang');
+        const locale = localeCodes.has(requested) ? requested : languages.defaultLocale;
+        if (!config) return redirect(accountLocation(locale, 'unavailable'));
         try {
           const state = oidc.randomState();
           const nonce = oidc.randomNonce();
@@ -119,33 +138,43 @@ export function browserAuth(env, providerFetch = fetch) {
             response_type: 'code', redirect_uri: callback.href, scope: 'openid profile', state, nonce,
             code_challenge: await oidc.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256',
           });
-          response.setHeader('Set-Cookie', await jar.seal('flow', { state, nonce, verifier }, flowLifetime));
+          const cookie = await jar.seal(flowPurpose(state), { state, nonce, verifier, locale }, flowLifetime);
+          // Leave space for other cookies and the next callback within normal HTTP header limits.
+          const evicted = jar.activeFlows(request).slice(0, -3).map(jar.clear);
+          response.setHeader('Set-Cookie', [...evicted, cookie]);
           return redirect(url.href);
         } catch {
-          return redirect('/?auth=unavailable#account');
+          return redirect(accountLocation(locale, 'unavailable'));
         }
       }
       case '/callback': {
-        if (!config) return redirect('/?auth=unavailable#account');
-        const flow = await jar.read('flow', request);
-        response.setHeader('Set-Cookie', jar.clear('flow'));
-        if (!flow) return redirect('/?auth=failed#account');
+        if (!config) return redirect(accountLocation(null, 'unavailable'));
         const url = new URL(callback);
         url.search = request.url.slice(path.length);
+        const state = url.searchParams.get('state');
+        let purpose = flowPurpose(state);
+        let flow = purpose && await jar.read(purpose, request);
+        if (!flow) {
+          // Logins started by the previous version use an unsuffixed flow cookie.
+          purpose = 'flow';
+          flow = await jar.read(purpose, request);
+        }
+        if (!flow || flow.state !== state) return redirect(accountLocation(null, 'failed'));
+        response.setHeader('Set-Cookie', jar.clear(purpose));
         try {
           const tokens = await oidc.authorizationCodeGrant(await provider(), url, {
             expectedState: flow.state, expectedNonce: flow.nonce, pkceCodeVerifier: flow.verifier, idTokenExpected: true,
           });
           const claims = tokens.claims();
-          if (!claims?.sub || claims.sub.length > 255) return redirect('/?auth=failed#account');
+          if (!claims?.sub || claims.sub.length > 255) return redirect(accountLocation(flow.locale, 'failed'));
           const user = { subject: claims.sub, name: typeof claims.name === 'string' ? claims.name.slice(0, 120) : null };
           const remaining = Math.min(sessionLifetime, claims.exp - Math.floor(Date.now() / 1000));
-          if (remaining <= 0) return redirect('/?auth=failed#account');
-          response.setHeader('Set-Cookie', [jar.clear('flow'), await jar.seal('session', { user }, remaining)]);
-          return redirect('/#account');
+          if (remaining <= 0) return redirect(accountLocation(flow.locale, 'failed'));
+          response.setHeader('Set-Cookie', [jar.clear(purpose), await jar.seal('session', { user }, remaining)]);
+          return redirect(accountLocation(flow.locale));
         } catch (error) {
           const denied = error instanceof oidc.AuthorizationResponseError && error.error === 'access_denied';
-          return redirect(denied ? '/?auth=cancelled#account' : '/?auth=failed#account');
+          return redirect(accountLocation(flow.locale, denied ? 'cancelled' : 'failed'));
         }
       }
       default: return send(404, { error: 'not_found' });

@@ -4,10 +4,10 @@
   "requirements": [
     {
       "id": "template/install-new-template-host",
-      "title": "从绿色模板首次安装",
-      "behavior": "用户通过 GitHub 模板创建新仓并克隆，安装 mise 后即可从已生成的宿主配置完成首次安装。",
+      "title": "Set up a new template host",
+      "behavior": "After creating and cloning a repository, its maintainer can install the selected harness tools using mise and the generated host configuration.",
       "acceptance": [
-        "在未安装 Python 的新检出执行登记的 harness-setup，可从工作树外的安装目录运行所选发行工具。"
+        "Run the registered harness-setup in a fresh checkout without Python and execute the selected released tools from outside the worktree."
       ],
       "requires": [
         "main/component-ownership",
@@ -19,48 +19,65 @@
     },
     {
       "id": "app/full-stack",
-      "title": "从模板启动自己的 Nyx 应用",
-      "behavior": "开发者从 GitHub 模板创建仓库，使用一个本地入口启动独立的网页和 API。网页同源读取 API 发布的应用配置。",
+      "title": "Start a full-stack Nyx app",
+      "behavior": "Developers create a GitHub repository from the template and start independent web and API services through one development entry point.",
       "acceptance": [
-        "新检出可启动网页、访问两个服务的健康端点，并从 /api/app 读取自己的应用名称与默认外观。",
-        "受保护的只读示例接口校验 NyxID 为当前服务签发的身份。未启用身份接入时，公开网页仍可用。"
+        "Both health endpoints respond and /api/app serves the chosen name and appearance to the same-origin website.",
+        "The protected read-only operation verifies a NyxID assertion for this service. The public site also works without identity configuration."
       ]
     },
     {
       "id": "app/appearance",
-      "title": "预览与采用通用布局和品牌配色",
-      "behavior": "开发者可以在浏览器预览工作台、画廊和聚焦布局，分别搭配 NyxID 或 CMA 配色。",
+      "title": "Preview and export layouts and brand palettes",
+      "behavior": "Combine Workspace, Gallery, Focus or ChronoAI editorial with NyxID, Metaverse CMA or ChronoAI colors.",
       "acceptance": [
-        "每个布局可与两种配色自由组合。窄屏可选择与预览，刷新可继续编辑。",
-        "导出的 app.config.json 可以直接替换仓库默认配置。重新启动 API 后，新访客看到所选外观。"
+        "All twelve combinations can be selected, previewed and exported, including on narrow screens. Refreshing restores the draft.",
+        "Replace app.config.json with the exported file and restart the API. A new visitor sees the selected appearance."
       ]
     },
     {
       "id": "app/chrono-cd",
-      "title": "使用派生仓自己的镜像与 NyxID 身份部署",
-      "behavior": "开发者从自己的仓库发布前后端镜像，使用 chrono-cd 在个人或组织空间创建应用并更新版本。",
+      "title": "Deploy with the derived repository’s images and identity",
+      "behavior": "Maintainers publish their web and API images, then use chrono-cd to create and update a personal or organization-owned app.",
       "acceptance": [
-        "工作流发布 linux/amd64、数字非 root 用户的两个 GHCR 镜像。规格引用实际构建摘要，服务名取自开发者输入的应用。",
-        "首次创建与已有应用更新使用平台提供的并发保护和部分更新语义。平台为同一站点的 / 和 /api 路由到相应的健康服务。",
-        "每个 PR 都产生统一的 check，受影响的检查通过后才可合入。启用 CD 的下游仓在默认分支发布，只使用本仓 GitHub production 环境和限定应用的部署凭据。",
-        "自动部署使用本次构建的工件，保留已有配置，核对目标 generation、路由、就绪副本和运行镜像摘要，并可从 GitHub production 部署记录与 Summary 打开本次验收的站点。"
+        "Publish two linux/amd64 GHCR images running as numeric non-root users. The spec uses actual build digests and service names derived from the app name.",
+        "Use platform concurrency and partial-update semantics for an existing app. Route / and /api on the same site to the respective healthy services.",
+        "Every PR gets a required check aggregating affected suites. Deploy enabled repositories from the default branch, using a target-scoped credential in their production environment.",
+        "Deploy the verified artifacts, preserve live configuration, check generation, routes, ready replicas and running image digests, and publish the verified URL in GitHub Deployments and the workflow summary."
       ]
     },
     {
       "id": "app/nyxid-account",
-      "title": "浏览器登录和服务注册",
-      "behavior": "访客使用 NyxID 登录并退出。开发者将同源 API 作为 NyxID 自定义服务登记。",
+      "title": "Sign in with a browser and register a service",
+      "behavior": "Visitors can sign in with NyxID and sign out. Maintainers can register their same-origin API as a NyxID custom service.",
       "acceptance": [
-        "配置保密 OAuth 客户端后，网页以授权码与 PKCE 登录，显示验证的主体并可退出。未配置的派生仓能进入设置说明。",
-        "示例服务的 OpenAPI 操作可在 NyxID 发现，代理签名身份经服务校验后可以读取当前调用者。"
+        "A configured confidential OAuth client supports authorization code with PKCE, displays the verified subject and signs out. An unconfigured fork links to setup.",
+        "NyxID can discover OpenAPI operations and call the current-caller endpoint with verified proxy identity."
       ]
     },
     {
       "id": "app/nyx-assistant",
-      "title": "可选的 Nyx 聊天挂件",
-      "behavior": "开发者通过 API 环境变量启用固定发行版 Nyx Assistant SDK。",
+      "title": "Enable Nyx Assistant by default",
+      "behavior": "A pinned SDK provides text chat. The visitor grants access separately at NyxID.",
       "acceptance": [
-        "默认不加载 SDK，启用时网页可打开挂件及其独立授权入口。导出布局和配色不改变部署的助手设置。"
+        "Enable the widget when the API variable is absent. An explicit false skips loading the widget code. Keep the deployment flag out of appearance exports."
+      ]
+    },
+    {
+      "id": "app/developer-portal",
+      "title": "Provide developer entry points and explain identity",
+      "behavior": "The sample home links to repository creation, the studio, OpenAPI, identity guidance and deployment.",
+      "acceptance": [
+        "Explain the principals, scope and lifetime of browser login, assistant child credentials, proxy assertions and deployment credentials. Describe the four browser/assistant states."
+      ]
+    },
+    {
+      "id": "app/localization",
+      "title": "Localize the website and repository guides",
+      "behavior": "Default first visits to English, support Simplified Chinese, encode the selected locale in the URL and remember it in the browser.",
+      "acceptance": [
+        "Navigation, studio, identity, account and OAuth returns preserve the locale. Switching language retains the page and mounted assistant.",
+        "Provide linked English and Chinese repository guides. Adding a language requires a registry entry and translated resources without application logic changes."
       ]
     }
   ],

@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Theme } from './config'
 
-// A ring of ribbed metal. Draw once per size and palette, without an animation loop.
 export function Orbit({ theme }: { theme: Theme }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -16,6 +15,24 @@ export function Orbit({ theme }: { theme: Theme }) {
       element.width = Math.ceil(width * ratio)
       element.height = Math.ceil(height * ratio)
       ctx.setTransform(ratio, 0, 0, ratio, width * ratio / 2, height * ratio / 2)
+      if (theme === 'chronoai') {
+        // Plot a perspective dot field. The surface rises and falls along its diagonals.
+        const step = Math.max(6, width / 72)
+        for (let row = 0; row < 33; row++) {
+          const depth = row / 32
+          const perspective = 0.64 + depth * 0.46
+          ctx.fillStyle = depth < 0.38 ? '#1d51f6' : '#7691ff'
+          for (let x = -width * 0.66; x < width * 0.66; x += step) {
+            const phase = x / width * 8 - depth * 5
+            const y = height * ((depth - 0.5) * 0.72 + Math.sin(phase) * 0.18)
+            const radius = Math.max(0.6, step * (0.10 + 0.095 * depth))
+            ctx.beginPath()
+            ctx.arc(x * perspective, y, radius, 0, Math.PI * 2)
+            ctx.fill()
+          }
+        }
+        return
+      }
       const scale = Math.min(width / 2.85, height / 2.16)
       const hue = theme === 'nyx' ? 263 : 78
       function center(t: number) {

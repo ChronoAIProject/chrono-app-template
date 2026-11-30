@@ -4,6 +4,9 @@
 !api/src/
 !api/src/**
 !app.config.json
+!locales.json
+!docs/
+!docs/identity*.md
 !web/
 !web/**
 web/node_modules/

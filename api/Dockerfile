@@ -4,7 +4,7 @@ WORKDIR /app/api
 COPY api/package.json api/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY api/src ./src
-COPY app.config.json /app/app.config.json
+COPY app.config.json locales.json /app/
 USER 1000:1000
 EXPOSE 8080
 CMD ["node", "src/server.mjs"]

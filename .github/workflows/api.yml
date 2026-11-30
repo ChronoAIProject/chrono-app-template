@@ -22,6 +22,6 @@ jobs:
           docker build -f api/Dockerfile -t nyx-app-api .
           docker run -d --name api -p 127.0.0.1:8080:8080 -e PORT=8080 nyx-app-api
           curl --fail --silent --show-error --retry 4 --retry-all-errors http://127.0.0.1:8080/api/healthz
-          curl --fail --silent http://127.0.0.1:8080/api/app | jq -e --slurpfile expected app.config.json '{layout, theme} == ($expected[0] | {layout, theme})'
+          curl --fail --silent http://127.0.0.1:8080/api/app | jq -e --slurpfile expected app.config.json '.assistant == true and ({layout, theme} == ($expected[0] | {layout, theme}))'
       - if: failure() && steps.container.outcome == 'failure'
         run: docker logs api

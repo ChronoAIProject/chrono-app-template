@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
-export function Assistant() {
+import type { Locale } from './locale'
+import { messages } from './messages'
+
+export function Assistant({ locale }: { locale: Locale }) {
   const container = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(false)
 
@@ -20,7 +23,8 @@ export function Assistant() {
     return () => { mounted = false; widget.remove() }
   }, [])
 
+  // The widget observes document.documentElement.lang and updates its open session in place.
   return <div ref={container}>
-    {failed && <button onClick={() => location.reload()}>Reload to start Nyx assistant</button>}
+    {failed && <button onClick={() => location.reload()}>{messages(locale, 'shell').assistantRetry}</button>}
   </div>
 }

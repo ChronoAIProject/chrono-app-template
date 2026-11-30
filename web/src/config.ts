@@ -1,16 +1,8 @@
-export const layouts = {
-  workspace: { title: 'Workspace', detail: 'Dashboard and sidebar' },
-  gallery: { title: 'Gallery', detail: 'A grid of resource cards' },
-  focus: { title: 'Focus', detail: 'Single reading column' },
-} as const
+export const layouts = ['workspace', 'gallery', 'focus', 'corporate'] as const
+export const themes = ['nyx', 'cma', 'chronoai'] as const
 
-export const themes = {
-  nyx: { title: 'NyxID', detail: 'Violet on obsidian' },
-  cma: { title: 'Metaverse CMA', detail: 'Lime on graphite' },
-} as const
-
-export type Layout = keyof typeof layouts
-export type Theme = keyof typeof themes
+export type Layout = typeof layouts[number]
+export type Theme = typeof themes[number]
 export type AppConfig = { name: string; layout: Layout; theme: Theme; assistant?: boolean }
 
 export function isAppConfig(value: unknown): value is AppConfig {
@@ -20,8 +12,8 @@ export function isAppConfig(value: unknown): value is AppConfig {
     typeof record.name === 'string' && record.name.trim().length > 0 &&
     record.name === record.name.trim() && [...record.name].length <= 80 &&
     !/\p{Cc}/u.test(record.name) &&
-    typeof record.layout === 'string' && Object.hasOwn(layouts, record.layout) &&
-    typeof record.theme === 'string' && Object.hasOwn(themes, record.theme)
+    typeof record.layout === 'string' && layouts.some(id => id === record.layout) &&
+    typeof record.theme === 'string' && themes.some(id => id === record.theme)
 }
 
 export function storedDraft(raw: string | null, base: AppConfig): AppConfig {

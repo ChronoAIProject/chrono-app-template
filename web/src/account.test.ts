@@ -38,8 +38,6 @@ test('unavailable or malformed responses never appear as signed out', async () =
 })
 
 test('only fixed provider outcomes reach the browser message', () => {
-  assert.match(authNotice('cancelled'), /cancelled/i)
-  assert.match(authNotice('unavailable'), /unavailable/i)
-  assert.match(authNotice('failed'), /complete/i)
+  for (const code of ['cancelled', 'unavailable', 'failed']) assert.equal(authNotice(code), code)
   for (const marker of [null, 'anything from a query', 'constructor']) assert.equal(authNotice(marker), '')
 })

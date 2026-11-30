@@ -25,8 +25,8 @@ permissions:
 # Git pathspecs select the affected suites and form the inputs of a production release.
 # The deploy job uses the same paths to recognize superseding commits.
 env:
-  WEB_INPUTS: web .dockerignore .github/workflows/web.yml
-  API_INPUTS: api app.config.json .dockerignore .github/workflows/api.yml
+  WEB_INPUTS: web locales.json docs/identity*.md .dockerignore .github/workflows/web.yml
+  API_INPUTS: api app.config.json locales.json .dockerignore .github/workflows/api.yml
   SPEC_INPUTS: infra/chrono-cd/*.mjs .github/workflows/deploy-check.yml
   PIPELINE_INPUTS: .github/workflows/publish.yml .github/workflows/check.yml
 
@@ -161,6 +161,7 @@ jobs:
         with:
           context: .
           file: web/Dockerfile
+          build-args: SOURCE_REPOSITORY=${{ github.repository }}
           platforms: linux/amd64
           push: true
           provenance: false

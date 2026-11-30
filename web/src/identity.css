@@ -1,0 +1,11 @@
+.identity-guide { max-width: 850px; }
+.identity-guide article { font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; margin-bottom: 24px; }
+.identity-guide h1 { font-size: clamp(30px, 5vw, 52px); line-height: 1.1; letter-spacing: -.045em; margin: 10px 0 22px; }
+.identity-guide h2 { margin: 32px 0 10px; border-top: 1px solid var(--line); padding-top: 20px; font-size: 1.4em; }
+.identity-guide p, .identity-guide ul, .identity-guide ol { margin: 12px 0; }
+.identity-guide article a { color: var(--text-accent); text-decoration: underline; text-underline-offset: .15em; }
+.identity-guide table { display: block; overflow-x: auto; border-collapse: collapse; }
+.identity-guide td, .identity-guide th { border: 1px solid var(--line); padding: 8px 12px; text-align: start; vertical-align: top; }
+.identity-guide th, .identity-guide pre { background: var(--panel); }
+.identity-guide pre { padding: 16px; overflow: auto; }
+.identity-guide code { font-size: .89em; }
