@@ -17,6 +17,5 @@
   "chronoai": "品牌蓝、黑与白",
   "reset": "恢复应用默认设置",
   "restored": "已恢复服务端提供的默认设置。",
-  "downloaded": "将下载的 app.config.json 放在仓库根目录。",
-  "source": "ChronoAI 品牌规范"
+  "downloaded": "将下载的 app.config.json 放在仓库根目录。"
 }

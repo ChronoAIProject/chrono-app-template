@@ -60,7 +60,7 @@ Once chrono-cd reports the API ready, request your identity through the connecti
 nyxid proxy request "$SERVICE_SLUG" api/v1/me --via-service "$SERVICE_ID" --output json
 ```
 
-A direct request to a configured `/api/v1/me` returns 401. With all four identity environment variables unset it returns 503, while public pages and configuration remain available. The example keeps up to 10,000 unexpired assertion IDs in the API process for replay detection. One-time writes across restarts or replicas require shared atomic replay protection. [NyxID assertion claims](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/services/identity_service.rs) · [Metaverse verifier](https://github.com/ChronoAIProject/chrono-metaverse/blob/bc8f94b1e3408d65c59ba92bf1a87f7f923ce180/api/crates/metaverse-api/src/auth/jwt.rs)
+A direct request to a configured `/api/v1/me` returns 401. With all four identity environment variables unset it returns 503, while public pages and configuration remain available. The example keeps up to 10,000 unexpired assertion IDs in the API process for replay detection. One-time writes across restarts or replicas require shared atomic replay protection. [NyxID assertion claims](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/services/identity_service.rs)
 
 ## Discussion spaces
 

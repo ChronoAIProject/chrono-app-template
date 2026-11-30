@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-开发者可以在示例站查看浏览器登录、Agent 身份、布局工作室和发布流程，再从模板创建自己的 Nyx 应用。网页使用 React、TypeScript 和 Vite，API 使用 Node.js。两者沿用 chrono-metaverse 的部署方式，共用一个站点域名，分别由 chrono-cd 把 `/` 和 `/api` 路由到独立服务。[打开示例站](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/) · [预览布局与配色](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#studio) · [用此模板创建仓库](https://github.com/ChronoAIProject/chrono-app-template/generate)
+开发者可以在示例站查看浏览器登录、Agent 身份、布局工作室和发布流程，再从模板创建自己的 Nyx 应用。网页使用 React、TypeScript 和 Vite，API 使用 Node.js。前后端共用一个站点域名，分别由 chrono-cd 把 `/` 和 `/api` 路由到独立服务。[打开示例站](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/) · [预览布局与配色](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#studio) · [用此模板创建仓库](https://github.com/ChronoAIProject/chrono-app-template/generate)
 
 ![界面工作室的响应式布局预览](docs/studio.webp)
 
@@ -32,7 +32,7 @@ mise run app-dev
 | 专注阅读（Focus） | 在窄幅单栏中阅读并完成一项任务 |
 | ChronoAI 编辑式布局（`corporate`） | 企业或团队的分栏刊头与资源索引 |
 
-在 **界面工作室** 任意搭配布局与 **NyxID**（紫色、黑曜石底）、**Metaverse CMA**（青柠色、石墨灰底）或 **ChronoAI**（品牌蓝、黑与白），可切换桌面与手机预览。浏览器会记住草稿。点击**导出配置**，用下载的文件替换仓库根目录的 `app.config.json`，把 `name` 改为应用名并提交。首页按该文件显示给所有访客。线上默认值随下一次 API 镜像发布生效。[NyxID 品牌规范](https://github.com/ChronoAIProject/Branding/blob/0d9efe7587198529bd89e9924f1db800c3192203/NyxID/README.md) · [ChronoAI 品牌规范](https://github.com/ChronoAIProject/Branding/tree/0d9efe7587198529bd89e9924f1db800c3192203/ChronoAI) · [metaverse 采用的 CMA 色彩定义](https://github.com/ChronoAIProject/chrono-metaverse/blob/bc8f94b1e3408d65c59ba92bf1a87f7f923ce180/web/src/styles/design-platform.css)
+在 **界面工作室** 任意搭配布局与 **NyxID**（紫色、黑曜石底）、**Metaverse CMA**（青柠色、石墨灰底）或 **ChronoAI**（品牌蓝、黑与白），可切换桌面与手机预览。浏览器会记住草稿。点击**导出配置**，用下载的文件替换仓库根目录的 `app.config.json`，把 `name` 改为应用名并提交。首页按该文件显示给所有访客。线上默认值随下一次 API 镜像发布生效。
 
 ## 部署到 chrono-cd
 

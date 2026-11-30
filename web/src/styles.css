@@ -230,4 +230,3 @@ button:focus-visible, a:focus-visible, .choice:has(input:focus-visible) { outlin
   .main-nav { order: 1; min-height: 40px; width: 100%; gap: clamp(10px, 3vw, 20px); }
   .main-nav a { gap: 5px; }
 }
-.brand-source { margin-block: 0 14px; color: var(--text-accent); font-size: 12px; }
