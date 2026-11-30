@@ -6,7 +6,8 @@ import { pathToFileURL } from 'node:url';
 const label = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const reservedApps = new Set(['admin', 'api', 'www', 'chrono-cd', 'nyx', 'nyx-api', 'gateway']);
 const organizationId = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
-const registryComponent = /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$/;
+// chrono-cd's registry parser permits one separator between alphanumeric groups.
+const registryComponent = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
 const hash = value => createHash('sha256').update(value).digest('hex').slice(0, 16);
 
 export function deploymentTarget({ repository, project, app, org = '' }) {
@@ -58,6 +59,12 @@ function main(command, env) {
   mkdirSync(directory, { recursive: true });
   for (const [name, body] of [['app.json', specs.create], ['images.patch.json', specs.update]]) {
     writeFileSync(join(directory, name), JSON.stringify(body, null, 2) + '\n');
+  }
+
+  if (env.GITHUB_EVENT_NAME === 'push') {
+    appendFileSync(env.GITHUB_STEP_SUMMARY, '\n已生成 ' + env.CD_PROJECT + ' / ' + env.CD_APP +
+      ' 的镜像规格。部署结果见本次运行的 deploy 作业。\n');
+    return;
   }
 
   // The run-specific output directory also keeps different apps' manifests apart.

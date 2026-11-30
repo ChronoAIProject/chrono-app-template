@@ -49,6 +49,13 @@ test('valid long app names and reserved service prefixes yield valid service nam
   }
 });
 
+test('GitHub repo names with consecutive separators get stable chrono-cd compatible package names', () => {
+  for (const repo of ['my--app', 'my__app', '.github']) {
+    const target = deploymentTarget({ ...input, repository: 'OctoCat/' + repo });
+    assert.match(target.imagePrefix, /^ghcr\.io\/octocat\/app-[0-9a-f]{16}$/);
+  }
+});
+
 test('rejects unsuitable targets and incomplete or mutable images', () => {
   for (const [field, value] of [['app', 'nyx'], ['app', 'a'.repeat(41)], ['app', 'a/b'],
     ['project', 'P'], ['org', 'id?org_id=x'], ['repository', '../example']]) {

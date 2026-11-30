@@ -1,17 +1,9 @@
 name: Deployment specification
-on:
-  pull_request:
-    paths: &inputs
-      - "infra/chrono-cd/*.mjs"
-      - ".github/workflows/publish.yml"
-      - ".github/workflows/deploy-check.yml"
-  push:
-    paths: *inputs
+on: workflow_call
 permissions:
   contents: read
 jobs:
   spec:
-    if: github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -21,4 +13,4 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - run: node --test infra/chrono-cd/release.test.mjs
+      - run: node --test infra/chrono-cd/release.test.mjs infra/chrono-cd/deploy.test.mjs infra/chrono-cd/scope.test.mjs

@@ -1,18 +1,9 @@
 name: API checks
-on:
-  pull_request:
-    paths: &inputs
-      - "api/**"
-      - "app.config.json"
-      - ".dockerignore"
-      - ".github/workflows/api.yml"
-  push:
-    paths: *inputs
+on: workflow_call
 permissions:
   contents: read
 jobs:
   check-api:
-    if: github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

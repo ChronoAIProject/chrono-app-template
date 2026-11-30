@@ -1,6 +1,6 @@
 # Chrono App Template
 
-用这个模板创建自己的 Nyx 应用。网页使用 React、TypeScript 和 Vite，API 使用 Node.js。两者沿用 chrono-metaverse 的部署方式，共用一个站点域名，分别由 chrono-cd 把 `/` 和 `/api` 路由到独立服务。[用此模板创建仓库](https://github.com/ChronoAIProject/chrono-app-template/generate)
+用这个模板创建自己的 Nyx 应用。网页使用 React、TypeScript 和 Vite，API 使用 Node.js。两者沿用 chrono-metaverse 的部署方式，共用一个站点域名，分别由 chrono-cd 把 `/` 和 `/api` 路由到独立服务。[打开示例站](https://chrono-app-starter-chronoai.apps.nyxid.ai/) · [预览布局与配色](https://chrono-app-starter-chronoai.apps.nyxid.ai/#studio) · [用此模板创建仓库](https://github.com/ChronoAIProject/chrono-app-template/generate)
 
 ![界面工作室中并排显示实际网页、三种布局和两种品牌配色](docs/studio.webp)
 
@@ -30,6 +30,8 @@ mise run app-dev
 1. 在**自己的仓库**运行 **Actions → Publish Nyx app**，填项目名和应用名。个人应用留空组织字段，组织应用填写自己的 NyxID 组织 UUID。
 2. 打开该次运行的 **Summary**，按其中的命令登录 NyxID、下载规格并创建应用。私有 GHCR 包还需授予镜像拉取权限。
 3. 在响应的 `url` 打开站点，用 Summary 的状态命令确认 `phase` 为 `ready`。以后发布同一个目标时，使用 Summary 中更新两个镜像的命令。[完整部署步骤、私有镜像与回退](infra/chrono-cd/README.md)
+
+已启用连续部署的仓库只需合并 PR。默认分支检查通过后，Actions 会构建并推送两个镜像，使用该仓库的生产部署凭据更新应用，核对线上就绪副本与镜像摘要。模板示例站使用这条流程。[在下游仓库启用 CI/CD](infra/chrono-cd/README.md#启用自动部署)
 
 ## 开发自己的功能
 
