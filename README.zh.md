@@ -17,7 +17,11 @@ mise trust
 mise run app-dev
 ```
 
-首次启动会安装两个应用的依赖。打开 <http://localhost:5173/zh/>，进入**界面工作室**。页面从同源的 `/api/app` 读取配置，本地开发时 Vite 会把请求转给 3001 端口的 API。按 Ctrl+C 结束两个服务。
+首次启动会安装两个应用的依赖。打开 <http://localhost:5173/zh/>，进入**界面工作室**。页面从同源的 `/api/app` 读取配置，本地开发时 Vite 会把请求转给 3001 端口的 API。该命令还会安装 MongoDB 8.0.23，在本机回环地址的 27018 端口启动数据库。按 Ctrl+C 结束本地进程，数据保存在 `.local/mongodb/`。[使用已有开发数据库](infra/chrono-cd/README.zh.md#mongodb)
+
+## 使用讨论区
+
+打开**讨论区**可直接浏览公开话题。登录**账号**后可以发起个人话题、调整可见范围，或回复公开话题，包括其他组织发布的公开话题。组织成员可以发起内部讨论，发布为公开由组织管理员决定。受限话题已有的评论受到保护，删除这些评论前无法将话题改为公开。API 会在写入时核对权限。[在线讨论区](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#discussions) · [权限与存储](api/README.zh.md#讨论空间)
 
 ## 选布局和配色
 

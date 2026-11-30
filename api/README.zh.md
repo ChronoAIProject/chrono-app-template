@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-应用上线后，Agent 可以通过 NyxID 读取应用配置和当前调用者的身份。服务在 `GET /api/openapi.json` 发布这两个操作。新增业务接口时，在同一提交中更新路由和操作说明。[HTTP 路由](src/app.mjs) · [OpenAPI 定义](src/openapi.json)
+应用上线后，Agent 可以通过 NyxID 读取应用配置和当前调用者的身份。服务在 `GET /api/openapi.json` 发布这些操作和可供发现的讨论读取操作。新增业务接口时，在同一提交中更新路由和操作说明。[HTTP 路由](src/app.mjs) · [OpenAPI 定义](src/openapi.json)
 
 需要让访客在网页上登录，见[浏览器 OAuth 客户端配置](oauth.zh.md)。
 
@@ -17,7 +17,7 @@ nyxid service add --custom --slug "$SERVICE_SLUG" --label "$SERVICE_SLUG" \
 nyxid catalog endpoints "$SERVICE_SLUG" --output json
 ```
 
-创建响应中的 `id` 是 `SERVICE_ID`。端点列表应显示 `GET /api/app` 和 `GET /api/v1/me`。用 `nyxid proxy request "$SERVICE_SLUG" api/app --via-service "$SERVICE_ID" --output json` 核对部署的名称、布局和配色。把同一 HTTPS 应用根地址用作 JWT audience。
+创建响应中的 `id` 是 `SERVICE_ID`。端点列表应包含 `GET /api/app`、`GET /api/v1/me` 和已发布的讨论读取操作。用 `nyxid proxy request "$SERVICE_SLUG" api/app --via-service "$SERVICE_ID" --output json` 核对部署的名称、布局和配色。把同一 HTTPS 应用根地址用作 JWT audience。
 
 在 NyxID 网页登录该连接的个人账号或所属组织的管理员账号，打开连接详情 `https://nyxid.ai/keys/<SERVICE_ID>`。CLI 0.71 没有用于设置身份传播模式和 audience 的选项。在**该控制台页面**的浏览器开发者工具中执行下面的请求，替换两处示例值。请求使用控制台当前会话调用 `PUT /api/v1/keys/{service_id}`。成功返回 200，日志应显示该连接的 ID、`jwt` 和你填写的 audience。[NyxID 自助连接更新接口](https://github.com/ChronoAIProject/NyxID/blob/898fdf245d7d5b1f0bfb3ae9a00f2e659579133e/backend/src/handlers/keys.rs) · [控制台认证请求](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/frontend/src/lib/api-client.ts)
 
@@ -63,3 +63,19 @@ nyxid proxy request "$SERVICE_SLUG" api/v1/me --via-service "$SERVICE_ID" --outp
 ```
 
 直接访问配置完成的 `/api/v1/me` 会返回 401。四个身份环境变量均未设置时，该接口返回 503，公开页面和配置接口仍可使用。示例在单个 API 进程内对已验证断言的 `jti` 去重，至多保留 10,000 个未过期记录。跨重启或跨副本的一次性写操作需要共享的原子去重存储。[NyxID 签名字段](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/services/identity_service.rs) · [metaverse 验签实现](https://github.com/ChronoAIProject/chrono-metaverse/blob/bc8f94b1e3408d65c59ba92bf1a87f7f923ce180/api/crates/metaverse-api/src/auth/jwt.rs)
+
+## 讨论空间
+
+打开 `/zh/#discussions` 可进入讨论区。列表、详情和评论读取都根据数据库中保存的话题所有者和可见范围判定。创建、编辑、删除、公开话题和发表评论，都要求浏览器已登录且请求来自本站。
+
+| 空间 | 谁能读取 | 谁能参与 |
+| --- | --- | --- |
+| 公开 | 包括匿名访客在内的所有人 | 任意已登录用户均可回复，包括发布组织之外的用户。 |
+| 个人 | 创建者可以读取自己的私有话题。创建者公开的话题任何人可读。 | 创建者管理话题和它的可见范围。 |
+| 组织 | 当前组织管理员、成员和只读成员可读取内部话题。已公开的话题任何人可读。 | 成员和管理员可发起、回复内部话题。成员可编辑或删除自己发表的话题。管理员可管理并代表组织公开话题。 |
+
+私有或内部话题已有评论时不能直接改为公开。想保留受限回复时，可另发公开话题。原有受限评论全部删除后，也可以公开原话题。收窄可见范围后，话题和评论同步受限。服务端在每次修改时重新检查当前权限和可见范围，旧标签页同样受此限制。
+
+API 在 MongoDB 的 `discussionThreads` 集合保存话题，每个话题及其评论放在同一文档，使独立 MongoDB 实例也能以原子操作核对可见范围并写入。每个话题最多 1,000 条评论，每条最多 2,000 个 Unicode 码点。空数据库的 `GET /api/v1/threads?space=public` 返回空列表。代理读取时，服务端核对签名身份。组织 Key 的签名主体与话题所属组织匹配时可读取。个人代理调用者要读取内部话题，还需要同一主体的 NyxID 访问令牌来证明成员身份。上面的服务登记默认关闭访问令牌转发。网页写入使用浏览器会话。[浏览器 OAuth](oauth.zh.md) · [MongoDB 配置](../infra/chrono-cd/README.zh.md#mongodb)
+
+先启动本地开发数据库，再运行 `TEST_MONGODB_URI=mongodb://127.0.0.1:27018 npm run test:mongo --prefix api`。验收用例创建并删除临时测试数据库。CI 使用独立的 MongoDB 服务运行这些用例，再通过实际 API 镜像读取公开话题列表。

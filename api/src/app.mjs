@@ -1,6 +1,10 @@
 import { createServer } from 'node:http';
 import { IdentityError, identityVerifier } from './identity.mjs';
 import { browserAuth } from './browser-auth.mjs';
+import { MongoError } from 'mongodb';
+import { discussionMongo } from './discussion-store.mjs';
+import { discussionRoutes } from './discussions.mjs';
+import { discussionsAuth } from './discussion-auth.mjs';
 import openapi from './openapi.json' with { type: 'json' };
 
 const fields = openapi.components.schemas.AppConfig.properties;
@@ -19,15 +23,18 @@ export function validateConfig(value) {
   return { name: name.trim(), layout: value.layout, theme: value.theme };
 }
 
-export function createApi(config, env, fetchJwks, fetchOidc) {
+export function createApi(config, env, fetchJwks, fetchOidc, options = {}) {
   const app = validateConfig(config);
   const assistant = env.NYX_ASSISTANT_ENABLED ?? 'true';
   if (!['true', 'false'].includes(assistant)) throw new Error('NYX_ASSISTANT_ENABLED must be true or false');
   app.assistant = assistant === 'true';
   const specification = { ...openapi, info: { ...openapi.info, title: app.name } };
   const verify = identityVerifier(env, fetchJwks);
-  const browser = browserAuth(env, fetchOidc);
-  return createServer(async (request, response) => {
+  const store = options.store ?? discussionMongo(env);
+  const browser = browserAuth(env, fetchOidc, store.database);
+  const auth = options.auth ?? discussionsAuth({ browser, verify, env });
+  const discussions = discussionRoutes({ store, auth });
+  const server = createServer(async (request, response) => {
     const send = (status, payload) => {
       response.writeHead(status, {
         'Content-Type': 'application/json; charset=utf-8',
@@ -38,6 +45,15 @@ export function createApi(config, env, fetchJwks, fetchOidc) {
     };
     const path = request.url.split('?', 1)[0];
     if (path.startsWith('/api/auth/nyxid/')) return browser(request, response, path, send);
+    if (path === '/api/v1/discussions/context' || path === '/api/v1/threads' || path.startsWith('/api/v1/threads/')) {
+      try {
+        return await discussions(request, response, send);
+      } catch (error) {
+        if (error instanceof IdentityError) return send(error.status, { error: error.message });
+        if (error instanceof MongoError) return send(503, { error: 'database_unavailable' });
+        return send(500, { error: 'internal_error' });
+      }
+    }
     if (request.method !== 'GET') {
       response.setHeader('Allow', 'GET');
       return send(405, { error: 'method_not_allowed' });
@@ -56,4 +72,6 @@ export function createApi(config, env, fetchJwks, fetchOidc) {
       default: return send(404, { error: 'not_found' });
     }
   });
+  server.once('close', () => { void store.close(); });
+  return server;
 }

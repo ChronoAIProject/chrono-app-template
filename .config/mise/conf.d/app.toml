@@ -1,11 +1,35 @@
 [tasks.app-dev]
-description = "Install dependencies and run the API and web development servers"
-depends = ["app-dev-api", "app-dev-web"]
+description = "Install dependencies and run the database, API and web development servers"
+depends = ["app-dev-mongo", "app-dev-api", "app-dev-web"]
 
 [tasks.app-dev-api]
 hide = true
-depends = ["app-install-api"]
-run = "npm run dev --prefix api"
+depends = ["app-install-api", "app-install-mongo"]
+run = '''
+if [ -z "${MONGODB_URI:-}" ]; then
+    export MONGODB_URI=mongodb://127.0.0.1:27018/chrono_app
+    export MONGODB_DATABASE=chrono_app
+fi
+exec npm run dev --prefix api
+'''
+
+[tasks.app-dev-mongo]
+hide = true
+depends = ["app-install-mongo"]
+run = '''
+if [ -z "${MONGODB_URI:-}" ]; then
+    mkdir -p .local/mongodb
+    exec mise exec mongodb@8.0.23 -- mongod --dbpath .local/mongodb --bind_ip 127.0.0.1 --port 27018 --quiet
+fi
+'''
+
+[tasks.app-install-mongo]
+hide = true
+run = '''
+if [ -z "${MONGODB_URI:-}" ]; then
+    mise install mongodb@8.0.23
+fi
+'''
 
 [tasks.app-dev-web]
 hide = true

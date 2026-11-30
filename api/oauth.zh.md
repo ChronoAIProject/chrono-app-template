@@ -47,4 +47,12 @@ nyxid developer-app create --name 'My Nyx app' --client-type confidential \
 
 将需要留存的密钥移入自己的密钥管理器，然后删除本次临时文件。更换 Cookie 密钥会使既有网页会话失效。若仓库已启用自动部署，按[更新部署 Key 权限](../infra/chrono-cd/credentials.zh.md)从新规格刷新受限权限。
 
-打开 `/zh/#account` 完成授权，确认页面出现账号并尝试 **Sign out**。API 验证 state、nonce 和签名，只把应用所需的主体和可用的姓名写入加密的 HttpOnly Cookie。会话最长一小时，同时受 ID token 到期时间限制。退出操作清除此浏览器的本站会话。只在本地开发时，`PUBLIC_BASE_URL` 可用 `http://localhost:5173`；须在测试客户端登记完全相同的回调地址。
+打开 `/zh/#account` 完成登录，账户页会显示已核验的账号。本地开发可以使用 `PUBLIC_BASE_URL=http://localhost:5173`，并在测试客户端登记完全相同的回调地址。
+
+## 使用组织讨论区
+
+打开**讨论区**并选择自己所属的组织。登录时 API 申请 `openid profile`。加密的 HttpOnly Cookie 保存已验证的主体、可用的显示名称和指向服务端授权记录的随机标识。浏览器会话最长一小时，ID token 提前到期时会话随之结束。
+
+API 将 OAuth 访问令牌加密存入 MongoDB 的 `discussionOAuthGrants` 集合。授权绑定主体、客户端和当前部署，有效期取会话与访问令牌中较早到期者。MongoDB 通过 TTL 索引清理过期记录。API 在使用前检查到期时间，向 `/oauth/userinfo` 核对令牌主体，再向 NyxID 读取当前组织列表或角色。仅含个人资料的旧会话可重新登录以打开组织讨论区。NyxID 无法核验角色时，依赖该角色的操作暂停。[讨论区权限](README.zh.md#讨论空间)
+
+在账户页选择**退出登录**，会删除服务端授权记录并清除本站浏览器会话。若删除授权时 MongoDB 临时不可用，退出操作会返回 503，待数据库恢复后可重新退出。

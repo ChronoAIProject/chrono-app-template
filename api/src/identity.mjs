@@ -68,7 +68,7 @@ export function identityVerifier(env, fetchJwks = fetch) {
     }
   };
 
-  return async (headers) => {
+  return async (headers, { discussion = false } = {}) => {
     const values = headers['x-nyxid-identity-token'];
     if (values?.length !== 1 || values[0].length > 16384) throw rejected();
     let payload;
@@ -97,6 +97,8 @@ export function identityVerifier(env, fetchJwks = fetch) {
       throw rejected();
     }
     claimOnce(payload.jti, exp, now);
-    return { subject: payload.sub, serviceId: payload.nyx_service_id };
+    const identity = { subject: payload.sub, serviceId: payload.nyx_service_id };
+    if (discussion) identity.name = typeof payload.name === 'string' ? payload.name.slice(0, 120) : null;
+    return identity;
   };
 }

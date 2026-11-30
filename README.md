@@ -13,13 +13,17 @@ mise trust
 mise run app-dev
 ```
 
-Open <http://localhost:5173>. The first start installs both packages. Vite forwards same-origin API requests to port 3001. Press Ctrl+C to stop both services.
+Open <http://localhost:5173>. The first start installs both packages. Vite forwards same-origin API requests to port 3001. The same task installs and runs MongoDB 8.0.23 on loopback port 27018. Data persists under `.local/mongodb/`. Press Ctrl+C to stop the local services. [Use an existing database](infra/chrono-cd/README.md#mongodb)
 
 ## Connect identity
 
 Choose **Identity guide** in the portal to follow a request from a browser or an agent and see which identity reaches the app. Open **Account** to try NyxID sign-in. Use your deployment's own OAuth client for browser sessions and register its OpenAPI document so authorized agents can invoke `getAppConfig` and `getMyIdentity`. [Interactive guide](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#identity) · [中文互动指南](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#identity) · [Identity guide](docs/identity.md) · [中文身份指南](docs/identity.zh.md) · [Browser OAuth setup](api/oauth.md) · [Register your API](api/README.md)
 
 Nyx Assistant is enabled by default. Set `NYX_ASSISTANT_ENABLED=false` on the API service to disable the chat widget. When enabled, the browser loads the bundled Nyx Assistant SDK on demand. The lockfile pins v0.2.4 and npm checks the release package integrity. Visitors authorize the widget separately. The derived credential stays in page memory. The example uses the SDK's official relay. [Nyx Assistant SDK](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/v0.2.4/README.md)
+
+## Try the discussion spaces
+
+Open **Discussions** to browse public threads without signing in. Sign in on the **Account** page to start a personal discussion, change its visibility or reply to a public thread, including one published by another organization. In the organization space, members can start internal threads. An administrator controls publication. Comments added to a restricted thread keep their original audience until they are removed. The API enforces that rule on every write. [Live discussions](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#discussions) · [Permissions and storage](api/README.md#discussion-spaces)
 
 ## Choose a layout and palette
 

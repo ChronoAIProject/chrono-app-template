@@ -1,7 +1,7 @@
 import registry from '../../locales.json' with { type: 'json' }
 
 export type Locale = string
-export type Page = 'overview' | 'studio' | 'identity' | 'account'
+export type Page = 'overview' | 'studio' | 'identity' | 'account' | 'discussions'
 export const { defaultLocale, locales } = registry
 
 export function resolveRoute(url: URL, saved: string | null, languages = registry): { locale: Locale; page: Page } {
@@ -12,6 +12,7 @@ export function resolveRoute(url: URL, saved: string | null, languages = registr
   let page: Page = 'overview'
   if (url.hash === '#studio' || url.hash === '#settings') page = 'studio'
   if (url.hash === '#account') page = 'account'
+  if (url.hash === '#discussions' || url.hash.startsWith('#discussions/')) page = 'discussions'
   if (url.hash === '#identity') page = 'identity'
   return { locale, page }
 }

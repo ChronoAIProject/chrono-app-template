@@ -47,4 +47,12 @@ Set `CD_PROJECT`, `CD_APP` and `API_SERVICE` to your deployment values. The API 
 
 Move the secrets you need to keep to your secrets manager, then remove the temporary files. Rotating the cookie key invalidates existing browser sessions. If CI/CD is enabled, refresh the deployment credential's scope against the new spec. [Deployment credential scope](../infra/chrono-cd/credentials.md)
 
-Open `/en/#account`, complete sign-in, check the displayed account, then choose **Sign out**. The API verifies state, nonce and signature, and stores the subject and available display name in an encrypted HttpOnly cookie. Sessions last up to one hour, bounded by the ID token expiry. Signing out clears the site's session for that browser. Local development can use `PUBLIC_BASE_URL=http://localhost:5173` with the exact corresponding callback registered on a test client.
+Open `/en/#account` and sign in. The page shows the verified account. For local development, register the exact callback on a test client and set `PUBLIC_BASE_URL=http://localhost:5173`.
+
+## Use organization discussions
+
+Open **Discussions** and select one of your organizations. The API requests `openid profile` at sign-in. Its encrypted HttpOnly cookie holds the verified subject, optional display name and an opaque reference to a server-side grant. The browser session lasts at most one hour and expires sooner if the ID token expires.
+
+The API encrypts the OAuth access token in MongoDB’s `discussionOAuthGrants` collection. The grant is bound to the subject, client and deployment, and expires by the earlier of the session and access-token expiries. MongoDB removes expired records through a TTL index. The API checks expiration before use, verifies the token’s subject at `/oauth/userinfo` and requests the current organization list or role from NyxID. If an earlier session has only a profile, sign in again to use organization spaces. If NyxID cannot verify a role, operations that require it are unavailable. [Discussion permissions](README.md#discussion-spaces)
+
+Choose **Sign out** in Account to delete the server-side grant and clear this site's browser session. If MongoDB is temporarily unavailable when deleting the grant, sign-out returns 503 and can be retried after recovery.

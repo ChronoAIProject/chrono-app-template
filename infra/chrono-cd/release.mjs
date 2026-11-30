@@ -31,7 +31,7 @@ export function deploymentTarget({ repository, project, app, org = '' }) {
 }
 
 export function imageSpecs(target, digests) {
-  const create = { services: {} };
+  const create = { addons: { mongodb: {} }, services: {} };
   if (target.org) create.target_org_id = target.org;
   const update = { services: {} };
   for (const [kind, route, health] of [['web', '/', '/healthz'], ['api', '/api', '/api/healthz']]) {
@@ -39,6 +39,9 @@ export function imageSpecs(target, digests) {
     const name = target.prefix + '-' + kind;
     const image = target.imagePrefix + '-' + kind + '@' + digests[kind];
     create.services[name] = { image, port: 8080, routes: [route], health_path: health };
+    if (kind === 'api') {
+      create.services[name].addon_env = { mongodb: { uri: 'MONGODB_URI', database: 'MONGODB_DATABASE' } };
+    }
     update.services[name] = { image };
   }
   return { create, update };
