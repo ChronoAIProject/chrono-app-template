@@ -1,0 +1,75 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Chrono App", "version": "1.0.0" },
+  "servers": [{ "url": "/" }],
+  "paths": {
+    "/api/app": {
+      "get": {
+        "operationId": "getAppConfig",
+        "summary": "Read the app name and default appearance",
+        "responses": {
+          "200": {
+            "description": "Published application defaults",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppConfig" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "getMyIdentity",
+        "summary": "Read the caller's verified NyxID identity",
+        "description": "Call through the registered NyxID service. The proxy supplies a fresh signed identity assertion automatically.",
+        "security": [{ "NyxIDProxy": [] }],
+        "responses": {
+          "200": {
+            "description": "The verified caller and destination service",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Identity" } } }
+          },
+          "401": {
+            "description": "Missing, invalid or already used assertion",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "503": {
+            "description": "Identity verification is unconfigured or temporarily unavailable",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AppConfig": {
+        "type": "object",
+        "required": ["name", "layout", "theme"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "layout": { "type": "string", "enum": ["workspace", "gallery", "focus"] },
+          "theme": { "type": "string", "enum": ["nyx", "cma"] }
+        }
+      },
+      "Identity": {
+        "type": "object",
+        "required": ["subject", "serviceId"],
+        "properties": {
+          "subject": { "type": "string", "description": "NyxID subject from the signed assertion" },
+          "serviceId": { "type": "string", "description": "Registered service connection ID" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": { "error": { "type": "string" } }
+      }
+    },
+    "securitySchemes": {
+      "NyxIDProxy": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-NyxID-Identity-Token",
+        "description": "NyxID injects this header for the registered service."
+      }
+    }
+  }
+}

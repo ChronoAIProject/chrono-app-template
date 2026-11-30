@@ -1,0 +1,25 @@
+[tasks.app-dev]
+description = "Install dependencies and run the API and web development servers"
+depends = ["app-dev-api", "app-dev-web"]
+
+[tasks.app-dev-api]
+hide = true
+depends = ["app-install-api"]
+run = "npm run dev --prefix api"
+
+[tasks.app-dev-web]
+hide = true
+depends = ["app-install-web"]
+run = "npm run dev --prefix web -- --strictPort"
+
+[tasks.app-install-api]
+hide = true
+sources = ["api/package.json", "api/package-lock.json"]
+outputs = ["api/node_modules/.package-lock.json"]
+run = "npm ci --prefix api"
+
+[tasks.app-install-web]
+hide = true
+sources = ["web/package.json", "web/package-lock.json"]
+outputs = ["web/node_modules/.package-lock.json"]
+run = "npm ci --prefix web"

@@ -1,18 +1,44 @@
-# Chrono Harness 仓库起点
+# Chrono App Template
 
-点击 GitHub 的 **Use this template → Create a new repository**，创建并克隆你的仓库。安装 mise 后，在仓库根目录执行以下命令。
+用这个模板创建自己的 Nyx 应用。网页使用 React、TypeScript 和 Vite，API 使用 Node.js。两者沿用 chrono-metaverse 的部署方式，共用一个站点域名，分别由 chrono-cd 把 `/` 和 `/api` 路由到独立服务。[用此模板创建仓库](https://github.com/ChronoAIProject/chrono-app-template/generate)
+
+![界面工作室中并排显示实际网页、三种布局和两种品牌配色](docs/studio.webp)
+
+## 本地启动
+
+在 GitHub 点击 **Use this template → Create a new repository**，克隆自己的新仓库。准备 Node.js 24 LTS、npm 和 mise 后，在仓库根目录执行：
 
 ```sh
 mise trust
-mise run harness-setup
+mise run app-dev
 ```
 
-模板默认在每次安装时为所选组织工具查找最新公开测试版，并校验当前平台的 SHA-256。所有分支和直接检出的提交使用同一默认通道。可用 Copier 为各工具分别保存正式版、测试版或精确标签，也可在单次安装时覆盖这些选择。[混合选版与单次覆盖示例](.chrono-harness/USAGE.md#保存各工具的版本选择) · [默认工具发行进度](https://github.com/chrono-harness/chrono-harness-main/issues/15)
+首次启动会安装两个应用的依赖。打开 <http://localhost:5173>，点击 **Customize interface**。页面从同源的 `/api/app` 读取配置，本地开发时 Vite 会把请求转给 3001 端口的 API。按 Ctrl+C 结束两个服务。
 
-首次安装会从 origin 识别 GitHub 仓库与默认分支。运行 `mise current` 查看实际采用的版本。AI 打开根目录的 AGENTS.md 或 CLAUDE.md 即可阅读默认工作规则。
+## 选布局和配色
 
-GitHub Actions 依赖默认每日检查。频率、更新范围和自动合并可按仓库调整。[设置或停用 Dependabot](.chrono-harness/USAGE.md#依赖更新)
+| 布局 | 适用场景 |
+| --- | --- |
+| Workspace | 并排展示操作入口与当前配置的工作台 |
+| Gallery | 用卡片网格浏览工具、资源或项目 |
+| Focus | 在窄幅单栏中阅读并完成一项任务 |
 
-默认安装全部组件。工具选装、增补本仓指令和 Issue 路线图见[使用说明](.chrono-harness/USAGE.md)。已有项目使用 [Copier 配方](https://github.com/chrono-harness/chrono-harness-copier)。组件清单和开发入口见 [Chrono Harness](https://github.com/chrono-harness/chrono-harness-main)。
+在 **Interface studio** 任意搭配布局与 **NyxID**（紫色、黑曜石底）或 **Metaverse CMA**（青柠色、石墨灰底），可切换桌面与手机预览。浏览器会记住草稿。点击 **Export config**，用下载的文件替换仓库根目录的 `app.config.json`，把 `name` 改为应用名并提交。首页按该文件显示给所有访客。线上默认值随下一次 API 镜像发布生效。[NyxID 品牌规范](https://github.com/ChronoAIProject/Branding/blob/0d9efe7587198529bd89e9924f1db800c3192203/NyxID/README.md) · [metaverse 采用的 CMA 色彩定义](https://github.com/ChronoAIProject/chrono-metaverse/blob/bc8f94b1e3408d65c59ba92bf1a87f7f923ce180/web/src/styles/design-platform.css)
 
-模板维护者在功能 PR 中更新相应条款。可按稳定 ID 查阅依赖及已登记的版本记录。[chrono-harness-template 的产品规范](spec/catalog.json) · [版本与发布规范](https://github.com/chrono-harness/chrono-harness-main/blob/dev/spec/versions.md)
+## 部署到 chrono-cd
+
+1. 在**自己的仓库**运行 **Actions → Publish Nyx app**，填项目名和应用名。个人应用留空组织字段，组织应用填写自己的 NyxID 组织 UUID。
+2. 打开该次运行的 **Summary**，按其中的命令登录 NyxID、下载规格并创建应用。私有 GHCR 包还需授予镜像拉取权限。
+3. 在响应的 `url` 打开站点，用 Summary 的状态命令确认 `phase` 为 `ready`。以后发布同一个目标时，使用 Summary 中更新两个镜像的命令。[完整部署步骤、私有镜像与回退](infra/chrono-cd/README.md)
+
+## 开发自己的功能
+
+| 入口 | 修改内容 |
+| --- | --- |
+| [app.config.json](app.config.json) | 应用名称、默认布局和配色 |
+| [web/src/AppPage.tsx](web/src/AppPage.tsx) | 首页内容、资源与操作入口 |
+| [web/src/Studio.tsx](web/src/Studio.tsx) 和 [styles.css](web/src/styles.css) | 外观选择器、通用布局、调色板和响应式样式 |
+| [api/src/app.mjs](api/src/app.mjs) | HTTP 接口。公开配置和健康探针开箱可用 |
+| [NyxID 接入说明](api/README.md) | 通过 OpenAPI 登记自己的服务并调用受保护的 `GET /api/v1/me` |
+
+维护这个模板时，运行 `mise run harness-setup` 安装所选工程工具并绑定当前 origin 和默认分支。新仓首次安装、工具选装、PR 提醒和 Dependabot 用法见[工程工具说明](.chrono-harness/USAGE.md)。应用验收与文件职责见[产品规范](spec/catalog.json)和[登记表](.chrono-harness/FILEMAP.md)。
