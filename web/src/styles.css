@@ -19,6 +19,22 @@ button:focus-visible, a:focus-visible, .choice:has(input:focus-visible) { outlin
   --text-accent: #d7ff5a; --art: 78; --font: 'Geist Variable', system-ui, sans-serif;
 }
 .site { min-height: 100svh; display: flex; flex-direction: column; color: var(--fg); background: var(--bg); font: 400 14px/1.5 var(--font); }
+.site nyx-assistant {
+  color-scheme: inherit;
+  --nyx-surface: var(--panel);
+  --nyx-text: var(--fg);
+  --nyx-muted: var(--muted);
+  --nyx-border: var(--line);
+  --nyx-control-surface: var(--panel-raised);
+  --nyx-control-text: var(--fg);
+  --nyx-control-font: var(--font);
+  --nyx-accent: var(--text-accent);
+  --nyx-action-surface: var(--accent);
+  --nyx-accent-text: var(--on-accent);
+}
+.site nyx-assistant::part(launcher) { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.site nyx-assistant::part(launcher):hover { filter: brightness(1.08); }
+.site nyx-assistant::part(launcher-icon) { color: currentColor; }
 .topbar { border-bottom: 1px solid var(--line); background: var(--bg); }
 .topbar-inner, .shell, .footer { width: min(1220px, calc(100% - 96px)); margin-inline: auto; }
 .topbar-inner { display: flex; align-items: center; min-height: 70px; gap: 44px; }
