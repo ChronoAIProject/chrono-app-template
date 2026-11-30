@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowUpRight, BookOpen, CircleAlert, Command, Fingerprint, Globe2, PanelsTopLeft, SlidersHorizontal, UserRound } from 'lucide-react'
+import { ArrowUpRight, BookOpen, CircleAlert, Command, Fingerprint, PanelsTopLeft, SlidersHorizontal, UserRound } from 'lucide-react'
 import '@fontsource-variable/mona-sans/wght.css'
 import '@fontsource-variable/geist/wght.css'
 import { AppPage } from './AppPage'
+import { LanguageSwitcher } from './LanguageSwitcher'
 import { Studio } from './Studio'
 import { Account } from './AccountPage'
 import { Assistant } from './Assistant'
 import { IdentityGuide } from './IdentityGuide'
 import { isAppConfig, storedDraft } from './config'
 import type { AppConfig } from './config'
-import { languageLocation, locales, resolveRoute } from './locale'
+import { languageLocation, resolveRoute } from './locale'
 import type { Locale } from './locale'
 import { docsUrl, messages } from './messages'
 import './styles.css'
@@ -109,11 +110,7 @@ function Application() {
       </nav>
       <div className="portal-tools">
         <a className="docs-link" href={docsUrl('README.md', locale)} aria-label={t.docs} target="_blank" rel="noreferrer"><BookOpen size={15} /><span>{t.docs}</span><ArrowUpRight size={13} /></a>
-        <label className="language-selector"><Globe2 aria-hidden="true" size={15} />
-          <select aria-label={t.language} value={locale} onChange={event => selectLanguage(event.target.value as Locale)}>
-            {locales.map(({ code, label }) => <option key={code} value={code} lang={code}>{label}</option>)}
-          </select>
-        </label>
+        <LanguageSwitcher locale={locale} label={t.language} onSelect={selectLanguage} />
       </div>
     </div></header>
     {page === 'identity' ? <IdentityGuide locale={locale} /> : page === 'account' ? <Account appName={base?.name} locale={locale} />

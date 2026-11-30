@@ -10,7 +10,7 @@
 | 开发入口 | `.config/mise/conf.d/app.toml`、`.gitignore` | mise 根据两个包及锁文件安装依赖，运行各自的 dev 脚本；Git 忽略可重建的安装与构建目录 |
 | 默认外观 | `app.config.json` | 来自开发者或工作室导出；API 启动时读取并通过同源接口供网页使用 |
 | 网页 | `web/package.json`、`web/package-lock.json`、`web/tsconfig.json`、`web/vite.config.ts`、`web/index.html` | npm 安装锁定依赖，Vite 在本地代理 /api，在发布时编译 TypeScript 并输出 dist |
-| 网页 | `web/src/main.tsx`、`web/src/AppPage.tsx`、`web/src/Studio.tsx`、`web/src/config.ts` | 浏览器以 /api/app 为默认值；首页按配置布局，工作室读写本地草稿并导出新仓配置 |
+| 网页 | `web/src/main.tsx`、`web/src/LanguageSwitcher.tsx`、`web/src/AppPage.tsx`、`web/src/Studio.tsx`、`web/src/config.ts` | 浏览器以 /api/app 为默认值；首页按配置布局，工作室读写本地草稿并导出新仓配置 |
 | 网页 | `web/src/styles.css`, `web/src/corporate.css`, `web/src/navigation.css`、`web/src/Orbit.tsx`、`web/public/font-licenses.txt` | 布局、主题及画布读取当前选择；浏览器加载本地打包的字体，随网页提供字体许可 |
 | API | `api/package.json`、`api/package-lock.json`、`api/src/server.mjs`、`api/src/app.mjs`、`api/src/openapi.json` | Node 按锁文件安装；配置驱动同源元数据、探针与供 NyxID 发现的操作 |
 | NyxID | `api/src/identity.mjs`、`api/README.md`、`api/README.zh.md` | 校验代理传入的签名断言；应用开发者用接入指南配置服务和调用 /api/v1/me |
