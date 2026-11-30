@@ -7,6 +7,17 @@ export class IdentityError extends Error {
   }
 }
 
+// A host tool binds its browser request to the verified assistant owner. An
+// empty header explicitly requests guest access. An absent header is a normal UI request.
+export const nyxDiscovery = 'https://api.nyxid.ai/.well-known/openid-configuration';
+
+export function matchesBrowserSubject(request, subject, discovery = nyxDiscovery) {
+  const expected = request.headers['x-chrono-expected-subject'];
+  if (expected === undefined) return true;
+  if (expected === '') return subject === null;
+  return discovery === nyxDiscovery && typeof subject === 'string' && expected === encodeURIComponent(subject);
+}
+
 const rejected = () => new IdentityError(401, 'invalid_identity');
 const unavailable = () => new IdentityError(503, 'identity_unavailable');
 

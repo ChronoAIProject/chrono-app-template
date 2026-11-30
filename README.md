@@ -19,7 +19,11 @@ Open <http://localhost:5173>. The first start installs both packages. Vite forwa
 
 Choose **Identity guide** in the portal to follow a request from a browser or an agent and see which identity reaches the app. Open **Account** to try NyxID sign-in. Use your deployment's own OAuth client for browser sessions and register its OpenAPI document so authorized agents can invoke `getAppConfig` and `getMyIdentity`. [Interactive guide](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#identity) · [中文互动指南](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#identity) · [Identity guide](docs/identity.md) · [中文身份指南](docs/identity.zh.md) · [Browser OAuth setup](api/oauth.md) · [Register your API](api/README.md)
 
-Nyx Assistant is enabled by default. Set `NYX_ASSISTANT_ENABLED=false` on the API service to disable the chat widget. When enabled, the browser loads the bundled Nyx Assistant SDK on demand. The lockfile pins v0.2.4 and npm checks the release package integrity. Visitors authorize the widget separately. The derived credential stays in page memory. The example uses the SDK's official relay. [Nyx Assistant SDK](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/v0.2.4/README.md)
+## Use Nyx Assistant
+
+Open **Nyx Assistant**, select **Connect**, then approve the requested services in NyxID. Try “Show me the Gallery layout in the CMA palette on mobile” in text chat. To talk, leave the composer empty, select the call button and allow the browser to use your microphone. Text and temporary voice calls can use the same portal tools. For private discussions, sign in to the portal with the personal account that owns the Assistant key. [Assistant identity, permissions and storage](docs/identity.md)
+
+The API enables the widget by default. Set `NYX_ASSISTANT_ENABLED=false` to turn it off. The browser loads the SDK from the app’s own bundle and uses the official SDK relay. The web lockfile records the release and package integrity. [Web dependencies](web/package.json) · [SDK v0.2.5](https://github.com/ChronoAIProject/nyx-assistant-sdk/releases/tag/v0.2.5)
 
 ## Try the discussion spaces
 
@@ -59,7 +63,7 @@ To deploy on merge, configure your repository's default branch, destination vari
 
 Add the language code and native label to `locales.json`. English (`en`) is the default. Use the same code for the URL, catalogs and translations, for example `fr`, `/fr/#identity` and `README.fr.md`. Copy each feature catalog from `web/src/messages/en/` into `web/src/messages/fr/` and translate values while preserving keys and placeholders. The language selector reads the registry and the UI falls back to default messages for missing keys.
 
-The assistant reads the document language. SDK v0.2.4 supplies English and Chinese widget labels. For another language, the SDK tries its supported browser preferences and then its own default. To translate the widget itself, use an SDK release that includes that catalog.
+The assistant reads the document language. The bundled SDK supplies English and Chinese widget labels. For another language, the SDK tries its supported browser preferences and then its own default. To translate the widget itself, use an SDK release that includes that catalog.
 
 Keep the English edition at each unsuffixed Markdown path. For each new language add a sibling such as `api/oauth.fr.md` and `docs/identity.fr.md`, translate the text and point its links to the corresponding editions. Include the new language in the selectors of related documents. Open the localized portal, switch languages within a page, follow its setup links and check both sign-in and return navigation. Run the registered web checks after editing the catalogs. [Web checks](.github/workflows/web.yml)
 

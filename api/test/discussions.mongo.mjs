@@ -46,8 +46,9 @@ async function application(t) {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     await store.close();
   }
-  async function call(path, subject, method = 'GET', input) {
+  async function call(path, subject, method = 'GET', input, expectedSubject) {
     const headers = { Accept: 'application/json' };
+    if (expectedSubject !== undefined) headers['X-Chrono-Expected-Subject'] = encodeURIComponent(expectedSubject);
     if (subject) headers['x-test-subject'] = subject;
     if (input !== undefined) headers['Content-Type'] = 'application/json';
     const response = await fetch(origin + path, { method, headers, body: JSON.stringify(input) });
@@ -81,6 +82,21 @@ async function application(t) {
     async restart() { await stop(); await start(); },
   };
 }
+
+test('expected audience and account bind assistant reads, deletes and writes to the actual browser subject', async t => {
+  const app = await application(t);
+  const path = await app.post('owner', 'private');
+  await app.expect(200, path, 'owner', 'GET', undefined, 'owner');
+  await app.expect(409, path, 'owner', 'GET', undefined, 'someone-else');
+  await app.expect(409, path, 'owner', 'GET', undefined, '');
+  await app.expect(404, path, undefined, 'GET', undefined, '');
+  const feed = threads + '?space=personal';
+  await app.expect(409, feed, undefined, 'GET', undefined, 'owner');
+  await app.expect(409, path, 'owner', 'DELETE', undefined, 'previous-account');
+  await app.expect(409, path + '?expectedVisibility=public', 'owner', 'DELETE', undefined, 'owner');
+  await app.expect(200, path, 'owner');
+  await app.expect(204, path + '?expectedVisibility=private', 'owner', 'DELETE', undefined, 'owner');
+});
 
 test('personal discussions persist across an API restart and replies inherit thread access', async t => {
   const app = await application(t);

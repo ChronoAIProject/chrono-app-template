@@ -41,3 +41,12 @@ test('only fixed provider outcomes reach the browser message', () => {
   for (const code of ['cancelled', 'unavailable', 'failed']) assert.equal(authNotice(code), code)
   for (const marker of [null, 'anything from a query', 'constructor']) assert.equal(authNotice(marker), '')
 })
+
+test('assistant account calls bind the request to the verified subject', async () => {
+  for (const action of ['session', 'logout'] as const) {
+    await requestSession(action, undefined, async (_, init) => {
+      assert.equal(new Headers(init?.headers).get('X-Chrono-Expected-Subject'), 'Ada%2F%E7%94%B2')
+      return Response.json(signedOut)
+    }, 'Ada/甲')
+  }
+})

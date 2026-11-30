@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb';
-import { IdentityError } from './identity.mjs';
+import { IdentityError, matchesBrowserSubject } from './identity.mjs';
 
 const pageSize = 20;
 const limit = { title: 160, body: 16000, reply: 2000, comments: 1000 };
@@ -72,12 +72,14 @@ function replyView(comment, actor, access) {
   return { ...comment, permissions: { edit, delete: edit || access.moderate } };
 }
 
-export function discussionRoutes({ store, auth }) {
+export function discussionRoutes({ store, auth, discovery }) {
   return async (request, response, send) => {
     const url = new URL(request.url, 'http://local');
     const method = request.method;
     const write = method !== 'GET';
     const actor = await auth.actor(request, { write });
+    const browserSubject = actor ? (actor.kind === 'browser' ? actor.subject : undefined) : null;
+    if (!matchesBrowserSubject(request, browserSubject, discovery)) fail(409, 'account_changed');
     if (write && !actor) fail(401, 'sign_in_required');
 
     if (url.pathname === '/api/v1/discussions/context') {
@@ -166,6 +168,8 @@ export function discussionRoutes({ store, auth }) {
     if (!thread) missing();
     const access = await accessFor(thread);
     if (!access.read) missing();
+    if (method === 'DELETE' && url.searchParams.has('expectedVisibility') &&
+        url.searchParams.get('expectedVisibility') !== thread.visibility) conflict();
     const current = { _id, visibility: thread.visibility };
     if (!commentRoute) {
       if (method === 'GET') return send(200, { thread: threadView(thread, access) });

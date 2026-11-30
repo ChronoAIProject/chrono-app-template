@@ -1,4 +1,5 @@
 export type Visibility = 'public' | 'private' | 'internal'
+export const discussionsChanged = 'chrono-discussions-changed'
 export type Actor = { subject: string; name: string | null }
 export type DiscussionContext = {
   actor: (Actor & { kind: 'browser' | 'proxy' }) | null
@@ -79,10 +80,13 @@ export class DiscussionError extends Error {
 
 export async function discussionRequest<T>(
   path: string, method = 'GET', body?: unknown, signal?: AbortSignal, request: typeof fetch = fetch,
+  expectedSubject?: string | null,
 ): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (expectedSubject !== undefined) headers['X-Chrono-Expected-Subject'] = encodeURIComponent(expectedSubject ?? '')
   const response = await request(path, {
-    method, signal, credentials: 'same-origin', cache: 'no-store',
-    headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+    method, signal, credentials: expectedSubject === null ? 'omit' : 'same-origin', cache: 'no-store', headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!response.ok) {
@@ -95,6 +99,7 @@ export async function discussionRequest<T>(
 export function errorKey(cause: unknown): string {
   if (!(cause instanceof DiscussionError)) return 'requestError'
   if (cause.code === 'organization_sign_in_required') return 'orgLogin'
+  if (cause.code === 'account_changed') return 'accountChanged'
   if (cause.status === 401) return 'signInRequired'
   if (cause.status === 403) return 'forbidden'
   if (cause.status === 404) return 'notFound'

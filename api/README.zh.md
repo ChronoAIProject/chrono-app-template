@@ -76,6 +76,8 @@ nyxid proxy request "$SERVICE_SLUG" api/v1/me --via-service "$SERVICE_ID" --outp
 
 私有或内部话题已有评论时不能直接改为公开。想保留受限回复时，可另发公开话题。原有受限评论全部删除后，也可以公开原话题。收窄可见范围后，话题和评论同步受限。服务端在每次修改时重新检查当前权限和可见范围，旧标签页同样受此限制。
 
+助手工具匿名读取公开内容时不携带 Cookie。要通过助手读取私有内容或写入，需连接官方 NyxID 中属于当前网页登录用户的个人助手 Key。浏览器发送 `X-Chrono-Expected-Subject` 将获准的请求绑定到已观察的账户。API 检查官方发现地址并与当前已登录主体比较，不匹配时返回 `409 account_changed`。通过助手删除时，页面展示要删除的目标和可见范围，请访客确认。话题修改、评论写入以及由助手发起的删除会使用 `expectedVisibility` 检测可见范围变化。[助手工具怎样核对身份](../docs/identity.zh.md#让助手操作门户)
+
 API 在 MongoDB 的 `discussionThreads` 集合保存话题，每个话题及其评论放在同一文档，使独立 MongoDB 实例也能以原子操作核对可见范围并写入。每个话题最多 1,000 条评论，每条最多 2,000 个 Unicode 码点。空数据库的 `GET /api/v1/threads?space=public` 返回空列表。代理读取时，服务端核对签名身份。组织 Key 的签名主体与话题所属组织匹配时可读取。个人代理调用者要读取内部话题，还需要同一主体的 NyxID 访问令牌来证明成员身份。上面的服务登记默认关闭访问令牌转发。网页写入使用浏览器会话。[浏览器 OAuth](oauth.zh.md) · [MongoDB 配置](../infra/chrono-cd/README.zh.md#mongodb)
 
 先启动本地开发数据库，再运行 `TEST_MONGODB_URI=mongodb://127.0.0.1:27018 npm run test:mongo --prefix api`。验收用例创建并删除临时测试数据库。CI 使用独立的 MongoDB 服务运行这些用例，再通过实际 API 镜像读取公开话题列表。

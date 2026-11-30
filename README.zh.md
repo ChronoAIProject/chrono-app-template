@@ -42,11 +42,16 @@ mise run app-dev
 
 已启用连续部署的仓库只需合并 PR。默认分支检查通过后，Actions 会构建并推送两个镜像，使用该仓库的生产部署凭据更新应用，核对线上就绪副本与镜像摘要。模板示例站使用这条流程。[在下游仓库启用 CI/CD](infra/chrono-cd/README.zh.md#启用自动部署)
 
-## 登录、服务注册与可选助手
+## 登录与服务注册
 
 - 访客可在 **账号** 使用 NyxID 登录或退出。派生应用登记自己的 OAuth 客户端及回调地址，再将客户端密钥交给 API。[体验登录](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#account) · [OAuth 接入](api/oauth.zh.md)
 - 将站点的 `/api/openapi.json` 注册为 NyxID 自定义服务，授权的 Agent 即可调用 `getAppConfig` 和 `getMyIdentity`。[注册自己的服务](api/README.zh.md)
-- Nyx Assistant 默认启用。要关闭聊天挂件，在 API 服务设置 `NYX_ASSISTANT_ENABLED=false`。启用时，浏览器按需从本站加载 Nyx Assistant SDK v0.2.4，npm 在构建时按锁文件校验发行包。访客在挂件内独立授权，子凭据仅保存在当前页面内存中。示例使用 SDK 官方转发服务。[Assistant SDK 说明](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/v0.2.4/README.md)
+
+## 使用 Nyx Assistant
+
+打开 **Nyx Assistant**，点击**连接**，到 NyxID 确认授予哪些服务。可以在文字聊天中试试“打开工作室，用 CMA 配色和画廊布局预览手机版”。要语音交流，请清空输入框、点击通话按钮并授权浏览器使用麦克风。文字和临时语音通话均可调用门户工具。要访问私有讨论，请用拥有助手 Key 的个人账号登录门户。[助手身份、权限与本地存储](docs/identity.zh.md)
+
+API 默认启用助手。设置 `NYX_ASSISTANT_ENABLED=false` 可以关闭挂件。浏览器按需从本站加载 SDK 并使用官方 SDK 转发服务，网页锁文件固定发行版本并校验包完整性。[网页依赖](web/package.json) · [SDK v0.2.5](https://github.com/ChronoAIProject/nyx-assistant-sdk/releases/tag/v0.2.5)
 
 ## 开发自己的功能
 
@@ -64,6 +69,6 @@ mise run app-dev
 
 在 [locales.json](locales.json) 的语言列表加入语言代码和本地名称。英文（`en`）是默认语言。例如添加法语 `fr` 时，把 `web/src/messages/en/` 下每个功能的 JSON 复制到 `web/src/messages/fr/`，保留键和占位符并翻译值。语言选择器读取同一登记，缺少的消息键使用默认语言。法语版身份页路径是 `/fr/#identity`。[消息目录](web/src/messages)
 
-助手会读取页面语言。SDK v0.2.4 自带英文和中文挂件文案。选择其他语言时，SDK 会尝试浏览器偏好中的受支持语言，然后使用自身默认语言。要让挂件也显示新增语言，需采用含相应词条的 SDK 版本。
+助手会读取页面语言。随应用打包的 SDK 自带英文和中文挂件文案。选择其他语言时，SDK 会尝试浏览器偏好中的受支持语言，然后使用自身默认语言。要让挂件也显示新增语言，需采用含相应词条的 SDK 版本。
 
 英文文档使用原文件名，新增译文使用同一目录和语言后缀，例如 `README.fr.md`、`api/oauth.fr.md` 和 `docs/identity.fr.md`。更新各语言文档的切换链接，正文引用指向同语言指南。打开新语言的主页，验证切换语言后保留当前页面，登录回跳正常，设置指南可读。更新消息后运行[网页检查](.github/workflows/web.yml)。

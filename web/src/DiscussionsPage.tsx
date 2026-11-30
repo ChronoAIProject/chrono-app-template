@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronRight, Globe2, LockKeyhole, MessageSquare, Plus, User
 import { messages } from './messages'
 import type { Locale } from './locale'
 import {
-  appendPage, canPost, canPublish, destination, discussionRequest, errorKey, feedHref, feedPath, limits, overLimit, threadHref,
+  appendPage, canPost, canPublish, destination, discussionRequest, discussionsChanged, errorKey, feedHref, feedPath, limits, overLimit, threadHref,
 } from './discussions'
 import type { DiscussionContext, Feed, Reply, Thread, ThreadSummary, Visibility } from './discussions'
 import './discussions.css'
@@ -256,12 +256,24 @@ export function Discussions({ locale, hash }: { locale: Locale; hash: string }) 
   const t = messages(locale, 'discussions')
   const [revision, setRevision] = useState(0)
   const { data, error, checking } = useRead<DiscussionContext>(contextPath, revision, true)
+  const [contentRevision, setContentRevision] = useState(0)
+  const [updatesWaiting, setUpdatesWaiting] = useState(false)
+  const page = useRef<HTMLElement>(null)
   useEffect(() => {
     const restore = (event: PageTransitionEvent) => { if (event.persisted) setRevision(n => n + 1) }
     const changed = () => { if (document.visibilityState === 'visible') setRevision(n => n + 1) }
+    const refresh = () => {
+      if (page.current?.querySelector('form[data-draft]')) setUpdatesWaiting(true)
+      else { setUpdatesWaiting(false); setContentRevision(n => n + 1) }
+    }
     window.addEventListener('pageshow', restore)
+    window.addEventListener(discussionsChanged, refresh)
     document.addEventListener('visibilitychange', changed)
-    return () => { window.removeEventListener('pageshow', restore); document.removeEventListener('visibilitychange', changed) }
+    return () => {
+      window.removeEventListener('pageshow', restore)
+      window.removeEventListener(discussionsChanged, refresh)
+      document.removeEventListener('visibilitychange', changed)
+    }
   }, [])
   const route = destination(hash)
   const wanted = 'space' in route ? route.space : undefined
@@ -270,7 +282,10 @@ export function Discussions({ locale, hash }: { locale: Locale; hash: string }) 
   const feed = 'space' in route ? { ...route, orgId: org?.id } : null
   const actorKey = JSON.stringify([data?.actor?.kind, data?.actor?.subject,
     orgs.map(org => [org.id, org.role]).sort(([a], [b]) => a.localeCompare(b)), data?.organizationsError])
-  return <main className="shell discussion-page">
+  return <main className="shell discussion-page" ref={page} onChange={event => {
+    const form = (event.target as HTMLElement).closest('form')
+    if (form) form.dataset.draft = 'true'
+  }}>
     <header className="discussion-title"><div><h1>{t.heading}</h1><p>{t.intro}</p></div>
       {!data?.actor && data && <a className="secondary-button" href="#account">{t.signIn}</a>}
     </header>
@@ -279,8 +294,13 @@ export function Discussions({ locale, hash }: { locale: Locale; hash: string }) 
         <a key={space} href={feedHref({space})} aria-current={wanted === space ? 'page' : undefined}><Icon size={16} />{t[space + 'Tab']}</a>)}
     </nav>
     {error && <Feedback t={t} error={error} retry={() => setRevision(n => n + 1)} />}
+    {updatesWaiting && <div className="discussion-feedback" role="status">
+      <span>{t.updatesWaiting}</span><button className="secondary-button" onClick={() => {
+        setUpdatesWaiting(false); setContentRevision(n => n + 1)
+      }}>{t.reloadDiscussions}</button>
+    </div>}
     {checking && data && <p role="status" className="discussion-muted">{t.loading}</p>}
-    <div hidden={Boolean(checking && data)}>
+    <div key={contentRevision} hidden={Boolean(checking && data)}>
     {wanted === 'organization' && data?.actor && <>
       {data.organizationsUnavailable && <Feedback t={t} error={data.organizationsError === 'organization_sign_in_required' ? 'orgLogin' : 'orgUnavailable'} retry={() => setRevision(n => n + 1)} />}
       {orgs.length > 0 && <label className="org-select">{t.pickOrganization}
