@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { test } from 'node:test';
-import { SignJWT, EncryptJWT, exportJWK, generateKeyPair } from 'jose';
+import { SignJWT, EncryptJWT, jwtDecrypt, exportJWK, generateKeyPair } from 'jose';
 import { createApi } from '../src/app.mjs';
+import { browserAuth } from '../src/browser-auth.mjs';
 import discovery from './oidc-discovery.json' with { type: 'json' };
 
 const auth = '/api/auth/nyxid';
@@ -19,8 +21,11 @@ const template = { name: 'Test', layout: 'workspace', theme: 'nyx' };
 const keys = await generateKeyPair('RS256');
 const jwk = { ...await exportJWK(keys.publicKey), kid: 'test-key', alg: 'RS256' };
 
-async function api(t, env, provider) {
-  const server = createApi(template, env, undefined, provider);
+async function api(t, env, provider, handle) {
+  const server = handle ? createServer((req, res) => handle(req, res, req.url.split('?')[0], (status, payload) => {
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(payload));
+  })) : createApi(template, env, undefined, provider);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -30,7 +35,7 @@ async function api(t, env, provider) {
 
 const pair = raw => raw.split(';')[0];
 
-async function login(t, mutation = {}, signer = keys.privateKey, loginQuery = '') {
+async function login(t, mutation = {}, signer = keys.privateKey, loginQuery = '', database) {
   let params, exchanged = false;
   const provider = async (url, init) => {
     if (url.toString() === options.NYXID_OAUTH_DISCOVERY_URL) return Response.json(discovery);
@@ -51,7 +56,8 @@ async function login(t, mutation = {}, signer = keys.privateKey, loginQuery = ''
       .setProtectedHeader({ alg: 'RS256', kid: jwk.kid }).sign(signer);
     return Response.json({ token_type: 'Bearer', access_token: 'test-access', id_token: id, expires_in: 1800 });
   };
-  const read = await api(t, options, provider);
+  const handler = database && browserAuth(options, provider, database);
+  const read = await api(t, options, provider, handler);
   const start = await read('/login' + loginQuery, { headers: { 'x-forwarded-host': 'foreign.example' } });
   assert.equal(start.status, 302);
   const location = new URL(start.headers.get('location'));
@@ -68,7 +74,7 @@ async function login(t, mutation = {}, signer = keys.privateKey, loginQuery = ''
   assert.match(flowCookie, /SameSite=Lax/i);
   const callback = (query, cookie = pair(flowCookie)) => read('/callback?' + query, { headers: { cookie } });
   const query = new URLSearchParams({ state: params.get('state'), code: 'one-time-test-code' });
-  return { read, callback, query, flowCookie };
+  return { read, callback, query, flowCookie, handler };
 }
 
 test('browser login is optional and rejects incomplete trust settings on startup', async t => {
@@ -156,4 +162,35 @@ test('a valid callback for an old flow without locale still completes at the def
   const done = await apiCall('/callback?' + query, { headers: { cookie: '__Host-chrono-flow=' + token } });
   assert.equal(done.headers.get('location'), '/en/?auth=cancelled#account');
   assert.match(done.headers.get('set-cookie'), /^__Host-chrono-flow=;/);
+});
+
+test('MongoDB only stores a sealed bearer bound to the browser login; logout removes its use across replicas', async t => {
+  const rows = new Map();
+  const collection = {
+    async createIndex(keys, opts) { assert.deepEqual(keys, { expiresAt: 1 }); assert.equal(opts.expireAfterSeconds, 0); },
+    async insertOne(row) { rows.set(row._id, row); },
+    async findOne({ _id, subject, expiresAt }) {
+      const row = rows.get(_id);
+      return row && row.subject === subject && row.expiresAt > expiresAt.$gt ? row : null;
+    },
+    async deleteOne({ _id, subject }) { if (rows.get(_id)?.subject === subject) rows.delete(_id); },
+  };
+  const database = async () => ({ collection(name) { assert.equal(name, 'discussionOAuthGrants'); return collection; } });
+  const flow = await login(t, {}, keys.privateKey, '', database);
+  const done = await flow.callback(flow.query);
+  const cookie = pair(done.headers.getSetCookie().find(value => !value.includes('Max-Age=0')));
+  const { payload } = await jwtDecrypt(cookie.substring(cookie.indexOf('=') + 1), Buffer.from(cookieKey, 'base64'));
+  assert.deepEqual(Object.keys(payload).sort(), ['aud', 'exp', 'grant', 'user']);
+  assert.equal(rows.size, 1);
+  assert.doesNotMatch(JSON.stringify([...rows.values()]), /test-access/);
+  const replica = browserAuth(options, undefined, database);
+  const req = { headers: { cookie, origin: options.PUBLIC_BASE_URL } };
+  const session = await replica.session(req, { write: true });
+  assert.equal(await replica.organizationToken(session), 'test-access');
+  await assert.rejects(replica.session({ headers: { cookie, origin: 'https://other.test' } }, { write: true }), /invalid_origin/);
+  await assert.rejects(replica.organizationToken({ ...session, user: { subject: 'someone-else' } }), /organization_sign_in_required/);
+  const logout = await flow.read('/logout', { method: 'POST', headers: req.headers });
+  assert.equal(logout.status, 200);
+  assert.equal(rows.size, 0);
+  await assert.rejects(replica.organizationToken(session), /organization_sign_in_required/);
 });

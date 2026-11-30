@@ -6,6 +6,14 @@ jobs:
   check-api:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    services:
+      mongodb:
+        image: mongo:7.0.34
+        ports:
+          - 27017/tcp
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok'"
+          --health-interval 5s --health-retries 12 --health-timeout 3s
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -16,12 +24,19 @@ jobs:
           package-manager-cache: false
       - run: npm ci --prefix api
       - run: npm test --prefix api
+      - name: Exercise discussion routes against MongoDB
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:${{ job.services.mongodb.ports['27017'] }}
+        run: npm run test:mongo --prefix api
       - name: Build and start the production image
         id: container
         run: |
           docker build -f api/Dockerfile -t nyx-app-api .
-          docker run -d --name api -p 127.0.0.1:8080:8080 -e PORT=8080 nyx-app-api
+          docker run -d --name api --network "${{ job.services.mongodb.network }}" \
+            -p 127.0.0.1:8080:8080 -e PORT=8080 \
+            -e MONGODB_URI=mongodb://mongodb:27017/chrono_test -e MONGODB_DATABASE=chrono_test nyx-app-api
           curl --fail --silent --show-error --retry 4 --retry-all-errors http://127.0.0.1:8080/api/healthz
           curl --fail --silent http://127.0.0.1:8080/api/app | jq -e --slurpfile expected app.config.json '.assistant == true and ({layout, theme} == ($expected[0] | {layout, theme}))'
+          curl --fail --silent --show-error 'http://127.0.0.1:8080/api/v1/threads?space=public' | jq -e '.threads == [] and .nextCursor == null'
       - if: failure() && steps.container.outcome == 'failure'
         run: docker logs api

@@ -7,17 +7,21 @@ Open **Account** to see who signed in to this app. Open **Nyx Assistant** to aut
 | Browser session | Assistant connection | What the visitor can do |
 | --- | --- | --- |
 | Signed out | Disconnected | Browse the public app, sign in to the site, or start Assistant authorization. |
-| Signed in | Disconnected | See the verified account ID in Account. Chat still asks the visitor to authorize an Agent Key. |
+| Signed in | Disconnected | See the verified account ID in Account and reply to public discussions. Chat still asks the visitor to authorize an Agent Key. |
 | Signed out | Connected | Chat using the approved key’s services. Account still offers browser sign-in. |
 | Signed in | Connected | Use both features. The browser subject and key owner can belong to different people, or the key can belong to an organization. |
 
-**Sign out** clears the app’s browser cookies. **Disconnect** in Assistant revokes the delivered child credential at NyxID. Its parent Agent Key and sibling credentials retain their own lifetimes. Switching the signed-in website user leaves an existing Assistant authorization attached to its original key. Disconnect that key explicitly to revoke the child before connecting a different one. If a revocation request fails, check the credential in NyxID before treating access as revoked. [SDK authorization and revocation](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/e2717685e41b39fef7704f1683b05dd6da24dbb2/src/widget-auth.ts) · [NyxID child credential lifecycle](https://github.com/ChronoAIProject/NyxID/blob/f1661b635c79e1d08dbf3c483ebae218b2f30338/backend/src/services/auth_agent_key_login_service.rs)
+**Sign out** removes this session’s stored organization lookup grant and clears the app’s browser cookies. **Disconnect** in Assistant revokes the delivered child credential at NyxID. Its parent Agent Key and sibling credentials retain their own lifetimes. Switching the signed-in website user leaves an existing Assistant authorization attached to its original key. Disconnect that key explicitly to revoke the child before connecting a different one. If a revocation request fails, check the credential in NyxID before treating access as revoked. [SDK authorization and revocation](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/e2717685e41b39fef7704f1683b05dd6da24dbb2/src/widget-auth.ts) · [NyxID child credential lifecycle](https://github.com/ChronoAIProject/NyxID/blob/f1661b635c79e1d08dbf3c483ebae218b2f30338/backend/src/services/auth_agent_key_login_service.rs)
 
 ## Follow a browser sign-in
 
 1. The app owner registers a confidential OAuth client for this deployment and its exact callback, `/api/auth/nyxid/callback`. Its client ID identifies the application. The API keeps the client secret and cookie encryption key server-side.
 2. The visitor signs in on NyxID. The API exchanges the authorization code using PKCE S256, checks the flow state and nonce, and verifies the ID token signature, issuer, audience and expiry. It takes the subject and display name from the verified claims.
 3. The API sets an encrypted HttpOnly session cookie. The browser reads the profile through `GET /api/auth/nyxid/session`. The session expires within one hour or at the token’s earlier expiry. Logging out clears the local session. [Configure and test browser sign-in](../api/oauth.md)
+
+## Who can open a discussion?
+
+Anyone can read a public thread. Posting a reply requires a signed-in browser on the app’s origin. A personal thread can stay private to its owner. For an organization’s internal thread, the API verifies the token subject and checks the visitor’s current role with NyxID. Viewers can read, members can start and reply to internal threads, and admins can also publish for the organization. Earlier internal replies stay protected when the admin tries to publish the thread. [Discussion permissions](../api/README.md#discussion-spaces)
 
 ## Follow an Assistant connection
 

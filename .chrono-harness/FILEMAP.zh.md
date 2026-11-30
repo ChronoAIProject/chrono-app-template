@@ -7,21 +7,24 @@
 | 负责方 | 路径 | 输入、使用方与操作 |
 | --- | --- | --- |
 | 模板 | `spec/catalog.json`, `spec/catalog.zh.md`、`README.md`、`README.zh.md`、`docs/studio.webp` | 产品验收、创建仓库与启动指南、界面工作室的实际截图，供派生仓作者决定采用的布局并接入 |
-| 开发入口 | `.config/mise/conf.d/app.toml`、`.gitignore` | mise 根据两个包及锁文件安装依赖，运行各自的 dev 脚本；Git 忽略可重建的安装与构建目录 |
+| 开发入口 | `.config/mise/conf.d/app.toml`、`.gitignore` | mise 启动网页、API 和回环地址上的 MongoDB。设置 MONGODB_URI 可使用已有数据库。Git 忽略依赖安装、构建产物和本地 MongoDB 数据目录 |
 | 默认外观 | `app.config.json` | 来自开发者或工作室导出；API 启动时读取并通过同源接口供网页使用 |
 | 网页 | `web/package.json`、`web/package-lock.json`、`web/tsconfig.json`、`web/vite.config.ts`、`web/index.html` | npm 安装锁定依赖，Vite 在本地代理 /api，在发布时编译 TypeScript 并输出 dist |
 | 网页 | `web/src/main.tsx`、`web/src/LanguageSwitcher.tsx`、`web/src/AppPage.tsx`、`web/src/Studio.tsx`、`web/src/config.ts` | 浏览器以 /api/app 为默认值；首页按配置布局，工作室读写本地草稿并导出新仓配置 |
 | 网页 | `web/src/styles.css`, `web/src/corporate.css`, `web/src/navigation.css`、`web/src/Orbit.tsx`、`web/public/font-licenses.txt` | 布局、主题及画布读取当前选择；浏览器加载本地打包的字体，随网页提供字体许可 |
 | API | `api/package.json`、`api/package-lock.json`、`api/src/server.mjs`、`api/src/app.mjs`、`api/src/openapi.json` | Node 按锁文件安装；配置驱动同源元数据、探针与供 NyxID 发现的操作 |
+| 讨论存储与路由 | `api/src/discussion-store.mjs`、`api/src/discussions.mjs`、`api/test/discussions.mongo.mjs` | MongoDB 驱动保存话题和评论。API 使用已存的所有者、当前角色及可见范围判定读写权限。JavaScript 验收用例在临时数据库核对持久化、角色变化、分页和并发公开 |
 | NyxID | `api/src/identity.mjs`、`api/README.md`、`api/README.zh.md` | 校验代理传入的签名断言；应用开发者用接入指南配置服务和调用 /api/v1/me |
 | 镜像 | `.dockerignore`、`api/Dockerfile`、`web/Dockerfile`、`web/nginx.conf` | 从仓库根构建独立 web 和 API 镜像，由 CI 及发布工作流消费，运行时供平台探测并路由 |
-| 部署 | `infra/chrono-cd/release.mjs`、`.github/workflows/publish.yml`、`infra/chrono-cd/README.md`、`infra/chrono-cd/README.zh.md` | 开发者在派生仓指定目标，Actions 使用本次构建摘要生成创建规格和更新补丁。工件保留 7 天，开发者可从运行 Summary 取得实际部署命令 |
+| 部署 | `infra/chrono-cd/release.mjs`、`.github/workflows/publish.yml`、`infra/chrono-cd/README.md`、`infra/chrono-cd/README.zh.md` | 开发者在派生仓指定目标，Actions 使用构建摘要生成创建规格和更新补丁。创建规格申请托管 MongoDB，并为 API 绑定数据库环境。工件保留 7 天，开发者可从运行 Summary 取得实际部署命令 |
 | 网页检查 | `web/src/config.test.ts`、`.github/workflows/web.yml` | 变更网页输入时，用 npm test --prefix web 验证配置、导出和草稿；CI 构建并启动实际镜像、读取探针和首页 |
-| API 检查 | `api/test/api.test.mjs`、`api/test/nyxid-assertion.json`、`.github/workflows/api.yml` | 变更 API 或根配置时，npm test --prefix api 使用本地签名样本及模拟 JWKS 运行身份和路由检查；CI 验证实际 API 镜像 |
+| API 检查 | `api/test/api.test.mjs`、`api/test/nyxid-assertion.json`、`.github/workflows/api.yml` | 变更 API 或根配置时，Node 测试使用本地签名样本及模拟 JWKS 验证身份和路由。CI 启动 MongoDB、运行数据库验收用例，并通过构建出的 API 镜像读取公开话题 |
 | 部署检查 | `infra/chrono-cd/release.test.mjs`、`.github/workflows/deploy-check.yml` | 修改规格、发布流程或权限时，运行部署检查中登记的三个 Node 测试文件，验证目标、镜像、验收和权限边界 |
 | CD | `infra/chrono-cd/deploy.mjs`、`infra/chrono-cd/deploy.test.mjs` | production 作业消费本仓发布工件，通过受限 Key 对目标应用更新并验收实际运行的镜像；JavaScript 请求 mock 验证错误和重试行为 |
 | 凭据 | `infra/chrono-cd/scope.mjs`、`infra/chrono-cd/scope.test.mjs`、`infra/chrono-cd/credentials.md`、`infra/chrono-cd/credentials.zh.md` | 派生仓维护者通过线上规格与 NyxID 操作清单生成 Key 范围，Node 测试核对精确目标；生产 Key 只放 GitHub 环境 Secret |
-| 浏览器登录 | `api/src/browser-auth.mjs`、`api/test/browser-auth.test.mjs`、`api/test/oidc-discovery.json`、`api/oauth.md`、`api/oauth.zh.md` | 开发者配置客户端，访客通过登录、回调和退出管理本站会话；Node 测试验证 OIDC 响应与加密 Cookie |
+| 讨论身份 | `api/src/discussion-auth.mjs`、`api/test/discussion-auth.test.mjs` | API 接受已验证的浏览器会话或代理签名主体读取话题，核对 OAuth 主体并向 NyxID 查询当前组织角色。JavaScript 请求模拟覆盖角色和上游服务故障 |
+| 浏览器登录 | `api/src/browser-auth.mjs`、`api/test/browser-auth.test.mjs`、`api/test/oidc-discovery.json`、`api/oauth.md`、`api/oauth.zh.md` | 开发者配置客户端，API 完成 OIDC 登录，将限时的组织查询授权加密存入 MongoDB，退出时删除授权。Node 测试验证提供方响应、Cookie 和授权生命周期 |
+| 讨论区页面 | `web/src/DiscussionsPage.tsx`、`web/src/discussions.ts`、`web/src/discussions.test.ts`、`web/src/discussions.css`、`web/src/messages/en/discussions.json`、`web/src/messages/zh/discussions.json` | 浏览器读取当前身份、话题、回复及可用操作。用户在所选语言的页面切换空间、发布或回复。TypeScript 测试核对 API 请求、过期的可见范围及错误处理 |
 | 账号页面 | `web/src/AccountPage.tsx`、`web/src/account.ts`、`web/src/account.test.ts` | React 读取会话并呈现用户及登录入口；TypeScript 测试验证会话与异常行为 |
 | 可选助手 | `web/src/Assistant.tsx` | 仅在 /api/app 启用时由浏览器加载经完整性核对的 SDK 固定发行版；文字聊天使用用户独立授权 |
 | 语言与路由 | `locales.json`、`web/src/locale.ts`、`web/src/messages.ts`、`web/src/locale.test.ts` | 浏览器读取登记和路径，选择消息，并在切换语言时保留页面及参数 |

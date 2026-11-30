@@ -8,10 +8,12 @@
   "scripts": {
     "start": "node src/server.mjs",
     "dev": "node --watch src/server.mjs",
-    "test": "node --test test/api.test.mjs test/browser-auth.test.mjs"
+    "test": "node --test test/api.test.mjs test/browser-auth.test.mjs test/discussion-auth.test.mjs",
+    "test:mongo": "node --test test/discussions.mongo.mjs"
   },
   "dependencies": {
     "jose": "6.2.18",
+    "mongodb": "7.9.1",
     "openid-client": "6.9.1"
   }
 }

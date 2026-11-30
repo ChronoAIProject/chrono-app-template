@@ -1,5 +1,7 @@
 import * as oidc from 'openid-client';
 import { EncryptJWT, jwtDecrypt } from 'jose';
+import { randomUUID } from 'node:crypto';
+import { IdentityError } from './identity.mjs';
 import languages from '../../locales.json' with { type: 'json' };
 
 const authPath = '/api/auth/nyxid';
@@ -84,10 +86,24 @@ function cookies(config) {
   };
 }
 
-export function browserAuth(env, providerFetch = fetch) {
+export function browserAuth(env, providerFetch = fetch, database) {
   const config = settings(env);
   const jar = config && cookies(config);
   const callback = config && new URL(authPath + '/callback', config.origin);
+  let records;
+  function grants() {
+    records ??= (async () => {
+      const db = await database();
+      const collection = db.collection('discussionOAuthGrants');
+      await collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+      return collection;
+    })().catch(error => {
+      records = undefined;
+      throw error;
+    });
+    return records;
+  }
+  const grantAudience = (subject, id) => JSON.stringify(['organization-lookup', config.origin, config.clientId, config.discovery.href, subject, id]);
   let discoveryRequest;
   function provider() {
     // The NyxID discovery URL and its published issuer use different origins.
@@ -104,7 +120,7 @@ export function browserAuth(env, providerFetch = fetch) {
     return discoveryRequest;
   }
 
-  return async (request, response, path, send) => {
+  const handle = async (request, response, path, send) => {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('Referrer-Policy', 'no-referrer');
     function redirect(location) {
@@ -122,10 +138,19 @@ export function browserAuth(env, providerFetch = fetch) {
         const session = jar && await jar.read('session', request);
         return send(200, { enabled: !!config, user: session?.user ?? null });
       }
-      case '/logout':
+      case '/logout': {
         if (config && request.headers.origin !== config.origin) return send(403, { error: 'invalid_origin' });
+        const session = jar && await jar.read('session', request);
+        if (session?.grant && database) {
+          try {
+            await (await grants()).deleteOne({ _id: session.grant, subject: session.user.subject });
+          } catch {
+            return send(503, { error: 'organization_unavailable' });
+          }
+        }
         if (jar) response.setHeader('Set-Cookie', ['session', 'flow', ...jar.activeFlows(request)].map(jar.clear));
         return send(200, { enabled: !!config, user: null });
+      }
       case '/login': {
         const requested = new URLSearchParams(request.url.slice(path.length)).get('lang');
         const locale = localeCodes.has(requested) ? requested : languages.defaultLocale;
@@ -170,7 +195,22 @@ export function browserAuth(env, providerFetch = fetch) {
           const user = { subject: claims.sub, name: typeof claims.name === 'string' ? claims.name.slice(0, 120) : null };
           const remaining = Math.min(sessionLifetime, claims.exp - Math.floor(Date.now() / 1000));
           if (remaining <= 0) return redirect(accountLocation(flow.locale, 'failed'));
-          response.setHeader('Set-Cookie', [jar.clear(purpose), await jar.seal('session', { user }, remaining)]);
+          const session = { user };
+          if (database) {
+            const id = randomUUID();
+            const expires = Math.floor(Date.now() / 1000) + Math.min(remaining, tokens.expires_in ?? remaining);
+            const ciphertext = await new EncryptJWT({ token: tokens.access_token })
+              .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
+              .setAudience(grantAudience(user.subject, id)).setExpirationTime(expires).encrypt(config.key);
+            try {
+              await (await grants()).insertOne({ _id: id, subject: user.subject, ciphertext, expiresAt: new Date(expires * 1000) });
+              session.grant = id;
+            } catch {
+              // A failed database write still permits the original profile-only login.
+              console.warn('NyxID organization grant could not be saved');
+            }
+          }
+          response.setHeader('Set-Cookie', [jar.clear(purpose), await jar.seal('session', session, remaining)]);
           return redirect(accountLocation(flow.locale));
         } catch (error) {
           const denied = error instanceof oidc.AuthorizationResponseError && error.error === 'access_denied';
@@ -180,4 +220,31 @@ export function browserAuth(env, providerFetch = fetch) {
       default: return send(404, { error: 'not_found' });
     }
   };
+  handle.session = async (request, { write = false } = {}) => {
+    const session = jar && await jar.read('session', request);
+    if (!session?.user) return null;
+    if (write && request.headers.origin !== config.origin) throw new IdentityError(403, 'invalid_origin');
+    return session;
+  };
+  handle.organizationToken = async session => {
+    const signIn = () => new IdentityError(401, 'organization_sign_in_required');
+    if (!session?.grant || !database) throw signIn();
+    let row;
+    try {
+      row = await (await grants()).findOne({ _id: session.grant, subject: session.user.subject, expiresAt: { $gt: new Date() } });
+    } catch {
+      throw new IdentityError(503, 'organization_unavailable');
+    }
+    if (!row) throw signIn();
+    try {
+      const { payload } = await jwtDecrypt(row.ciphertext, config.key, {
+        keyManagementAlgorithms: ['dir'], contentEncryptionAlgorithms: ['A256GCM'],
+        audience: grantAudience(session.user.subject, session.grant), requiredClaims: ['exp'],
+      });
+      return payload.token;
+    } catch {
+      throw signIn();
+    }
+  };
+  return handle;
 }

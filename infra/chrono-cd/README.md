@@ -14,6 +14,29 @@ GitHub Actions builds and pushes separate Linux amd64 web and API images from yo
 
 Project and app names accept 1–40 lowercase letters, digits and internal hyphens. App names must be unique within a personal or organization scope. The platform reserves some names. Run `nyxid proxy request chrono-cd api/v1/account --output json` to inspect permissions, quota and organization IDs.
 
+## MongoDB
+
+The creation manifest requests the managed `mongodb` add-on. chrono-cd provisions a database and a database-scoped user for the app, then injects the connection URI and database name into the API container as `MONGODB_URI` and `MONGODB_DATABASE`. These values do not need to be copied into GitHub. The web container communicates with the API over HTTP.
+
+For an existing installation created before MongoDB was enabled, set `CD_APP_PATH` to the app request path in your release Summary, including any organization query. Set `API_SERVICE` to the name of its service with route `/api`. In Bash, use your logged-in NyxID owner account to add the binding once:
+
+```bash
+(
+  set -euo pipefail
+  generation=$(nyxid proxy request chrono-cd "$CD_APP_PATH" --output json | jq -er '.generation')
+  jq -n --arg api "$API_SERVICE" '{
+    addons: {mongodb: {}},
+    services: {($api): {addon_env: {mongodb: {uri: "MONGODB_URI", database: "MONGODB_DATABASE"}}}}
+  }' | nyxid proxy request chrono-cd "$CD_APP_PATH" --method PATCH \
+    --header "If-Match:$generation" --data - --output json |
+    jq -e '.addons.mongodb | {database, provisioned_at}'
+)
+```
+
+Refresh any existing deployment key's scope from the updated spec, then publish the API. Ordinary image updates retain the add-on and its data. The app view reports `addons.mongodb.database` and `provisioned_at`. The built-in rotation endpoint changes the database credential and rolls services using it. Deleting an app releases its scoped database user. The explicit deletion option `purge=true` also drops that app's data. If first creation returns a capacity-related `409 conflict`, check the platform's add-on capacity with its operator. [Deployment key scopes](credentials.md) · [chrono-cd MongoDB and application lifecycle](https://github.com/ChronoAIProject/chrono-cd/blob/ea32caa9df85037e598eb231cfd330cc9dca31c9/docs/protocol/api.md)
+
+For local development, `mise run app-dev` installs MongoDB 7.0.34 and runs it on `127.0.0.1:27018` alongside the API and web processes. Local data persists in the ignored `.local/mongodb/` directory after Ctrl+C. To use an existing development database, export both `MONGODB_URI` and `MONGODB_DATABASE` before running the same command.
+
 ## Enable continuous deployment
 
 Complete the first deployment, then configure these settings in your generated repository.

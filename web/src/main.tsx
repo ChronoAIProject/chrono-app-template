@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowUpRight, BookOpen, CircleAlert, Command, Fingerprint, PanelsTopLeft, SlidersHorizontal, UserRound } from 'lucide-react'
+import { ArrowUpRight, BookOpen, CircleAlert, Command, Fingerprint, MessagesSquare, PanelsTopLeft, SlidersHorizontal, UserRound } from 'lucide-react'
 import '@fontsource-variable/mona-sans/wght.css'
 import '@fontsource-variable/geist/wght.css'
 import { AppPage } from './AppPage'
@@ -8,6 +8,7 @@ import { LanguageSwitcher } from './LanguageSwitcher'
 import { Studio } from './Studio'
 import { Account } from './AccountPage'
 import { Assistant } from './Assistant'
+import { Discussions } from './DiscussionsPage'
 import { IdentityGuide } from './IdentityGuide'
 import { isAppConfig, storedDraft } from './config'
 import type { AppConfig } from './config'
@@ -22,6 +23,7 @@ const draftKey = 'chrono-app:studio-draft'
 const languageKey = 'chrono-app:language'
 const pages = [
   { id: 'overview', href: '#', icon: PanelsTopLeft },
+  { id: 'discussions', href: '#discussions', icon: MessagesSquare },
   { id: 'identity', href: '#identity', icon: Fingerprint },
   { id: 'studio', href: '#studio', icon: SlidersHorizontal },
   { id: 'account', href: '#account', icon: UserRound },
@@ -113,7 +115,7 @@ function Application() {
         <LanguageSwitcher locale={locale} label={t.language} onSelect={selectLanguage} />
       </div>
     </div></header>
-    {page === 'identity' ? <IdentityGuide locale={locale} /> : page === 'account' ? <Account appName={base?.name} locale={locale} />
+    {page === 'discussions' ? <Discussions locale={locale} hash={location.hash} /> : page === 'identity' ? <IdentityGuide locale={locale} /> : page === 'account' ? <Account appName={base?.name} locale={locale} />
       : error !== null ? <main className="shell state-panel" role="alert"><CircleAlert size={25} /><h1>{t.unavailable}</h1>
         <p>{typeof error === 'number' ? t.http.replace('{status}', String(error)) : t[error]}</p>
         <button className="primary-button" onClick={() => { setError(null); setAttempt(attempt + 1) }}>{t.retry}</button></main>
