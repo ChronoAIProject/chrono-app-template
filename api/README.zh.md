@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-应用上线后，Agent 可以通过 NyxID 读取应用配置和当前调用者的身份。服务在 `GET /api/openapi.json` 发布这些操作和可供发现的讨论读取操作。新增业务接口时，在同一提交中更新路由和操作说明。[HTTP 路由](src/app.mjs) · [OpenAPI 定义](src/openapi.json)
+应用上线后，Agent 可以通过 NyxID 读取应用配置和当前调用者的身份。服务在 `GET /api/openapi.json` 发布这些操作和可供发现的讨论读取操作。新增业务接口时，在同一提交中更新路由和操作说明。[HTTP 路由](src/main.rs) · [OpenAPI 定义](src/catalog.rs)
 
 需要让访客在网页上登录，见[浏览器 OAuth 客户端配置](oauth.zh.md)。
 
@@ -80,4 +80,4 @@ nyxid proxy request "$SERVICE_SLUG" api/v1/me --via-service "$SERVICE_ID" --outp
 
 API 在 MongoDB 的 `discussionThreads` 集合保存话题，每个话题及其评论放在同一文档，使独立 MongoDB 实例也能以原子操作核对可见范围并写入。每个话题最多 1,000 条评论，每条最多 2,000 个 Unicode 码点。空数据库的 `GET /api/v1/threads?space=public` 返回空列表。代理读取时，服务端核对签名身份。组织 Key 的签名主体与话题所属组织匹配时可读取。个人代理调用者要读取内部话题，还需要同一主体的 NyxID 访问令牌来证明成员身份。上面的服务登记默认关闭访问令牌转发。网页写入使用浏览器会话。[浏览器 OAuth](oauth.zh.md) · [MongoDB 配置](../infra/chrono-cd/README.zh.md#mongodb)
 
-先启动本地开发数据库，再运行 `TEST_MONGODB_URI=mongodb://127.0.0.1:27018 npm run test:mongo --prefix api`。验收用例创建并删除临时测试数据库。CI 使用独立的 MongoDB 服务运行这些用例，再通过实际 API 镜像读取公开话题列表。
+在 `api/` 目录运行 `cargo test --locked`。启动本地开发数据库后，运行 `TEST_MONGODB_URI=mongodb://127.0.0.1:27018 cargo test --locked -- --ignored` 验证数据库行为。验收用例创建并删除临时测试数据库。CI 使用独立的 MongoDB 服务运行这些用例，再通过实际 API 镜像读取公开话题列表。

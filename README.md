@@ -2,11 +2,11 @@
 
 **English** · [简体中文](README.zh.md)
 
-Build a Nyx app from this GitHub template. The developer portal shows how to connect browser sign-in and agent identity, customize the interface, and publish your own site through chrono-cd. React and TypeScript serve the web interface at `/`. A Node.js API runs as a separate service on the same origin at `/api`. [Use this template](https://github.com/ChronoAIProject/chrono-app-template/generate) · [Open the developer portal](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/) · [中文开发者站](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/)
+Build a Nyx app from this GitHub template. The developer portal shows how to connect browser sign-in and agent identity, customize the interface, and publish your own site through chrono-cd. React and TypeScript serve the web interface at `/`. A Rust API built with Axum, Tokio and MongoDB runs as a separate service on the same origin at `/api`. [Use this template](https://github.com/ChronoAIProject/chrono-app-template/generate) · [Open the developer portal](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/) · [中文开发者站](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/)
 
 ## Run your own app
 
-Choose **Use this template → Create a new repository** and clone the new repository. Install Node.js 24 LTS, npm and mise. Run the following commands at the repository root.
+Choose **Use this template → Create a new repository** and clone the new repository. Install rustup, Node.js 24 LTS, npm and mise. Cargo uses the toolchain pinned in `api/rust-toolchain.toml`. Run the following commands at the repository root.
 
 ```sh
 mise trust
@@ -56,7 +56,7 @@ To deploy on merge, configure your repository's default branch, destination vari
 | --- | --- |
 | Name, default layout or palette | [App configuration](app.config.json) |
 | Navigation, overview or studio | [Web entry point](web/src/main.tsx), [overview](web/src/AppPage.tsx), [interface studio](web/src/Studio.tsx) |
-| HTTP routes and agent discovery | [API implementation](api/src/app.mjs), [OpenAPI document](api/src/openapi.json) |
+| HTTP routes and agent discovery | [API implementation](api/src/main.rs), [OpenAPI definition](api/src/catalog.rs) |
 | Documentation and interface language | [Locale registry](locales.json), [message catalogs](web/src/messages), [identity guide](docs/identity.md) |
 
 ### Add another language

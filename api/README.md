@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh.md)
 
-Agents can read your app's published configuration and their verified identity through NyxID. The service describes these and its discoverable discussion operations at `GET /api/openapi.json`. When adding business operations, update the HTTP handler and OpenAPI definition in the same change. [HTTP routes](src/app.mjs) · [OpenAPI definition](src/openapi.json) · [Browser sign-in](oauth.md)
+Agents can read your app's published configuration and their verified identity through NyxID. The service describes these and its discoverable discussion operations at `GET /api/openapi.json`. When adding business operations, update the HTTP handler and OpenAPI definition in the same change. [HTTP routes](src/main.rs) · [OpenAPI definition](src/catalog.rs) · [Browser sign-in](oauth.md)
 
 ## Register the connection
 
@@ -78,4 +78,4 @@ The Assistant’s public read tools fetch without cookies. To use a private read
 
 The API stores a thread and its replies in one MongoDB document in `discussionThreads`. A write can check the parent audience and change its content atomically on standalone MongoDB. Each thread holds up to 1,000 comments of up to 2,000 Unicode code points each. On a new empty deployment, `GET /api/v1/threads?space=public` returns an empty list. The API checks signed proxy identities on read operations. An organization-owned key can read a thread that belongs to its verified organization subject. A personal proxy caller needs a NyxID access token for the same subject to prove membership for an internal read. The service registration above keeps access-token forwarding disabled. Interactive writes use the browser session. [Browser OAuth setup](oauth.md) · [MongoDB provisioning](../infra/chrono-cd/README.md#mongodb)
 
-To run the database-backed acceptance suite, start the local development database and run `TEST_MONGODB_URI=mongodb://127.0.0.1:27018 npm run test:mongo --prefix api`. The suite creates and removes temporary test databases. CI runs it against an isolated MongoDB service and also reads the public feed through the built API container.
+From the `api/` directory run `cargo test --locked`. Start the local development database and run `TEST_MONGODB_URI=mongodb://127.0.0.1:27018 cargo test --locked -- --ignored` for database acceptance. The suite creates and removes temporary test databases. CI runs it against an isolated MongoDB service and also reads the public feed through the built API container.

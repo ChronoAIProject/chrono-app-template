@@ -4,14 +4,8 @@ depends = ["app-dev-mongo", "app-dev-api", "app-dev-web"]
 
 [tasks.app-dev-api]
 hide = true
-depends = ["app-install-api", "app-install-mongo"]
-run = '''
-if [ -z "${MONGODB_URI:-}" ]; then
-    export MONGODB_URI=mongodb://127.0.0.1:27018/chrono_app
-    export MONGODB_DATABASE=chrono_app
-fi
-exec npm run dev --prefix api
-'''
+dir = "api"
+run = "cargo +1.97.0 run --locked"
 
 [tasks.app-dev-mongo]
 hide = true
@@ -35,12 +29,6 @@ fi
 hide = true
 depends = ["app-install-web"]
 run = "npm run dev --prefix web -- --strictPort"
-
-[tasks.app-install-api]
-hide = true
-sources = ["api/package.json", "api/package-lock.json"]
-outputs = ["api/node_modules/.package-lock.json"]
-run = "npm ci --prefix api"
 
 [tasks.app-install-web]
 hide = true
