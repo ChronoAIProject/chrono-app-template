@@ -71,9 +71,10 @@
 - API 未设置环境变量时启用，显式 false 时不加载挂件代码。外观导出不携带助手开关。
 - 助手入口和已打开的聊天面板使用站点当前配色。在工作室预览其他配色时，挂件原地更新。
 - 在支持的浏览器上，SDK 重新核验并恢复加密的子凭据。在原标签页和门户账户下刷新，可以恢复同一子凭据的面板开合状态、草稿和最近的文字对话。账户或凭据改变后，记录分别存放。刷新会结束进行中的语音通话。
+- 访客可以在挂件内开关语音。拨号时由 SDK 向浏览器请求默认麦克风，开发者无需配置设备。没有输入设备时可继续输入文字，接入麦克风后可以重拨。
 - 访客授予麦克风权限后，可使用已授权的 llm-openai 连接开始临时语音通话。文字和临时语音都能导航、切换已登记的语言、查找资源、预览、重置或导出工作室布局。
 - 公开讨论支持匿名读取。读取私有内容和写入都要求已核验的个人助手 Key 与当前浏览器用户及 NyxID 签发方一致。API 在执行请求时核对浏览器主体、组织角色及可见范围。
-- 访客可以通过工具登录、退出账户，浏览讨论空间，分页读取话题和评论，按权限创建、编辑或删除。删除话题或评论前，页面展示删除目标和可见范围，由访客确认。[需求 #23](https://github.com/ChronoAIProject/chrono-app-template/issues/23) · [需求 #24](https://github.com/ChronoAIProject/chrono-app-template/issues/24)
+- 访客可以通过工具登录、退出账户，浏览讨论空间，分页读取话题和评论，按权限创建、编辑或删除。删除话题或评论前，页面展示删除目标和可见范围，由访客确认。[需求 #23](https://github.com/ChronoAIProject/chrono-app-template/issues/23) · [需求 #24](https://github.com/ChronoAIProject/chrono-app-template/issues/24) · [需求 #26](https://github.com/ChronoAIProject/chrono-app-template/issues/26)
 
 ## 开发者门户与身份指引
 

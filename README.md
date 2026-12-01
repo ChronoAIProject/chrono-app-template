@@ -21,9 +21,9 @@ Choose **Identity guide** in the portal to follow a request from a browser or an
 
 ## Use Nyx Assistant
 
-Open **Nyx Assistant**, select **Connect**, then approve the requested services in NyxID. Try “Show me the Gallery layout in the CMA palette on mobile” in text chat. To talk, leave the composer empty, select the call button and allow the browser to use your microphone. Text and temporary voice calls can use the same portal tools. For private discussions, sign in to the portal with the personal account that owns the Assistant key. [Assistant identity, permissions and storage](docs/identity.md)
+Open **Nyx Assistant**, select **Connect**, then approve the requested services in NyxID. Try “Show me the Gallery layout in the CMA palette on mobile” in text chat. To talk, leave the composer empty and select **Voice call**. The Assistant requests the browser’s default microphone. If there is no microphone, you can keep typing and call again after connecting one. Clear **Enable voice calls** to turn voice off. Your browser remembers this choice for the site. Text and temporary voice calls can use the same portal tools. For private discussions, sign in to the portal with the personal account that owns the Assistant key. [Assistant identity, permissions and storage](docs/identity.md)
 
-The API enables the widget by default. Set `NYX_ASSISTANT_ENABLED=false` to turn it off. The browser loads the SDK from the app’s own bundle and uses the official SDK relay. The web lockfile records the release and package integrity. [Web dependencies](web/package.json) · [SDK v0.2.5](https://github.com/ChronoAIProject/nyx-assistant-sdk/releases/tag/v0.2.5)
+The API enables the widget by default. Set `NYX_ASSISTANT_ENABLED=false` to turn it off. The browser loads the SDK from the app’s own bundle and uses the official SDK relay. The web lockfile records the release and package integrity. [Web dependencies](web/package.json) · [SDK v0.2.6](https://github.com/ChronoAIProject/nyx-assistant-sdk/releases/tag/v0.2.6)
 
 ## Try the discussion spaces
 
