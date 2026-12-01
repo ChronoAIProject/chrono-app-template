@@ -35,16 +35,36 @@ Choose the point at which a command may return success, then select event storag
 | --- | --- | --- | --- | --- | --- |
 | Comments, settings, forms | Conditional MongoDB update | Database acknowledged the write | Atomic document update under the chosen write concern | MongoDB compound index | Stateless API replicas |
 | Temporary room or game state | `Entity::memory()` | Local state applied | Reopening starts empty, one owner per entity | Actor memory | Assign rooms or sessions to owners |
-| Rebuildable counters or progress | `Entity::write_behind` + MongoDB | Local state applied and queued | A crash can lose the unconfirmed suffix. `flush()` waits for accepted writes | Owner memory or durable version | One writer per entity |
-| Frequent updates with a loss budget | `Entity::write_behind` + Redis Streams | Local state applied and queued | FIFO appends wait for AOF in the background. A full queue rejects the command | Memory or a projection of persisted events | Partition streams and monitor queue capacity |
+| Ordered, single-owner updates | `write_behind` or `write_behind_with_queue` + MongoDB or Redis EventStore | Queue admission confirmed | See the queue choices below. `flush()` waits for journal and consumption confirmation | Owner memory or persisted projection | Independent streams |
 | Order transitions, one-use assertions | `Entity::open` + MongoDB | Expected revision persisted, then state applied | Competing replicas re-evaluate commands. Recover from snapshot and tail | Authoritative state or MongoDB index | Independent order, tenant or service streams |
 | Ordered commands with a Redis journal | `Entity::open` + Redis Streams | Configured disk acknowledgements received, then state applied | MongoDB snapshot and event tail. Failover must preserve confirmed writes | Authoritative state or a read model | Independent streams |
 | Filtered lists, sorting, cursor pagination | Either persistent event store + `MongoProjection` | Writer acknowledges per its mode. Projection follows | Retry and rebuild versioned documents | MongoDB compound index | Read replicas and projection consumers |
 | Full text, relevance, search aggregations | Either persistent event store + `ElasticsearchProjection` | Writer acknowledges per its mode. Search follows index refresh | External versions protect documents from late workers | Elasticsearch index | Search nodes, index shards and consumers |
 
-All three actor modes share `execute` and the same domain decision. Memory avoids storage round trips. Write-behind moves storage latency out of the reply path and permits one in-flight event beyond the bounded queue. Durable-first waits for storage and coordinates competing writers by revision. Event sourcing also adds encoding, log storage, snapshot and replay costs. Measure throughput and tail latency with the workload you will run.
+Each write-behind stream has one writer. Choose the queue independently of the EventStore. For example, Redis Streams can feed a MongoDB journal with MongoDB snapshots. Memory-only and durable-first actors use their existing constructors. The template’s ReplayGuard uses durable-first writes so that replicas agree on each one-use assertion.
 
-To switch an existing entity, stop new commands and successfully flush the old writer before handing off ownership. The two durable event paths can use the same stream. A memory-only instance loses its state when it ends. An uncertain append or a version conflict stops the asynchronous writer. Reopen from the recoverable version.
+```text
+Entity.execute
+  |
+  +--> WriteQueue [memory (default) | Redis Streams | Kafka]
+         | admission OK --> command returns success
+         v
+       FIFO worker --> EventStore [MongoDB | Redis Streams]
+         |                |
+         | durable append | idle snapshot --> StateStore [MongoDB]
+         v
+       acknowledge delivery (pop | XDEL | commit offset)
+```
+
+| Write queue | When the command succeeds | Recovery after process exit |
+| --- | --- | --- |
+| Bounded memory (default) | Local state was applied and the FIFO accepted the event | Recover the persisted prefix. Pending events in memory are lost. Suitable for rebuildable counters. |
+| Redis Streams | XADD received AOF confirmation from the primary and configured replicas | Reopen the same dedicated stream. XDEL follows a confirmed journal append. Failover must promote a replica that contains confirmed writes. |
+| Kafka (optional feature) | The idempotent producer received `acks=all` | Reuse the dedicated ordered partition and stable group. Commit the offset after journal confirmation. Set replication and minimum in-sync replicas for the required durability, disable compaction and retain enough time and bytes for the longest outage and backlog. |
+
+All three actor modes share `execute`. Write-behind rejects new commands at capacity and allows one additional in-flight write. A new owner restores the snapshot and journal, then verifies and drains outstanding deliveries before accepting commands. To change queues, stop admission, successfully `flush()` and retire the old writer before transferring ownership. Recover an uncertain enqueue or append using the original queue.
+
+In the order example, set `ORDER_WRITE_MODE=write_behind`. Choose `WRITE_QUEUE_PROVIDER=memory|redis|kafka`. The default is `memory`. Redis and Kafka have their own connection settings. For Kafka, enable the Cargo feature `kafka`. [Provider settings and runnable example](https://github.com/ChronoAIProject/chrono-kameo-es/tree/v0.3.0#执行一条命令)
 
 Use ordinary MongoDB documents for discussions, comments and OAuth grants. The template already checks permissions against current documents. Its public feed uses a compound index on `visibility` and `_id` for cursor pagination. Add API replicas behind the load balancer as traffic grows. Check query plans, connection counts and database capacity alongside API CPU.
 
