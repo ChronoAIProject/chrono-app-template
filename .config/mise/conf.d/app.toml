@@ -39,7 +39,7 @@ run = "mise exec node@24 -- npm ci --prefix web"
 [tasks.app-dev-redis]
 hide = true
 run = '''
-if [ -n "${NYXID_SERVICE_ID:-}" ] && [ -z "${REDIS_URL:-}" ]; then
+if [ "${EVENT_STORE_PROVIDER:-mongo}" = redis ] && [ -n "${NYXID_SERVICE_ID:-}" ] && [ -z "${REDIS_URL:-}" ]; then
     mkdir -p .local/redis
     exec mise exec redis@8.6.2 -- redis-server --bind 127.0.0.1 --port 26379 --dir "$PWD/.local/redis" --appendonly yes --appendfsync always --maxmemory-policy noeviction
 fi

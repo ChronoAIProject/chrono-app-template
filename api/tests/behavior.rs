@@ -233,7 +233,17 @@ async fn jwks() -> Json<Value> {
 
 #[tokio::test]
 #[ignore = "requires TEST_MONGODB_URI and TEST_REDIS_URL"]
-async fn configured_proxy_validates_signature_claims_and_single_use() {
+async fn redis_proxy_validates_signature_claims_and_single_use() {
+    proxy_contract(Some(std::env::var("TEST_REDIS_URL").unwrap())).await;
+}
+
+#[tokio::test]
+#[ignore = "requires TEST_MONGODB_URI"]
+async fn default_proxy_validates_signature_claims_and_single_use() {
+    proxy_contract(None).await;
+}
+
+async fn proxy_contract(redis_url: Option<String>) {
     let keys = MockServer::start(Router::new().route("/keys", get(jwks))).await;
     let mut e: Settings = [
         ("NYXID_SERVICE_ID", "service"),
@@ -251,7 +261,10 @@ async fn configured_proxy_validates_signature_claims_and_single_use() {
         "MONGODB_DATABASE".into(),
         format!("rust_proxy_test_{}", ObjectId::new()),
     );
-    e.insert("REDIS_URL".into(), std::env::var("TEST_REDIS_URL").unwrap());
+    if let Some(url) = redis_url {
+        e.insert("EVENT_STORE_PROVIDER".into(), "redis".into());
+        e.insert("REDIS_URL".into(), url);
+    }
     let replica = || async {
         let mut app = Application::new(defaults(), &e).await.unwrap();
         Arc::get_mut(&mut app)

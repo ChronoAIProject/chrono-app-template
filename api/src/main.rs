@@ -2,6 +2,7 @@ mod auth;
 mod catalog;
 mod discussions;
 mod identity;
+mod persistence;
 mod replay;
 mod store;
 

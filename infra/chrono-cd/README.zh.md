@@ -16,7 +16,7 @@
 
 ## 代理身份事件存储
 
-部署启用了代理身份验证的 API 前，先准备 Redis 7.2 或更高版本的持久化主节点，开启 AOF 和 `noeviction`。在 API 服务的 `REDIS_URL` 密钥中配置连接地址。MongoDB 托管插件保存快照。[刷盘确认和空闲清理配置](../../api/README.zh.md#断言状态恢复)
+默认部署使用已有的 MongoDB 插件保存事件和快照。选择 `EVENT_STORE_PROVIDER=redis` 时，通过 API 服务密钥 `REDIS_URL` 连接开启 AOF 的持久化 Redis，快照仍由 MongoDB 保存。[刷盘确认和空闲清理配置](../../api/README.zh.md#断言状态恢复)
 
 ## MongoDB
 

@@ -17,15 +17,15 @@ Browser
 |                               +-- Grants and discussions --> MongoDB
 |                               +-- Signed proxy assertions
 |                                   +-- ReplayGuard (Kameo, per process)
-|                                       +-- Redis Streams (events)
-|                                       +-- MongoDB (snapshots)
+|                                       +-- EventStore --> MongoDB (default) or Redis Streams
+|                                       +-- StateStore --> MongoDB (snapshots)
 |
 +-- Nyx Assistant SDK
     +-- Authorization --> NyxID
     +-- Voice call (microphone + playback) <-- WebRTC --> Voice provider
 ```
 
-A repeated assertion still has a valid signature, so the API also checks its ID (`jti`). API replicas using the same Redis and MongoDB databases, issuer, audience and service ID share one stream of accepted assertion IDs. A Kameo `ReplayGuard` in each process accepts a claim only after Redis confirms its event on disk at the expected stream revision. The stream allows 10,000 unexpired IDs across replicas. Three requests with fresh assertions occupy three entries. After a restart, the actor restores the MongoDB snapshot and replays later Redis events. [Snapshot and log retention](../api/README.md#assertion-recovery)
+Each API process shares one Kameo `ReplayGuard` across its users. Replicas with the same issuer, audience and service ID use the same event stream. The actor accepts an assertion only after the selected event store durably appends it at the expected revision. The stream tracks up to 10,000 unexpired assertion IDs across replicas. Three calls using fresh assertions occupy three entries. On restart, the actor loads the latest snapshot and replays subsequent events. [Snapshot and log retention](../api/README.md#assertion-recovery)
 
 ## Four states you can try
 

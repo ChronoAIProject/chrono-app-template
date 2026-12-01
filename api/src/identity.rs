@@ -135,7 +135,16 @@ impl Verifier {
                 jwks: endpoint(url, false)?,
                 audience: aud.into(),
                 service: svc.into(),
-                replays: ReplayGuard::start(db, &serde_json::to_string(&[issuer, aud, svc])?, env)?,
+                replays: ReplayGuard::start(
+                    crate::persistence::providers(
+                        db,
+                        &serde_json::to_string(&["nyxReplay", issuer, aud, svc])?,
+                        env,
+                    )
+                    .map_err(|e| e as Box<dyn Error>)?,
+                    env.get("NYXID_REPLAY_PRUNE_LOGS")
+                        .map_or(Ok(false), |s| s.parse())?,
+                ),
             })
         } else {
             None

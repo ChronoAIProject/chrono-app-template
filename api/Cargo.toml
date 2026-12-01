@@ -7,6 +7,7 @@ publish = false
 autotests = false
 
 [dependencies]
+async-trait = "0.1"
 axum = "0.8"
 base64 = "0.23"
 kameo = { version = "0.22", default-features = false, features = ["macros"] }

@@ -16,7 +16,7 @@ Project and app names accept 1–40 lowercase letters, digits and internal hyphe
 
 ## Proxy identity event storage
 
-For an API with signed proxy identity enabled, provision a durable Redis 7.2+ primary before deploying the API. Inject its connection URL as the API service secret `REDIS_URL`. Use AOF and a non-evicting persistent store. The MongoDB add-on stores the snapshots. [Durability settings and idle cleanup](../../api/README.md#assertion-recovery)
+The default deployment uses the existing MongoDB add-on for events and snapshots. Selecting `EVENT_STORE_PROVIDER=redis` uses the API service secret `REDIS_URL` for an AOF-enabled Redis event store. MongoDB still holds the snapshots. [Durability settings and idle cleanup](../../api/README.md#assertion-recovery)
 
 ## MongoDB
 
