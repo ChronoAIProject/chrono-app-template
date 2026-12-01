@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { docPath, languageLocation, localized, resolveRoute } from './locale.ts'
+import { docPath, languageLocation, localized, pageHash, resolveRoute } from './locale.ts'
+import { compileGuide } from './guideMarkdown.ts'
 
 test('the first visit uses English and a returning visit uses the saved language', () => {
   assert.equal(resolveRoute(new URL('https://app.test/'), null).locale, 'en')
@@ -23,12 +24,45 @@ test('localizing a legacy OAuth return preserves the status, query parameters an
 })
 
 test('switching language round-trips each portal page', () => {
-  for (const hash of ['', '#studio', '#settings', '#account', '#identity']) {
+  for (const hash of ['', '#studio', '#settings', '#account', '#discussions/thread/123', '#identity', '#developers',
+    '#developers/quickstart', '#developers/identity', '#developers/architecture', '#developers/deployment']) {
     const original = new URL('https://app.test/en/' + hash)
     const translated = new URL(languageLocation(original, 'zh'), original)
     assert.equal(translated.pathname, '/zh/')
     assert.equal(resolveRoute(original, 'zh').page, resolveRoute(translated, 'en').page)
     assert.equal(languageLocation(translated, 'en'), original.pathname + original.hash)
+  }
+})
+
+test('developer center routes share the canonical topic hashes and keep the identity alias', () => {
+  const hub = new URL('https://app.test/zh/#developers')
+  assert.deepEqual(resolveRoute(hub, 'en'), { locale: 'zh', page: 'developers' })
+  for (const topic of ['quickstart', 'identity', 'architecture', 'deployment'] as const) {
+    assert.equal(pageHash(topic), '#developers/' + topic)
+    assert.deepEqual(resolveRoute(new URL(pageHash(topic), hub), 'en'), { locale: 'zh', page: topic })
+  }
+  assert.deepEqual(resolveRoute(new URL('#identity', hub), 'en'), { locale: 'zh', page: 'identity' })
+})
+
+test('guide compilation preserves app actions and links to the correct repository anchors', () => {
+  const source = 'https://github.com/example/custom-template'
+  const html = compileGuide([
+    '[Identity](./identity.zh.md)',
+    '[Architecture](../docs/architecture.md)',
+    '[Deployment](deployment.md)',
+    '[Section of Identity](identity.zh.md#browser-setup)',
+    '[OAuth](../api/oauth.zh.md#client)',
+    '[Local section](#verify)',
+    '[Studio](/#studio)',
+    '[OpenAPI](/api/openapi.json)',
+    '[External](https://example.com/docs#task)',
+    '[English](quickstart.md)',
+  ].join('\n\n'), 'quickstart.zh.md', source)
+  for (const href of ['#developers/identity', '#developers/architecture', '#developers/deployment',
+    source + '/blob/HEAD/docs/identity.zh.md#browser-setup', source + '/blob/HEAD/api/oauth.zh.md#client',
+    source + '/blob/HEAD/docs/quickstart.zh.md#verify', '#studio', '/api/openapi.json', 'https://example.com/docs#task',
+    '/en/#developers/quickstart']) {
+    assert.ok(html.includes('href="' + href + '"'), href)
   }
 })
 

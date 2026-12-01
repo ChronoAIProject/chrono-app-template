@@ -2,40 +2,15 @@
 
 [English](README.md) · **简体中文**
 
-开发者可以在示例站查看浏览器登录、Agent 身份、布局工作室和发布流程，再从模板创建自己的 Nyx 应用。网页使用 React、TypeScript 和 Vite，API 使用 Rust、Axum、Kameo、Tokio 和 MongoDB。前后端共用一个站点域名，分别由 chrono-cd 把 `/` 和 `/api` 路由到独立服务。[打开示例站](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/) · [预览布局与配色](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#studio) · [用此模板创建仓库](https://github.com/ChronoAIProject/chrono-app-template/generate)
+开发者可以在示例站的开发者中心查看浏览器登录、Agent 身份、布局工作室和发布流程，再从模板创建自己的 Nyx 应用。网页使用 React、TypeScript 和 Vite，API 使用 Rust、Axum、Kameo、Tokio 和 MongoDB。前后端共用一个站点域名，分别由 chrono-cd 把 `/` 和 `/api` 路由到独立服务。[打开开发者中心](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#developers) · [English developer center](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#developers) · [预览布局与配色](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#studio) · [用此模板创建仓库](https://github.com/ChronoAIProject/chrono-app-template/generate)
 
 ![界面工作室的响应式布局预览](docs/studio.webp)
 
-[中文互动身份指南](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#identity) · [English interactive guide](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#identity) · [中文身份指南](docs/identity.zh.md) · [English identity guide](docs/identity.md)
+[快速开始](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#developers/quickstart) · [API、身份与助手](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#developers/identity) · [架构与数据](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#developers/architecture) · [部署与验证](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#developers/deployment)
 
 ## 运行时架构
 
-```text
-Browser
-|
-+-- React / TypeScript
-|   +-- HTTPS --> chrono-cd ingress (one origin)
-|                 |
-|                 +-- /     --> Web (Nginx) --> HTML / JS / CSS
-|                 |
-|                 +-- /api  --> Rust API (Axum + Tokio)
-|                               +-- Login and roles --> NyxID
-|                               +-- Grants and discussions --> MongoDB
-|                               +-- Signed proxy assertions
-|                                   +-- ReplayGuard (Kameo, per process)
-|                                       +-- EventStore --> MongoDB (default) or Redis Streams
-|                                       +-- StateStore --> MongoDB (snapshots)
-|
-+-- Nyx Assistant SDK
-    +-- Authorization --> NyxID
-    +-- Voice call (microphone + playback) <-- WebRTC --> Voice provider
-```
-
-每个 API 进程用一个 Kameo `ReplayGuard` 为所有用户判重。签发方、受众及服务 ID 相同的副本共享同一条事件流。actor 等事件存储按预期版本确认持久化后，才更新内存并接受断言。各副本合计最多记录 10,000 个未过期的断言编号，一个用户用三份新断言发起请求会占三条。进程重启时先读最近的快照，再重放后续事件。 [快照与日志清理](api/README.zh.md#断言状态恢复)
-
-每通电话在浏览器中使用自己的麦克风轨道和 WebRTC 连接，挂断时释放两者。后端共享的 actor 随 API 进程运行。[助手身份与语音通话](docs/identity.zh.md)
-
-讨论列表、一次性断言和全文搜索采用不同的存储与扩容方案。[业务选型与自动扩容指南](docs/identity.zh.md#业务选型与自动扩容)
+架构指南沿浏览器请求介绍 chrono-cd、API、NyxID 和 MongoDB 的职责，解释 ReplayGuard，并对照 MongoDB 直接读写、有序 actor 命令、MongoDB 和 Elasticsearch 查询投影的适用场景。[请求路径与恢复](docs/architecture.zh.md#运行时架构) · [业务选型与自动扩容](docs/architecture.zh.md#业务选型与自动扩容)
 
 ## 本地启动
 
@@ -72,6 +47,8 @@ mise run app-dev
 已启用连续部署的仓库只需合并 PR。默认分支检查通过后，Actions 会构建并推送两个镜像，使用该仓库的生产部署凭据更新应用，核对线上就绪副本与镜像摘要。模板示例站使用这条流程。[在下游仓库启用 CI/CD](infra/chrono-cd/README.zh.md#启用自动部署)
 
 ## 登录与服务注册
+
+按调用者选择浏览器登录、助手授权或代理服务接入。[中文身份指南](docs/identity.zh.md) · [English identity guide](docs/identity.md)
 
 - 访客可在 **账号** 使用 NyxID 登录或退出。派生应用登记自己的 OAuth 客户端及回调地址，再将客户端密钥交给 API。[体验登录](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#account) · [OAuth 接入](api/oauth.zh.md)
 - 将站点的 `/api/openapi.json` 注册为 NyxID 自定义服务，授权的 Agent 即可调用 `getAppConfig` 和 `getMyIdentity`。[注册自己的服务](api/README.zh.md)

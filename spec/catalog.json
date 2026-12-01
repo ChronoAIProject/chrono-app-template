@@ -93,9 +93,12 @@
     },
     {
       "id": "app/developer-portal",
-      "title": "Provide developer entry points and explain identity",
-      "behavior": "The sample home links to repository creation, the studio, OpenAPI, identity guidance and deployment.",
+      "title": "Build and deploy an app from the Developer Center",
+      "behavior": "The home and main navigation lead to a bilingual Developer Center for getting started, API and identity integration, architecture and data, and deployment.",
       "acceptance": [
+        "Each topic has a shareable address. Refresh, browser history and language switching retain the selected topic on desktop and narrow screens. Existing identity guide addresses and assistant tools open the identity topic.",
+        "A template author can create a repository, run the app locally, read its same-origin configuration, preview and export a layout, and follow the appropriate first deployment or update guide to a ready release.",
+        "Developers can choose browser sign-in, assistant authorization or proxy service registration and verify the result. The architecture topic explains the request path, storage choices, recovery and scaling using the same guides as repository readers.",
         "Explain the principals, scope and lifetime of browser login, assistant child credentials, proxy assertions and deployment credentials. For each of the four browser/assistant states, show a permitted action and the next step before the developer reference. Provide direct links to Account and Discussions."
       ]
     },

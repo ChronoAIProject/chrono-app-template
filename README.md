@@ -2,36 +2,13 @@
 
 **English** · [简体中文](README.zh.md)
 
-Build a Nyx app from this GitHub template. The developer portal shows how to connect browser sign-in and agent identity, customize the interface, and publish your own site through chrono-cd. React and TypeScript serve the web interface at `/`. A Rust API built with Axum, Kameo, Tokio and MongoDB runs as a separate service on the same origin at `/api`. [Use this template](https://github.com/ChronoAIProject/chrono-app-template/generate) · [Open the developer portal](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/) · [中文开发者站](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/)
+Build a Nyx app from this GitHub template. The developer center shows how to connect browser sign-in and agent identity, customize the interface, and publish your own site through chrono-cd. React and TypeScript serve the web interface at `/`. A Rust API built with Axum, Kameo, Tokio and MongoDB runs as a separate service on the same origin at `/api`. [Use this template](https://github.com/ChronoAIProject/chrono-app-template/generate) · [Open the developer center](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#developers) · [中文开发者中心](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#developers)
+
+[Quick start](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#developers/quickstart) · [API, identity and Assistant](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#developers/identity) · [Architecture and data](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#developers/architecture) · [Deploy and verify](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#developers/deployment)
 
 ## Runtime architecture
 
-```text
-Browser
-|
-+-- React / TypeScript
-|   +-- HTTPS --> chrono-cd ingress (one origin)
-|                 |
-|                 +-- /     --> Web (Nginx) --> HTML / JS / CSS
-|                 |
-|                 +-- /api  --> Rust API (Axum + Tokio)
-|                               +-- Login and roles --> NyxID
-|                               +-- Grants and discussions --> MongoDB
-|                               +-- Signed proxy assertions
-|                                   +-- ReplayGuard (Kameo, per process)
-|                                       +-- EventStore --> MongoDB (default) or Redis Streams
-|                                       +-- StateStore --> MongoDB (snapshots)
-|
-+-- Nyx Assistant SDK
-    +-- Authorization --> NyxID
-    +-- Voice call (microphone + playback) <-- WebRTC --> Voice provider
-```
-
-Each API process shares one Kameo `ReplayGuard` across its users. Replicas with the same issuer, audience and service ID use the same event stream. The actor accepts an assertion only after the selected event store durably appends it at the expected revision. The stream tracks up to 10,000 unexpired assertion IDs across replicas. Three calls using fresh assertions occupy three entries. On restart, the actor loads the latest snapshot and replays subsequent events. [Snapshot and log retention](api/README.md#assertion-recovery)
-
-Each voice call has its own microphone track and WebRTC connection. Hanging up releases both in the browser. The shared API actor lives for the lifetime of the API process. [Assistant identity and voice](docs/identity.md)
-
-Choose MongoDB CRUD, ordered actor commands, or an indexed MongoDB or Elasticsearch read model using the [storage and scaling guide](docs/identity.md#choosing-storage-and-scaling-the-service).
+The architecture guide follows requests from the browser through chrono-cd to the API, NyxID and MongoDB. It explains ReplayGuard and compares MongoDB CRUD, ordered actor commands, and indexed MongoDB and Elasticsearch read models. [Request routing and recovery](docs/architecture.md#runtime-architecture) · [Storage and scaling](docs/architecture.md#choosing-storage-and-scaling-the-service)
 
 ## Run your own app
 
@@ -46,7 +23,7 @@ Open <http://localhost:5173>. The first start installs both packages. Vite forwa
 
 ## Connect identity
 
-Choose **Identity guide** in the portal to follow a request from a browser or an agent and see which identity reaches the app. Open **Account** to try NyxID sign-in. Use your deployment's own OAuth client for browser sessions and register its OpenAPI document so authorized agents can invoke `getAppConfig` and `getMyIdentity`. [Interactive guide](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#identity) · [中文互动指南](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#identity) · [Identity guide](docs/identity.md) · [中文身份指南](docs/identity.zh.md) · [Browser OAuth setup](api/oauth.md) · [Register your API](api/README.md)
+Choose **API, identity and Assistant** in the developer center to follow a request from a browser or an agent and see which identity reaches the app. Open **Account** to try NyxID sign-in. Use your deployment's own OAuth client for browser sessions and register its OpenAPI document so authorized agents can invoke `getAppConfig` and `getMyIdentity`. [Identity guide](docs/identity.md) · [中文身份指南](docs/identity.zh.md) · [Browser OAuth setup](api/oauth.md) · [Register your API](api/README.md)
 
 ## Use Nyx Assistant
 

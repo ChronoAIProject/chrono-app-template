@@ -1,9 +1,10 @@
 import {
   ArrowRight, ArrowUpRight, BookOpen, Braces, ChevronRight, FileJson2,
-  Fingerprint, Layers3, LayoutTemplate, Palette,
+  Layers3, LayoutTemplate, Palette, Rocket,
 } from 'lucide-react'
 import type { AppConfig } from './config'
 import { resourceLinks, messages } from './messages'
+import { pageHash } from './locale'
 import type { Locale } from './locale'
 import { Orbit } from './Orbit'
 
@@ -14,9 +15,9 @@ export function AppPage({ config, locale, preview = false }: { config: AppConfig
   const links = resourceLinks(locale)
   const resources = [
     { key: 'studio', icon: LayoutTemplate, href: preview ? '#settings' : '#studio', tone: 'violet' },
-    { key: 'identity', icon: Fingerprint, href: '#identity', tone: 'blue' },
+    { key: 'developers', icon: BookOpen, href: pageHash('developers'), tone: 'blue' },
     { key: 'api', icon: Braces, href: links.openapi, tone: 'blue' },
-    { key: 'deploy', icon: BookOpen, href: links.deployment, tone: 'amber' },
+    { key: 'deploy', icon: Rocket, href: links.deployment, tone: 'amber' },
   ]
   return <div className={'app-page layout-' + layout} data-theme={theme}>
     <section className="app-hero">

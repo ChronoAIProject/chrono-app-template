@@ -7,7 +7,10 @@
 !app.config.json
 !locales.json
 !docs/
+!docs/quickstart*.md
 !docs/identity*.md
+!docs/architecture*.md
+!docs/deployment*.md
 !web/
 !web/**
 web/node_modules/

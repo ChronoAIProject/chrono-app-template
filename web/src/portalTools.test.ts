@@ -23,7 +23,10 @@ function setup() {
     reset() { portal.draft = { ...base } },
     download() { calls.push('download') },
     resource(key) { return '/docs/' + key },
-    guide() { return 'Published guide' },
+    guide(topic) {
+      portal.navigate(topic)
+      return topic === 'deployment' ? null : portal.locale + ' ' + topic + ' guide'
+    },
     account: async () => alice,
     signIn() { calls.push('show sign-in'); return true },
     async logout(expected) { calls.push('logout ' + expected); return guest },
@@ -53,9 +56,24 @@ test('Studio and language tools operate on current state and the published catal
   await invoke('studio_reset')
   assert.deepEqual(portal.draft, portal.base)
   assert.equal((await invoke('portal_resource', { resource: 'https://example.com' })).ok, false)
-  assert.deepEqual(await invoke('read_identity_guide'), { ok: true, value: 'Published guide' })
   release()
   assert.equal((await invoke('studio_export')).ok, false)
+})
+
+test('Assistant tools navigate to the hub and topics and read guides in the selected language', async () => {
+  const { invoke, portal } = setup()
+  for (const page of ['developers', 'quickstart', 'architecture', 'deployment']) {
+    assert.deepEqual(await invoke('navigate_page', { page }), { ok: true, value: { page } })
+    assert.equal(portal.page, page)
+  }
+  await invoke('set_language', { locale: 'zh' })
+  assert.deepEqual(await invoke('read_developer_guide', { topic: 'quickstart' }), { ok: true, value: 'zh quickstart guide' })
+  assert.equal(portal.page, 'quickstart')
+  assert.deepEqual(await invoke('read_identity_guide'), { ok: true, value: 'zh identity guide' })
+  assert.equal(portal.page, 'identity')
+  const missing = await invoke('read_developer_guide', { topic: 'deployment' })
+  assert.equal(missing.ok, false)
+  assert.equal(portal.page, 'deployment')
 })
 
 test('account details and logout depend on the verified owner at the time of the call', async () => {
