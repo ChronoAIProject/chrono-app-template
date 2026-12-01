@@ -23,7 +23,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Install the fixed PR client
         id: pr-client
-        uses: chrono-harness/chrono-harness-pr@ede752fa15743e80ef2acdbc5862efaa4dbcdd8a
+        uses: chrono-harness/chrono-harness-pr@3b73e4d7136a9330cbcf878a12013c2950ca3f70
       - name: Verify the host selected by this checkout
         env:
           HOST_BRANCH: ${{ github.event.repository.default_branch }}
