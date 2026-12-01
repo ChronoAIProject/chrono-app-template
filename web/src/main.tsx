@@ -64,7 +64,7 @@ function Application() {
   const [notice, setNotice] = useState('')
   const [serviceChatOwner, setServiceChatOwner] = useState<string | null>(null)
   const subject = account.session?.user?.subject ?? null
-  const serviceChat = Boolean(subject && subject === serviceChatOwner && base?.agentService)
+  const serviceChat = Boolean(account.session?.hostedNyxID && subject && subject === serviceChatOwner && base?.agentService)
   useEffect(() => { setServiceChatOwner(null) }, [subject])
 
   useEffect(() => {

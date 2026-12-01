@@ -40,9 +40,9 @@ console.log(response.status, result.id, result.identity_propagation_mode, result
 
 ## 为个人用户开放添加入口
 
-在官方 NyxID 的可连接目录中发布本部署的条目。将 HTTPS 站点根地址设为目标和 JWT audience，登记 `/api/nyxid/openapi.json`，选择 JWT 身份传递和无上游凭据。新用户创建的连接应继承这些设置。使用普通账号核对在「连接服务」中能选中条目，再用下方的代理命令验证。目录发布由 NyxID 的目录管理方执行。
+由 NyxID 目录维护者登记本部署的 HTTPS 根地址，同时用作服务目标和 JWT 受众。启用 JWT 身份传递，选择无上游凭据，关闭访问令牌转发，登记发现地址 `/api/nyxid/openapi.json`。发布时核对使用人群。公开的无凭据服务可能在任何用户列出连接时自动配置。私有条目可通过 `developer_app_ids` 关联本站的 OAuth 客户端，为已同意该客户端的用户配置连接。[NyxID 自动配置规则](https://github.com/ChronoAIProject/NyxID/blob/0b238d0052deb0d2bdeab3feb20985e195361df3/backend/src/services/unified_key_service.rs#L1840)
 
-在 API 服务的环境配置中设置 `NYXID_CATALOG_SLUG` 和 `NYXID_CATALOG_SERVICE_ID`，分别填写已发布条目的 slug 和规范 ID。已有自定义连接继续使用原 `NYXID_SERVICE_ID`。仅使用目录的新部署可将它填为同一个目录 ID。API 为每个受信任 ID 核对签名、受众和断言重放。重启后，`GET /api/app` 返回 `agentService.catalogSlug`，「账户」即提供对应的添加入口。新用户的个人连接 UUID 用于授权自己的 Key。通过该连接访问 `/api/v1/me`，返回的 `serviceId` 应为目录 ID。
+在 API 服务的环境配置中设置 `NYXID_CATALOG_SLUG` 和 `NYXID_CATALOG_SERVICE_ID`，分别填写已发布条目的 slug 和规范 ID。已有自定义连接继续使用原 `NYXID_SERVICE_ID`。仅使用目录的新部署可将它填为同一个目录 ID。API 为每个受信任 ID 核对签名、受众和断言重放。重启后，`GET /api/app` 返回 `agentService.catalogSlug`，用官方 NyxID 登录的用户可从「账户」主动接入。API 核对当前主体和个人连接，再引导用户前往 NyxID。用普通账号从该入口验证完整流程。新用户的个人连接 UUID 用于授权自己的 Key。通过该连接访问 `/api/v1/me`，返回的 `serviceId` 应为目录 ID。
 
 ## 配置 API 并验证调用
 

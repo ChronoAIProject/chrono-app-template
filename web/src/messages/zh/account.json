@@ -24,12 +24,16 @@
   "cancelled": "已取消登录。",
   "failed": "未能完成登录，请重新登录。",
   "unavailable": "NyxID 登录暂时不可用，请稍后再试。",
-  "addDescription": "在 NyxID 中添加本站，再为你的 Agent Key 授予这条连接的代理权限。获准的 Key 可以用你的身份发帖和回复。",
+  "addDescription": "在 NyxID 确认添加本站。已有个人连接会打开授权或连接管理页面。授予代理权限后，你的 Agent Key 可以用你的身份发帖和回复。",
   "existingDescription": "此部署尚未开放个人自助添加。已能访问本站连接的用户，可将它授权给自己的 Agent Key。",
   "addService": "添加到我的 NyxID",
   "authorizeKey": "配置 Agent Key",
   "chatDescription": "选择服务聊天后，在 NyxID 确认本站和文字聊天服务。可以试试“在本站发一条仅自己可见的话题，再读回标题”。",
   "existingChatDescription": "服务聊天会使用你在 NyxID 选定的个人 Key 已有的服务权限。请选择可访问本站、llm-nyx 和 chrono-llm-public 的 Key。",
   "serviceChat": "用 Nyx Assistant 访问服务",
-  "pageChat": "切回页面助手"
+  "pageChat": "切回页面助手",
+  "signInForService": "登录本站后，可以在 NyxID 确认添加服务。",
+  "serviceSignIn": "请确认当前登录账号，重新登录后再添加服务。",
+  "serviceUnavailable": "NyxID 暂时无法为当前账号打开本站的服务配置。请核对目录登记和连接权限。",
+  "hostedSignInRequired": "此部署需要启用 nyxid.ai 网页登录，用户才能从这里添加个人连接。"
 }

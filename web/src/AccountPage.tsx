@@ -16,6 +16,9 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
   const displayName = config?.name || copy.appFallback
   const agent = config?.agentService
   const { session, leaving, error } = account
+  const setupDescription = !agent?.catalogSlug ? copy.existingDescription
+    : session && !session.hostedNyxID ? copy.hostedSignInRequired
+    : session?.user ? copy.addDescription : copy.signInForService
   const [notice, setNotice] = useState(() => authNotice(new URLSearchParams(location.search).get('auth')))
 
   useEffect(() => {
@@ -62,15 +65,18 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
         <span className="resource-icon tone-blue"><Network size={20} /></span>
         <h2 id="registration-heading">{copy.registration}</h2>
         {agent ? <>
-          <p>{agent.catalogSlug ? copy.addDescription : copy.existingDescription}</p>
+          <p>{setupDescription}</p>
           <div className="account-links">
-            {agent.catalogSlug && <a className="primary-button" target="_blank" rel="noreferrer"
-              href={'https://nyxid.ai/keys?' + new URLSearchParams({ slug: agent.catalogSlug })}>{copy.addService} <ArrowUpRight size={14} /></a>}
+            {agent.catalogSlug && session?.hostedNyxID && session.user && <form action="/api/auth/nyxid/service" method="post">
+              <input type="hidden" name="subject" value={session.user.subject} />
+              <input type="hidden" name="lang" value={locale} />
+              <button type="submit" className="primary-button">{copy.addService} <ArrowUpRight size={14} /></button>
+            </form>}
             <a className="secondary-button" target="_blank" rel="noreferrer"
               href={'https://nyxid.ai/keys?' + new URLSearchParams({ tab: 'nyxid', action: 'setup-agent', ...(agent.catalogSlug ? {} : { service: agent.id }) })}>
               {copy.authorizeKey} <ArrowUpRight size={14} /></a>
           </div>
-          {config?.assistant && session?.user && <>
+          {config?.assistant && session?.hostedNyxID && session.user && <>
             <p>{agent.catalogSlug ? copy.chatDescription : copy.existingChatDescription}</p>
             <button className="secondary-button" onClick={changeChat}>{serviceChat ? copy.pageChat : copy.serviceChat}</button>
           </>}
