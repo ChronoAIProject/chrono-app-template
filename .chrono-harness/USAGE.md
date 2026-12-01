@@ -42,7 +42,7 @@ To expire the last successful full check report too, add `-d 'expire_local_check
 
 ## Dependency updates
 
-New repositories check GitHub Actions dependencies daily against their current default branch. Enable **Allow auto-merge** and require the applicable PR checks for that branch to allow passing Dependabot PRs to merge automatically.
+This template checks GitHub Actions, web npm packages (including Assistant SDK tags) and API Cargo dependencies daily against the current default branch. Enable **Allow auto-merge** and require the applicable PR checks for that branch to allow passing Dependabot PRs to merge automatically.
 
 Run `mise run harness-setup` once and commit the repository and branch settings before changing dependency updates. Copier's `dependabot_updates` accepts native v2 update entries with `package-ecosystem`, `directory` or `directories`, and `schedule`. For a weekly schedule, use `schedule.interval: weekly`. Put the full desired list under the top-level key `dependabot_updates` in a YAML data file, then apply it with the following command.
 

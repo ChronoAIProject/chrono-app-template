@@ -35,3 +35,4 @@
 | 维护文档 | `.chrono-harness/FILEMAP.md`、`.chrono-harness/FILEMAP.zh.md`、`.chrono-harness/USAGE.md`、`.chrono-harness/USAGE.zh.md`、`.chrono-harness/verification/README.md`、`.chrono-harness/verification/README.zh.md` | 维护者按语言查找文件、负责方及登记命令 |
 | 规则及来源 | `AGENTS.md`、`CLAUDE.md`、`CLAUDE.en.md`、`.chrono-harness/licenses/methodology-attribution.md`、`.chrono-harness/licenses/methodology-attribution.zh.md`、`.chrono-harness/licenses/trureturing-Apache-2.0.txt` | AGENTS.md 指向生成指南，英文版采用与已选中文条目逐 ID 匹配的上游译文。许可和来源说明随分发提供 |
 | 协作 | `.github/PULL_REQUEST_TEMPLATE.md`、`.github/ISSUE_TEMPLATE/bug.yml`、`.github/ISSUE_TEMPLATE/documentation.yml`、`.github/ISSUE_TEMPLATE/enhancement.yml`、`.github/ISSUE_TEMPLATE/question.yml` | Issue 及 PR 作者在 GitHub 原生表单使用双语提示 |
+| 依赖更新 | `.chrono-harness/template-answers.yml`、`.github/dependabot.yml`、`.github/workflows/dependabot-auto-merge.yml` | Dependabot 每天检查 Actions、npm（含 SDK 标签）和 Cargo，为默认分支提交更新 PR，通过必需检查后自动合并。 |

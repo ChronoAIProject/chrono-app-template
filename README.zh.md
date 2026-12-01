@@ -49,9 +49,9 @@ mise run app-dev
 
 ## 使用 Nyx Assistant
 
-打开 **Nyx Assistant**，点击**连接**，到 NyxID 确认授予哪些服务。可以在文字聊天中试试“打开工作室，用 CMA 配色和画廊布局预览手机版”。要语音交流，请清空输入框并点击「语音通话」。助手会向浏览器请求默认麦克风。找不到麦克风时可以继续打字，接入后再次拨打。取消勾选「启用语音通话」可以关闭语音，浏览器会记住本站的选择。文字和临时语音通话均可调用门户工具。要访问私有讨论，请用拥有助手 Key 的个人账号登录门户。[助手身份、权限与本地存储](docs/identity.zh.md)
+打开 **Nyx Assistant**，选择「仅文字聊天」或「文字＋语音通话」，再到 NyxID 确认授予哪些服务。可以在文字聊天中试试“打开工作室，用 CMA 配色和画廊布局预览手机版”。要语音交流，请清空输入框并点击「语音通话」。助手会向浏览器请求默认麦克风。找不到麦克风时可以继续打字，接入后再次拨打。在「设置」中取消勾选「启用语音通话」可以关闭语音，浏览器会记住本站的选择。文字和临时语音通话均可调用门户工具。要访问私有讨论，请用拥有助手 Key 的个人账号登录门户。[助手身份、权限与本地存储](docs/identity.zh.md)
 
-API 默认启用助手。设置 `NYX_ASSISTANT_ENABLED=false` 可以关闭挂件。浏览器按需从本站加载 SDK 并使用官方 SDK 转发服务，网页锁文件固定发行版本并校验包完整性。[网页依赖](web/package.json) · [SDK v0.2.6](https://github.com/ChronoAIProject/nyx-assistant-sdk/releases/tag/v0.2.6)
+API 默认启用助手。设置 `NYX_ASSISTANT_ENABLED=false` 可以关闭挂件。浏览器按需从本站加载 SDK 并使用官方 SDK 转发服务。Dependabot 每天检查 SDK 版本标签、前端 npm 包、Rust crates 和 GitHub Actions。网页锁文件固定 SDK 的具体提交。[网页依赖](web/package.json) · [SDK 发行版](https://github.com/ChronoAIProject/nyx-assistant-sdk/releases)
 
 ## 开发自己的功能
 
