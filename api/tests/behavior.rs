@@ -139,6 +139,10 @@ async fn nyxid_discovery_describes_proxy_calls() {
     ] {
         assert_eq!(paths[path][method]["security"], json!([{"NyxIDProxy": []}]));
         assert!(paths[path].get("delete").is_none());
+        let parameters = paths[path][method]["parameters"].as_array().unwrap();
+        assert!(!parameters
+            .iter()
+            .any(|p| p["name"] == "Origin" && p["required"] == true));
     }
 }
 
