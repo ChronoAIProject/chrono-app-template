@@ -1,4 +1,8 @@
 use super::*;
+use aws_lc_rs::{
+    encoding::{AsDer, Pkcs8V1Der},
+    rsa::{KeyPair, KeySize},
+};
 use axum::{
     body::{to_bytes, Body},
     http::Request,
@@ -6,23 +10,20 @@ use axum::{
     Form,
 };
 use mongodb::bson::oid::ObjectId;
-use rsa::{pkcs1::EncodeRsaPrivateKey, traits::PublicKeyParts, RsaPrivateKey};
 use std::sync::{LazyLock, Mutex};
 use tower::ServiceExt;
 
 const ORIGIN: &str = "https://portal.example";
-static SIGNER: LazyLock<RsaPrivateKey> =
-    LazyLock::new(|| RsaPrivateKey::new(&mut rand::rngs::OsRng, 2048).unwrap());
+static SIGNER: LazyLock<jsonwebtoken::EncodingKey> = LazyLock::new(|| {
+    let key = KeyPair::generate(KeySize::Rsa2048).unwrap();
+    let der: Pkcs8V1Der<'_> = key.as_der().unwrap();
+    let info = pkcs8::PrivateKeyInfo::try_from(der.as_ref()).unwrap();
+    jsonwebtoken::EncodingKey::from_rsa_der(info.private_key)
+});
 fn signed(claims: &Value) -> String {
-    let key = SIGNER.to_pkcs1_der().unwrap();
-    let mut h = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::RS256);
-    h.kid = Some("test".into());
-    jsonwebtoken::encode(
-        &h,
-        claims,
-        &jsonwebtoken::EncodingKey::from_rsa_der(key.as_bytes()),
-    )
-    .unwrap()
+    let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::RS256);
+    header.kid = Some("test".into());
+    jsonwebtoken::encode(&header, claims, &SIGNER).unwrap()
 }
 fn settings() -> Settings {
     [
@@ -224,9 +225,10 @@ impl Drop for MockServer {
     }
 }
 async fn jwks() -> Json<Value> {
-    Json(
-        json!({"keys":[{"kid":"test","kty":"RSA","alg":"RS256","use":"sig","n":B64.encode(SIGNER.n().to_bytes_be()),"e":B64.encode(SIGNER.e().to_bytes_be())}]}),
-    )
+    let mut key =
+        jsonwebtoken::jwk::Jwk::from_encoding_key(&SIGNER, jsonwebtoken::Algorithm::RS256).unwrap();
+    key.common.key_id = Some("test".into());
+    Json(json!({"keys":[key]}))
 }
 
 #[tokio::test]
