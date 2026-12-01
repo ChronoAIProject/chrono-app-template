@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-开发者可以在示例站查看浏览器登录、Agent 身份、布局工作室和发布流程，再从模板创建自己的 Nyx 应用。网页使用 React、TypeScript 和 Vite，API 使用 Node.js。前后端共用一个站点域名，分别由 chrono-cd 把 `/` 和 `/api` 路由到独立服务。[打开示例站](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/) · [预览布局与配色](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#studio) · [用此模板创建仓库](https://github.com/ChronoAIProject/chrono-app-template/generate)
+开发者可以在示例站查看浏览器登录、Agent 身份、布局工作室和发布流程，再从模板创建自己的 Nyx 应用。网页使用 React、TypeScript 和 Vite，API 使用 Rust、Axum、Tokio 和 MongoDB。前后端共用一个站点域名，分别由 chrono-cd 把 `/` 和 `/api` 路由到独立服务。[打开示例站](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/) · [预览布局与配色](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#studio) · [用此模板创建仓库](https://github.com/ChronoAIProject/chrono-app-template/generate)
 
 ![界面工作室的响应式布局预览](docs/studio.webp)
 
@@ -10,7 +10,7 @@
 
 ## 本地启动
 
-在 GitHub 点击 **Use this template → Create a new repository**，克隆自己的新仓库。准备 Node.js 24 LTS、npm 和 mise 后，在仓库根目录执行：
+在 GitHub 点击 **Use this template → Create a new repository**，克隆自己的新仓库。准备 rustup、Node.js 24 LTS、npm 和 mise 后，在仓库根目录执行：
 
 ```sh
 mise trust
@@ -60,7 +60,7 @@ API 默认启用助手。设置 `NYX_ASSISTANT_ENABLED=false` 可以关闭挂件
 | [app.config.json](app.config.json) | 应用名称、默认布局和配色 |
 | [web/src/AppPage.tsx](web/src/AppPage.tsx) | 首页内容、资源与操作入口 |
 | [web/src/Studio.tsx](web/src/Studio.tsx) 和 [styles.css](web/src/styles.css) | 外观选择器、通用布局、调色板和响应式样式 |
-| [api/src/app.mjs](api/src/app.mjs) | HTTP 接口。公开配置和健康探针开箱可用 |
+| [api/src/main.rs](api/src/main.rs) | HTTP 接口。公开配置和健康探针开箱可用 |
 | [NyxID 接入说明](api/README.zh.md) | 通过 OpenAPI 登记自己的服务并调用受保护的 `GET /api/v1/me` |
 
 维护这个模板时，运行 `mise run harness-setup` 安装所选工程工具并绑定当前 origin 和默认分支。新仓首次安装、工具选装、PR 提醒和 Dependabot 用法见[工程工具说明](.chrono-harness/USAGE.zh.md)。应用验收与文件职责见[产品规范](spec/catalog.zh.md)和[登记表](.chrono-harness/FILEMAP.zh.md)。

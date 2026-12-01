@@ -1,6 +1,7 @@
 **
 !api/
-!api/package*.json
+!api/Cargo.toml
+!api/Cargo.lock
 !api/src/
 !api/src/**
 !app.config.json

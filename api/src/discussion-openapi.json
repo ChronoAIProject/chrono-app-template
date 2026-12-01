@@ -1,42 +1,5 @@
 {
-  "openapi": "3.0.3",
-  "info": { "title": "Chrono App", "version": "1.0.0" },
-  "servers": [{ "url": "/" }],
   "paths": {
-    "/api/app": {
-      "get": {
-        "operationId": "getAppConfig",
-        "summary": "Read the app name and default appearance",
-        "responses": {
-          "200": {
-            "description": "Published application defaults",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppConfig" } } }
-          }
-        }
-      }
-    },
-    "/api/v1/me": {
-      "get": {
-        "operationId": "getMyIdentity",
-        "summary": "Read the caller's verified NyxID identity",
-        "description": "Call through the registered NyxID service. The proxy supplies a fresh signed identity assertion automatically.",
-        "security": [{ "NyxIDProxy": [] }],
-        "responses": {
-          "200": {
-            "description": "The verified caller and destination service",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Identity" } } }
-          },
-          "401": {
-            "description": "Missing, invalid or already used assertion",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
-          },
-          "503": {
-            "description": "Identity verification is unconfigured or temporarily unavailable",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
-          }
-        }
-      }
-    },
     "/api/v1/discussions/context": {
       "get": {
         "operationId": "getDiscussionContext",
@@ -400,24 +363,6 @@
   },
   "components": {
     "schemas": {
-      "AppConfig": {
-        "type": "object",
-        "required": ["name", "layout", "theme", "assistant"],
-        "properties": {
-          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
-          "layout": { "type": "string", "enum": ["workspace", "gallery", "focus", "corporate"] },
-          "theme": { "type": "string", "enum": ["nyx", "cma", "chronoai"] },
-          "assistant": { "type": "boolean", "default": true, "description": "Whether the Nyx Assistant widget is enabled for this deployment" }
-        }
-      },
-      "Identity": {
-        "type": "object",
-        "required": ["subject", "serviceId"],
-        "properties": {
-          "subject": { "type": "string", "description": "NyxID subject from the signed assertion" },
-          "serviceId": { "type": "string", "description": "Registered service connection ID" }
-        }
-      },
       "Error": {
         "type": "object",
         "required": ["error"],
@@ -426,21 +371,20 @@
       "DiscussionVisibility": {"type": "string", "enum": ["public", "private", "internal"]},
       "DiscussionAuthor": {
         "type": "object",
-        "properties": {"subject": {"type": "string"}, "name": {"type": "string", "nullable": true}},
+        "properties": {"subject": {"type": "string"}, "name": {"type": ["string", "null"]}},
         "required": ["subject", "name"]
       },
       "DiscussionContext": {
         "type": "object",
         "properties": {
           "actor": {
-            "type": "object",
+            "type": ["object", "null"],
             "properties": {
               "subject": {"type": "string"},
-              "name": {"type": "string", "nullable": true},
+              "name": {"type": ["string", "null"]},
               "kind": {"type": "string", "enum": ["browser", "proxy"]}
             },
-            "required": ["subject", "name", "kind"],
-            "nullable": true
+            "required": ["subject", "name", "kind"]
           },
           "organizations": {
             "type": "array",
@@ -456,8 +400,7 @@
           },
           "organizationsUnavailable": {"type": "boolean"},
           "organizationsError": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "When organization lookup fails, organization_sign_in_required asks the person to reconnect; organization_unavailable indicates a provider or storage failure."
           }
         },
@@ -559,7 +502,7 @@
         "type": "object",
         "properties": {
           "threads": {"type": "array", "items": {"$ref": "#/components/schemas/DiscussionThreadSummary"}},
-          "nextCursor": {"type": "string", "nullable": true}
+          "nextCursor": {"type": ["string", "null"]}
         },
         "required": ["threads", "nextCursor"]
       },
@@ -567,7 +510,7 @@
         "type": "object",
         "properties": {
           "comments": {"type": "array", "items": {"$ref": "#/components/schemas/DiscussionComment"}},
-          "nextCursor": {"type": "string", "nullable": true}
+          "nextCursor": {"type": ["string", "null"]}
         },
         "required": ["comments", "nextCursor"]
       },

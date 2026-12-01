@@ -1,9 +1,0 @@
-{
-  "sub": "357e35ae-7664-4a1b-9120-9a9006392424",
-  "iss": "https://id.example.test",
-  "aud": "urn:test-app:api",
-  "nyx_service_id": "cb4b6be9-1c81-4110-a253-4febdb606851",
-  "roles": [],
-  "groups": [],
-  "permissions": []
-}

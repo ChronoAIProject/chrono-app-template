@@ -3,3 +3,4 @@ web/dist/
 *.tsbuildinfo
 .DS_Store
 /.local/mongodb/
+/api/target/
