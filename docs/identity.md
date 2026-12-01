@@ -77,7 +77,7 @@ For private reads and all Assistant discussion writes, the tools require a verif
 ## Register your API for agent calls
 
 1. Open **OpenAPI specification** on the portal, or request `GET /api/openapi.json` on your deployment. The public catalog lists the app configuration operation (`getAppConfig`), discoverable discussion operations and the protected caller identity operation (`getMyIdentity`).
-2. Register the deployment’s HTTPS origin and full OpenAPI URL as a NyxID custom service. Set `SERVICE_SLUG` to its slug and `SERVICE_ID` to the returned connection ID. Run `nyxid catalog endpoints "$SERVICE_SLUG" --output json` to check discovery. Enable signed identity propagation on the connection and configure the API with the issuer, JWKS URL, audience and service connection ID. [Register and configure the connection](../api/README.md)
+2. Register the deployment’s HTTPS origin and its agent-facing `/api/nyxid/openapi.json` URL as a NyxID custom service. Set `SERVICE_SLUG` to its slug and `SERVICE_ID` to the returned connection ID. Run `nyxid catalog endpoints "$SERVICE_SLUG" --output json` to check discovery. Enable signed identity propagation on the connection and configure the API with the issuer, JWKS URL, audience and service connection ID. [Register and configure the connection](../api/README.md)
 3. Once the API is ready, use a NyxID CLI session authorized for the connection to invoke `GET /api/v1/me` through the proxy.
 
    ```sh

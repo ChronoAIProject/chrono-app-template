@@ -2,17 +2,17 @@
 
 [English](README.md) · **简体中文**
 
-应用上线后，Agent 可以通过 NyxID 读取应用配置和当前调用者的身份。服务在 `GET /api/openapi.json` 发布这些操作和可供发现的讨论读取操作。新增业务接口时，在同一提交中更新路由和操作说明。[HTTP 路由](src/main.rs) · [OpenAPI 定义](src/catalog.rs)
+应用上线后，Agent 可以通过 NyxID 读取应用配置和当前调用者的身份。将 `GET /api/nyxid/openapi.json` 登记到 NyxID，Agent 即可发现 OpenAPI 中允许公开调用或接受代理签名身份的操作。门户提供的 `GET /api/openapi.json` 是完整 HTTP 参考，也包含需要浏览器会话的操作。新增业务接口时，在同一提交中更新路由和操作说明。[HTTP 路由](src/main.rs) · [OpenAPI 定义](src/catalog.rs)
 
 需要让访客在网页上登录，见[浏览器 OAuth 客户端配置](oauth.zh.md)。
 
 ## 登记自己的连接
 
-从 chrono-cd 部署响应的 `url` 复制应用根地址到 `APP_URL`，去掉末尾的斜杠。为自己的连接选一个 `SERVICE_SLUG`。先用 `nyxid service list --output json` 查找对应的 slug 和 `endpoint_url`。已有连接可以直接进入身份配置。创建组织连接时，先用 `nyxid org list --output json` 查出自己管理的组织，在添加命令末尾加 `--org <组织 UUID>`。[部署步骤](../infra/chrono-cd/README.zh.md)
+从 chrono-cd 部署响应的 `url` 复制应用根地址到 `APP_URL`，去掉末尾的斜杠。为自己的连接选一个 `SERVICE_SLUG`。先用 `nyxid service list --output json` 查找对应的 slug 和 `endpoint_url`。已有连接先等新地址部署就绪，再用该连接的 ID 运行 `nyxid service update "$SERVICE_ID" --openapi-spec-url "$APP_URL/api/nyxid/openapi.json"`，沿用原连接 ID 和授权。创建组织连接时，先用 `nyxid org list --output json` 查出自己管理的组织，在添加命令末尾加 `--org <组织 UUID>`。[部署步骤](../infra/chrono-cd/README.zh.md)
 
 ```sh
 nyxid service add --custom --slug "$SERVICE_SLUG" --label "$SERVICE_SLUG" \
-  --endpoint-url "$APP_URL" --openapi-spec-url "$APP_URL/api/openapi.json" \
+  --endpoint-url "$APP_URL" --openapi-spec-url "$APP_URL/api/nyxid/openapi.json" \
   --auth-method none --output json
 nyxid catalog endpoints "$SERVICE_SLUG" --output json
 ```
@@ -59,8 +59,12 @@ jq -n --arg service "$API_SERVICE" --arg issuer "$ISSUER" --arg keys "$JWKS" \
 chrono-cd 报告新 API 副本就绪后，使用该连接读取身份。响应里的 `subject` 是当前调用者的 NyxID 主体，`serviceId` 应与你登记的 `SERVICE_ID` 相同。
 
 ```sh
+nyxid mcp discover --output json | jq --arg slug "$SERVICE_SLUG" --arg id "$SERVICE_ID" '.services[] | select(.service_slug == $slug and .service_id == $id) | .endpoints[] | {method, path}'
 nyxid proxy request "$SERVICE_SLUG" api/v1/me --via-service "$SERVICE_ID" --output json
+nyxid proxy request "$SERVICE_SLUG" 'api/v1/threads?space=public' --via-service "$SERVICE_ID" --output json
 ```
+
+使用调用方 Agent 的凭据检查 MCP 发现结果。示例会列出话题读取操作，公开列表返回 `threads` 数组，空数组也是有效结果。发帖和编辑需要浏览器会话。
 
 直接访问配置完成的 `/api/v1/me` 会返回 401。四个身份环境变量均未设置时，该接口返回 503，公开页面和配置接口仍可使用。[NyxID 签名字段](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/services/identity_service.rs)
 
