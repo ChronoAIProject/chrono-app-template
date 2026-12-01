@@ -40,5 +40,5 @@ install_resolver_artifact: {"version": "0.1.4", "linux_sha256": "e955b761c6d1819
 dependabot_auto_merge: true
 dependabot_updates:
 - {"package-ecosystem": "github-actions", "directory": "/", "schedule": {"interval": "daily"}, "groups": {"github-actions": {"patterns": ["*"]}}}
-- {"package-ecosystem": "npm", "directory": "/web", "schedule": {"interval": "daily"}}
+- {"package-ecosystem": "npm", "directory": "/web", "schedule": {"interval": "daily"}, "cooldown": {"default-days": 3, "exclude": ["@chronoai/nyx-assistant-sdk"]}}
 - {"package-ecosystem": "cargo", "directory": "/api", "schedule": {"interval": "daily"}}

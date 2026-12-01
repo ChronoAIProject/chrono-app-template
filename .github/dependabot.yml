@@ -9,6 +9,10 @@ updates:
     schedule:
       interval: daily
   - directory: /web
+    cooldown:
+      default-days: 3
+      exclude:
+        - "@chronoai/nyx-assistant-sdk"
     package-ecosystem: npm
     schedule:
       interval: daily
