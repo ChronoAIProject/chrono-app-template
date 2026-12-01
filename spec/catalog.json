@@ -96,7 +96,7 @@
       "title": "Provide developer entry points and explain identity",
       "behavior": "The sample home links to repository creation, the studio, OpenAPI, identity guidance and deployment.",
       "acceptance": [
-        "Explain the principals, scope and lifetime of browser login, assistant child credentials, proxy assertions and deployment credentials. Describe the four browser/assistant states."
+        "Explain the principals, scope and lifetime of browser login, assistant child credentials, proxy assertions and deployment credentials. For each of the four browser/assistant states, show a permitted action and the next step before the developer reference. Provide direct links to Account and Discussions."
       ]
     },
     {

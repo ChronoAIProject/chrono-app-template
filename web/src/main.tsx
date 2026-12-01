@@ -150,7 +150,8 @@ function Application() {
     },
     guide: () => {
       flushSync(() => navigate('identity'))
-      return document.querySelector<HTMLElement>('.identity-guide article')!.innerText
+      // The published guide includes reference material inside collapsed disclosures.
+      return document.querySelector<HTMLElement>('.identity-guide article')!.textContent
     },
     account: (signal, expected) => requestSession('session', signal, fetch, expected),
     signIn: () => {
