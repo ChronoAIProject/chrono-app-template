@@ -68,10 +68,10 @@ nyxid proxy request "$SERVICE_SLUG" 'api/v1/threads?space=public' --via-service 
 
 ```bash
 THREAD_ID=$(nyxid proxy request "$SERVICE_SLUG" api/v1/threads --via-service "$SERVICE_ID" \
-  --method POST --data '{"ownerType":"personal","visibility":"private","title":"Draft","body":"First version"}' \
+  --method POST --header 'Content-Type:application/json' --data '{"ownerType":"personal","visibility":"private","title":"Draft","body":"First version"}' \
   --output json | jq -er '.thread.id') &&
 nyxid proxy request "$SERVICE_SLUG" "api/v1/threads/$THREAD_ID/comments" --via-service "$SERVICE_ID" \
-  --method POST --data '{"body":"First reply","expectedVisibility":"private"}' --output json
+  --method POST --header 'Content-Type:application/json' --data '{"body":"First reply","expectedVisibility":"private"}' --output json
 ```
 
 直接访问配置完成的 `/api/v1/me` 会返回 401。四个身份环境变量均未设置时，该接口返回 503，公开页面和配置接口仍可使用。[NyxID 签名字段](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/services/identity_service.rs)

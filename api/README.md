@@ -66,10 +66,10 @@ The public feed returns a `threads` array, which can be empty. Use the calling a
 
 ```bash
 THREAD_ID=$(nyxid proxy request "$SERVICE_SLUG" api/v1/threads --via-service "$SERVICE_ID" \
-  --method POST --data '{"ownerType":"personal","visibility":"private","title":"Draft","body":"First version"}' \
+  --method POST --header 'Content-Type:application/json' --data '{"ownerType":"personal","visibility":"private","title":"Draft","body":"First version"}' \
   --output json | jq -er '.thread.id') &&
 nyxid proxy request "$SERVICE_SLUG" "api/v1/threads/$THREAD_ID/comments" --via-service "$SERVICE_ID" \
-  --method POST --data '{"body":"First reply","expectedVisibility":"private"}' --output json
+  --method POST --header 'Content-Type:application/json' --data '{"body":"First reply","expectedVisibility":"private"}' --output json
 ```
 
 A direct request to a configured `/api/v1/me` returns 401. With all four identity environment variables unset it returns 503, while public pages and configuration remain available. [NyxID assertion claims](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/services/identity_service.rs)
