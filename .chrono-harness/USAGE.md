@@ -42,6 +42,8 @@ uvx --from copier==9.19.1 copier update --defaults --vcs-ref :current: --answers
 
 从绿色按钮新建的仓库每天检查 GitHub Actions，并将更新目标设为仓库当前的默认分支。在 GitHub 仓库设置中开启 **Allow auto-merge**，并为该分支指定实际 PR 状态检查为必需，Dependabot PR 便会在检查通过后自动合并。
 
+CI 使用提交 SHA 固定的安装 Action 准备宿主并读取 PR 提醒。Dependabot 为 `chrono-host-bootstrap` 和 `chrono-pr` 分别提交升级 PR。每条 PR 在 Linux x86_64 和 macOS arm64 验证该次提交配方指定的二进制。其他选装工具在 setup 作业中继续验证所声明的安装通道。
+
 在新仓运行首次 `mise run harness-setup`，提交生成的仓库和分支设置，再调整依赖更新。Copier 的 `dependabot_updates` 接受原生 v2 更新列表。每项使用 `package-ecosystem`、`directory` 或 `directories` 和 `schedule`；例如将现有 `schedule.interval` 从 `daily` 改为 `weekly`。将你要采用的完整列表写入一个 YAML 数据文件，顶层字段为 `dependabot_updates`，然后运行：
 
 ```sh

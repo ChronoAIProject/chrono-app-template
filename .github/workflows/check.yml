@@ -18,9 +18,25 @@ jobs:
           version: 2026.11.12
           cache: false
           install: false
-      - run: mise run harness-setup
+      - name: Install the fixed host bootstrap
+        id: host-bootstrap
+        uses: chrono-harness/chrono-harness-host-bootstrap@f636fead5772c7e6afc5e5a796a3bdcf58497020
+      - name: Install the remaining selected tools
+        run: sh .chrono-harness/install-tools.sh
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          MISE_DISABLE_TOOLS: http:chrono-host-bootstrap,http:chrono-pr
+      - name: Prepare this checkout with the fixed host bootstrap
+        env:
+          BOOTSTRAP: ${{ steps.host-bootstrap.outputs.executable }}
+          BOOTSTRAP_PIN: ${{ steps.host-bootstrap.outputs.pin }}
+        run: |
+          case "$RUNNER_OS/$RUNNER_ARCH" in
+            Linux/X64) platform=linux-x64 ;;
+            macOS/ARM64) platform=macos-arm64 ;;
+            *) echo "Unsupported platform $RUNNER_OS/$RUNNER_ARCH" >&2; exit 2 ;;
+          esac
+          sh .chrono-harness/setup.sh "$platform" "$BOOTSTRAP" "$BOOTSTRAP_PIN"
       - name: Install the fixed PR client
         id: pr-client
         uses: chrono-harness/chrono-harness-pr@3b73e4d7136a9330cbcf878a12013c2950ca3f70
