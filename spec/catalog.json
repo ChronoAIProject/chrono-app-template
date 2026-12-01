@@ -80,13 +80,15 @@
         "Enable the widget when the API variable is absent. An explicit false skips loading the widget code. Keep the deployment flag out of appearance exports.",
         "The launcher and open chat panel follow the active site palette. Previewing another palette updates the same widget in place.",
         "On a supported browser the SDK restores the verified encrypted grant. Reloading the same tab and portal account restores the open panel, composer draft and recent text conversation for the same child credential. Switching accounts or credentials isolates those records. Refreshing ends an active voice call.",
+        "Visitors can turn voice calls off or on in the widget. Dialling requests the default microphone without application device configuration. When no input is available the composer stays usable and visitors can retry after connecting a microphone.",
         "With microphone permission a visitor can start a temporary voice call through the authorized llm-openai connection. Text and temporary voice can navigate, switch any registered locale, find resources and preview, reset or export a studio layout.",
         "Public discussion reads work anonymously. Private reads and writes require a verified personal Assistant key that matches the active browser user and NyxID authority. The API checks the browser subject, organization role and thread audience when executing a request.",
         "A visitor can manage account sign-in, browse spaces, read threads and comments with pagination, and create, edit or delete permitted discussions through the registered tools. Deleting a thread or reply shows the target and audience and requires the visitor’s confirmation."
       ],
       "evidence": [
         "https://github.com/ChronoAIProject/chrono-app-template/issues/23",
-        "https://github.com/ChronoAIProject/chrono-app-template/issues/24"
+        "https://github.com/ChronoAIProject/chrono-app-template/issues/24",
+        "https://github.com/ChronoAIProject/chrono-app-template/issues/26"
       ]
     },
     {

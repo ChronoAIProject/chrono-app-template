@@ -1,6 +1,6 @@
 # 谁在 Nyx 应用中执行操作？
 
-打开**账户**可以查看当前登录此应用的人。打开 **Nyx Assistant** 可以为文字或语音授权一把 Agent Key。访客可以从任一入口开始。网站通过 OpenID Connect 验证浏览器用户，Assistant SDK 则向 NyxID 核验这次为页面授权的 Agent Key 归谁所有、能访问哪些服务。[配置浏览器登录](../api/oauth.zh.md) · [Assistant SDK](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/6eaf6cbe10d34e9aee948d2ab971ba88d7d7abd7/README.md)
+打开**账户**可以查看当前登录此应用的人。打开 **Nyx Assistant** 可以为文字或语音授权一把 Agent Key。访客可以从任一入口开始。网站通过 OpenID Connect 验证浏览器用户，Assistant SDK 则向 NyxID 核验这次为页面授权的 Agent Key 归谁所有、能访问哪些服务。[配置浏览器登录](../api/oauth.zh.md) · [Assistant SDK](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/919e98cbe38bfa83a87e306e597743c5c0c362e8/README.md)
 
 ## 四种使用状态
 
@@ -11,7 +11,7 @@
 | 未登录 | 已连接 | 通过文字或临时语音使用公开页面工具。账户页提供网站登录入口。 |
 | 已登录 | 已连接 | 获授权的助手 Key 可使用公开工具。私有操作要求个人 Key 属于当前网页登录用户。 |
 
-账户页的**退出登录**会删除本次会话用于查询组织的服务端授权记录，并清除本站 Cookie。Assistant 中的**断开连接**会向 NyxID 撤销本次发放的子凭据。父 Agent Key 和其他子凭据各有自己的有效期。切换网站登录账户后，现有 Assistant 授权仍属于原 Key。要撤销该子凭据并改用另一把 Key，须先明确执行断开连接。撤销请求失败时，可以前往 NyxID 查看实际凭据状态。[SDK 授权与撤销](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/6eaf6cbe10d34e9aee948d2ab971ba88d7d7abd7/src/widget-auth.ts) · [NyxID 子凭据生命周期](https://github.com/ChronoAIProject/NyxID/blob/f1661b635c79e1d08dbf3c483ebae218b2f30338/backend/src/services/auth_agent_key_login_service.rs)
+账户页的**退出登录**会删除本次会话用于查询组织的服务端授权记录，并清除本站 Cookie。Assistant 中的**断开连接**会向 NyxID 撤销本次发放的子凭据。父 Agent Key 和其他子凭据各有自己的有效期。切换网站登录账户后，现有 Assistant 授权仍属于原 Key。要撤销该子凭据并改用另一把 Key，须先明确执行断开连接。撤销请求失败时，可以前往 NyxID 查看实际凭据状态。[SDK 授权与撤销](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/919e98cbe38bfa83a87e306e597743c5c0c362e8/src/widget-auth.ts) · [NyxID 子凭据生命周期](https://github.com/ChronoAIProject/NyxID/blob/f1661b635c79e1d08dbf3c483ebae218b2f30338/backend/src/services/auth_agent_key_login_service.rs)
 
 ## 浏览器用户怎样登录
 
@@ -27,9 +27,9 @@
 
 打开 **Nyx Assistant** 并点击**连接**，前往 NyxID 核对授权码、Key 所有者和服务列表。挂件预选创建专用 Key，为聊天申请 `llm-nyx` 和 `chrono-llm-public`，为临时通话申请 `llm-openai`，权限为 `proxy`。SDK 核对实际获准的服务，并取得可以单独撤销的子凭据。父 Key 的秘密保存在 NyxID。[浏览器登录配置](../api/oauth.zh.md)
 
-**文字与语音。** 在输入框中发送消息即可文字聊天。输入框为空时，点击通话按钮，挂件使用已授权的 OpenAI 连接建立新的 WebRTC 语音会话。浏览器会请求麦克风权限，访客可以静音或挂断。每通电话都开启新会话，刷新会结束正在进行的通话。门户向处理文字或语音请求的模型提供工具说明和调用结果。通过工具读取私有讨论时，返回的讨论内容也会交给该模型。
+**文字与语音。** 在输入框中发送消息即可文字聊天。输入框为空时，点击通话按钮，挂件使用已授权的 OpenAI 连接建立新的 WebRTC 语音会话。点击拨号时，助手会立即向浏览器请求默认麦克风。找不到输入设备时会回到文字输入框，接入麦克风后可以重拨。在面板中关闭「启用语音通话」会挂断当前通话并隐藏拨号按钮，浏览器会记住本站的选择。每通电话都开启新会话，刷新会结束正在进行的通话。门户向处理文字或语音请求的模型提供工具说明和调用结果。通过工具读取私有讨论时，返回的讨论内容也会交给该模型。
 
-**刷新后可以恢复什么。** 在支持的浏览器中，SDK 用 AES-GCM 加密子凭据，密文保存在本站 localStorage，不可导出的密钥保存在本站 IndexedDB。恢复前，SDK 会向 NyxID 核验凭据。无法使用安全存储时，子凭据仅放在当前页面内存中。SDK 将面板开合状态、输入草稿和最近的文字对话保存在标签页的 sessionStorage 中。重新核验授权后，挂件只恢复当前标签页、门户账户（或访客）与已验证助手授权对应的记录。切换账户或 Key 后会进入各自的对话。尚未完成的授权也可在原标签页到期前继续。点击**断开连接**可撤销助手子凭据。[SDK 会话存储](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/6eaf6cbe10d34e9aee948d2ab971ba88d7d7abd7/src/widget-session.ts)
+**刷新后可以恢复什么。** 在支持的浏览器中，SDK 用 AES-GCM 加密子凭据，密文保存在本站 localStorage，不可导出的密钥保存在本站 IndexedDB。恢复前，SDK 会向 NyxID 核验凭据。无法使用安全存储时，子凭据仅放在当前页面内存中。SDK 将面板开合状态、输入草稿和最近的文字对话保存在标签页的 sessionStorage 中。重新核验授权后，挂件只恢复当前标签页、门户账户（或访客）与已验证助手授权对应的记录。切换账户或 Key 后会进入各自的对话。尚未完成的授权也可在原标签页到期前继续。点击**断开连接**可撤销助手子凭据。[SDK 会话存储](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/919e98cbe38bfa83a87e306e597743c5c0c362e8/src/widget-session.ts)
 
 ## 让助手操作门户
 
@@ -55,7 +55,7 @@
 
 模板将私有页面工具绑定到身份匹配的浏览器用户。新增受保护的工具时，要明确操作需要哪个用户、哪把 Key 和哪类权限。
 
-1. 在服务端验证浏览器会话，通过可信签发方和 `sub` 标识用户。向 NyxID 核验 Agent Key，读取 SDK 的 `ownerType` 和 `ownerId`（对应 NyxID 的 `owner_type` 和 `owner_id`）、标识父 Agent Key 的 `keyId`、标识子凭据的 `credentialId`，并核对有效期和实际可访问服务。旧版响应可能省略 `ownerType`，依赖所有者类型的绑定应等到类型得到核验后才生效。显示名称和邮箱用于展示。[SDK 身份字段](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/6eaf6cbe10d34e9aee948d2ab971ba88d7d7abd7/src/agent-identity.ts)
+1. 在服务端验证浏览器会话，通过可信签发方和 `sub` 标识用户。向 NyxID 核验 Agent Key，读取 SDK 的 `ownerType` 和 `ownerId`（对应 NyxID 的 `owner_type` 和 `owner_id`）、标识父 Agent Key 的 `keyId`、标识子凭据的 `credentialId`，并核对有效期和实际可访问服务。旧版响应可能省略 `ownerType`，依赖所有者类型的绑定应等到类型得到核验后才生效。显示名称和邮箱用于展示。[SDK 身份字段](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/919e98cbe38bfa83a87e306e597743c5c0c362e8/src/agent-identity.ts)
 2. 个人绑定要求所有者类型为 `personal`，所有者 ID 与同一 NyxID 实例中已核验的浏览器主体一致。登记挂件工具时，读取 SDK 已核验的 `widget.access?.ownerType` 和 `widget.access?.ownerId`。挂件支持用 `data-owner-id` 绑定个人，并用 `data-catalog-services` 指定必需的目录服务。连接前设置目标身份，切换账户或工作区时重新创建挂件。后端须独立核验每项受保护操作的授权。
 3. 组织 Key 要核对组织 ID、用户目前的成员身份及访问目标资源所需的角色。批准这把 Key 的人、拥有它的组织和浏览器用户可以是不同主体。同时核对服务、操作及资源权限。身份、成员资格或范围无法确认时，拒绝受保护操作。
 4. 分别验证个人账户不匹配、组织成员权限不足、子凭据已撤销、浏览器会话已到期和其他标签页切换账户。绑定失败后，受保护的操作应不可用。界面应提示用户更换哪个账户或连接，以及断开时会撤销哪项访问权。[NyxID Agent Key 登录实现](https://github.com/ChronoAIProject/NyxID/blob/f1661b635c79e1d08dbf3c483ebae218b2f30338/backend/src/services/auth_agent_key_login_service.rs)
