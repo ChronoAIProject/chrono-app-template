@@ -35,16 +35,36 @@ Browser
 | --- | --- | --- | --- | --- | --- |
 | 评论、账户设置、普通表单 | 直接条件更新 MongoDB | 数据库确认写入 | 按文档原子更新，按配置的写关注恢复 | MongoDB 复合索引 | 无状态 API 副本 |
 | 临时房间、单局辅助状态 | `Entity::memory()` | 内存状态更新完成 | 重启清空；同一实体由单个进程处理 | actor 内存 | 按房间或会话分配所有者 |
-| 可重建的活动计数、进度提示 | `Entity::write_behind` + MongoDB | 内存已更新，事件已进入有界队列 | 崩溃可丢未确认后缀，`flush()` 等待本实例已接收的写入 | 当前所有者读内存，其他服务读已持久化版本 | 按实体分配单写者 |
-| 高频且容许少量丢失的状态 | `Entity::write_behind` + Redis Streams | 内存和队列接收完成 | 后台顺序追加并等待 AOF 刷盘；队列满会拒绝本次命令 | 内存或从已落盘事件生成的投影 | 按流分片，同时监测队列容量 |
+| 单写者处理的有序更新 | `Entity::write_behind` 或 `write_behind_with_queue` + MongoDB 或 Redis 事件库 | 选定的队列已确认入队 | 各队列的恢复语义见下表，`flush()` 等待事件写入与消费确认 | 所有者内存或持久化投影 | 按独立业务流分片 |
 | 订单状态、一次性断言 | `Entity::open` + MongoDB | 预期版本追加已持久化，内存已更新 | 跨副本版本竞争时重新求值，可从快照与尾部恢复 | 权威状态或 MongoDB 索引 | 独立订单、租户或服务流 |
 | 有顺序要求且选用 Redis 日志 | `Entity::open` + Redis Streams | 预期版本追加并取得配置的刷盘确认，内存已更新 | 快照存 MongoDB；故障切换要提升含已确认写入的副本 | 权威状态或独立读模型 | 多流并行，同一流保持有序 |
 | 可延迟的筛选、排序、分页 | 任一持久化事件组合 + `MongoProjection` | 写侧按所选模式确认，投影稍后可见 | 按版本更新查询文档，任务可重试和重建 | MongoDB 复合索引 | 独立读服务与投影消费者 |
 | 分词、相关性排序、多维聚合 | 任一持久化事件组合 + `ElasticsearchProjection` | 写侧按所选模式确认，索引刷新后可搜索 | 外部版本阻止迟到任务覆盖新文档 | Elasticsearch 索引 | 搜索节点、索引分片和投影消费者 |
 
-三种 actor 模式共用 `execute` 和同一份业务决策代码。纯内存避免存储往返。异步写回把存储延迟移出应答路径，队列容量上限之外还有一条正在写入的事件。持久化优先增加确认等待，换来确定的顺序、恢复和多写者协调。事件溯源还有编码、存储、快照和重放成本。实际吞吐和尾延迟要用业务负载测量。
+每条异步写回流由一个写者负责。队列和 EventStore 独立选择，例如队列用 Redis Streams，事件用 MongoDB，快照也用 MongoDB。纯内存 actor 和持久化优先模式直接调用原有入口。模板的 ReplayGuard 要在多个副本之间确认断言只消费一次，因此使用持久化优先。
 
-切换已有实体时，先停接新命令，再让旧写者成功 `flush()` 后交接所有权。同一持久化流可在同步和异步确认之间切换。纯内存状态随实例结束而消失。异步写入结果未知或版本冲突时，该实例停止接收命令，重新打开后以可恢复状态为准。
+```text
+Entity.execute
+  |
+  +--> WriteQueue [memory (default) | Redis Streams | Kafka]
+         | admission OK --> command returns success
+         v
+       FIFO worker --> EventStore [MongoDB | Redis Streams]
+         |                |
+         | durable append | idle snapshot --> StateStore [MongoDB]
+         v
+       acknowledge delivery (pop | XDEL | commit offset)
+```
+
+| 写回队列 | 命令何时返回成功 | 进程退出后怎样恢复 |
+| --- | --- | --- |
+| 有界内存（默认） | 内存状态已更新，事件已入队 | 从 EventStore 恢复已写入的前缀，内存中待写的事件会丢失。适合可重建的计数。 |
+| Redis Streams | 入队的 XADD 已获本机及配置副本的 AOF 刷盘确认 | 新写者读取同一专属 stream。事件库确认追加后才 XDEL。故障切换须提升含已确认写入的副本。 |
+| Kafka（可选 feature） | 幂等生产者收到 `acks=all` 确认 | 每条流独占一个有序分区，新写者复用消费组。事件库确认追加后才提交 offset。按耐久性要求配置复制因子和最少同步副本，关闭日志压缩，保留期及容量须覆盖最长停机与积压。 |
+
+三种 actor 模式共用 `execute`。异步写回在队列满时拒绝新命令，等待容量之外最多还有一条事件正在写入。重启时先恢复快照与日志，再依次核对并处理待确认事件，完成后才接新命令。切换队列前，停接新命令，等旧写者 `flush()` 成功并退出，再交接同一条流。若入队或追加结果未知，先用原队列恢复。
+
+运行订单示例时，设定 `ORDER_WRITE_MODE=write_behind`，再通过 `WRITE_QUEUE_PROVIDER` 选择 `memory`（默认）、`redis` 或 `kafka`。Redis 和 Kafka 各用自己的连接配置。选用 Kafka 时开启同名 Cargo feature。[连接配置和运行示例](https://github.com/ChronoAIProject/chrono-kameo-es/tree/v0.3.0#执行一条命令)
 
 **普通读写用 MongoDB。** 讨论、评论和 OAuth 授权只需要当前状态。模板直接按文档检查权限，公开讨论列表用 `visibility` 和 `_id` 的复合索引做游标分页。流量增加时，负载均衡可把请求分给多个 API 副本，同时要核对查询计划、连接数和数据库容量。
 

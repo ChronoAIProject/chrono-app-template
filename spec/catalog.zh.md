@@ -50,7 +50,7 @@
 访客使用 NyxID 登录并退出。开发者将同源 API 作为 NyxID 自定义服务登记。
 
 - 配置保密 OAuth 客户端后，网页以授权码与 PKCE 登录，显示验证的主体并可退出。未配置的派生仓能进入设置说明。
-- 示例服务的 OpenAPI 操作可在 NyxID 发现，代理签名身份经服务校验后可以读取当前调用者。同一断言跨副本及重启只接受一次。actor 通过 chrono-kameo-es 执行命令。站点用选型表对照 MongoDB CRUD、纯内存、异步写回、持久化优先、MongoDB 和 Elasticsearch 投影的应答、恢复与扩容边界。默认用 MongoDB 存事件和快照，事件也可使用 Redis Streams。从快照恢复后重放后续事件，按配置在空闲时回收快照已覆盖的日志。
+- 示例服务的 OpenAPI 操作可在 NyxID 发现，代理签名身份经服务校验后可以读取当前调用者。同一断言跨副本及重启只接受一次。actor 通过 chrono-kameo-es 执行命令。站点用选型表对照 MongoDB CRUD、纯内存、异步写回、持久化优先、MongoDB 和 Elasticsearch 投影的应答、恢复与扩容边界。指南说明异步写回队列可独立选择有界内存（默认）、Redis Streams 或 Kafka，并给出确认时刻和流的所有权约束。默认用 MongoDB 存事件和快照，事件也可使用 Redis Streams。从快照恢复后重放后续事件，按配置在空闲时回收快照已覆盖的日志。
 
 ## 在公开、个人及组织空间讨论
 
