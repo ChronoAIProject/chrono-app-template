@@ -11,7 +11,7 @@ mise run harness-setup
 
 首次安装会从 origin 识别 GitHub 仓库与默认分支。运行 `mise current` 查看实际采用的版本。AI 打开根目录的 AGENTS.md 或 CLAUDE.md 即可阅读默认工作规则。
 
-GitHub Actions 依赖默认每日检查。频率、更新范围和自动合并可按仓库调整。[设置或停用 Dependabot](.chrono-harness/USAGE.md#依赖更新)
+GitHub Actions 依赖默认每日检查。模板的宿主检查在 Linux x86_64 和 macOS arm64 使用固定的 chrono-pr 安装 Action。各仓的 Dependabot 会在本仓提出该依赖的升级。频率、更新范围和自动合并可按仓库调整。[设置或停用 Dependabot](.chrono-harness/USAGE.md#依赖更新)
 
 默认安装全部组件。工具选装、增补本仓指令和 Issue 路线图见[使用说明](.chrono-harness/USAGE.md)。已有项目使用 [Copier 配方](https://github.com/chrono-harness/chrono-harness-copier)。组件清单和开发入口见 [Chrono Harness](https://github.com/chrono-harness/chrono-harness-main)。
 

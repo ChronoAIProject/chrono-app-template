@@ -266,7 +266,7 @@ if [ "$binding" != "$expected" ]; then
     }
     println!("fi");
     match host_check(true, true, true, true) {
-        HostCheck::ReadReminders => println!("mise exec -- chrono-pr pr-reminders"),
+        HostCheck::ReadReminders => println!(r##""${{3:?missing verified chrono-pr executable}}" pr-reminders"##),
         _ => unreachable!(),
     }
 }
