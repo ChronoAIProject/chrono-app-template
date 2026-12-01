@@ -2,6 +2,8 @@ mod auth;
 mod catalog;
 mod discussions;
 mod identity;
+mod persistence;
+mod replay;
 mod store;
 
 use axum::{
@@ -64,14 +66,15 @@ impl Application {
         if org_base.path() != "/" {
             return Err("NYXID_BASE_URL must be an origin".into());
         }
+        let store = store::Store::new(env).await?;
         Ok(Arc::new(Self {
             config,
             spec,
             http,
             browser,
             org_base,
-            identity: identity::Verifier::new(env)?,
-            store: store::Store::new(env).await?,
+            identity: identity::Verifier::new(env, &store.db)?,
+            store,
         }))
     }
 }

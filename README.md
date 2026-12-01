@@ -19,13 +19,15 @@ Browser
 |                               +-- Grants and discussions --> MongoDB
 |                               +-- Signed proxy assertions
 |                                   +-- ReplayGuard (Kameo, per process)
+|                                       +-- EventStore --> MongoDB (default) or Redis Streams
+|                                       +-- StateStore --> MongoDB (snapshots)
 |
 +-- Nyx Assistant SDK
     +-- Authorization --> NyxID
     +-- Voice call (microphone + playback) <-- WebRTC --> Voice provider
 ```
 
-Each API process configured for NyxID proxy identity verification starts one `ReplayGuard` for all users. A valid signature identifies the issuer. To enforce single use, the guard remembers up to 10,000 used assertion IDs (`jti`) and rejects an ID it has already accepted, even if the assertion is still valid. One user making three requests with fresh assertions takes three slots. An idle browser takes none. Assertions are valid for at most 60 seconds. The guard clears expired IDs as it handles new ones. Each API replica keeps its own records. Enforcing single use across replicas requires an atomic claim in shared storage. [API identity verification](api/src/identity.rs)
+Each API process shares one Kameo `ReplayGuard` across its users. Replicas with the same issuer, audience and service ID use the same event stream. The actor accepts an assertion only after the selected event store durably appends it at the expected revision. The stream tracks up to 10,000 unexpired assertion IDs across replicas. Three calls using fresh assertions occupy three entries. On restart, the actor loads the latest snapshot and replays subsequent events. [Snapshot and log retention](api/README.md#assertion-recovery)
 
 Each voice call has its own microphone track and WebRTC connection. Hanging up releases both in the browser. The shared API actor lives for the lifetime of the API process. [Assistant identity and voice](docs/identity.md)
 

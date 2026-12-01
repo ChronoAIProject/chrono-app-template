@@ -232,9 +232,20 @@ async fn jwks() -> Json<Value> {
 }
 
 #[tokio::test]
-async fn configured_proxy_validates_signature_claims_and_single_use() {
+#[ignore = "requires TEST_MONGODB_URI and TEST_REDIS_URL"]
+async fn redis_proxy_validates_signature_claims_and_single_use() {
+    proxy_contract(Some(std::env::var("TEST_REDIS_URL").unwrap())).await;
+}
+
+#[tokio::test]
+#[ignore = "requires TEST_MONGODB_URI"]
+async fn default_proxy_validates_signature_claims_and_single_use() {
+    proxy_contract(None).await;
+}
+
+async fn proxy_contract(redis_url: Option<String>) {
     let keys = MockServer::start(Router::new().route("/keys", get(jwks))).await;
-    let e = [
+    let mut e: Settings = [
         ("NYXID_SERVICE_ID", "service"),
         ("NYXID_JWT_ISSUER", "https://id.example"),
         ("NYXID_JWKS_URL", "https://id.example/keys"),
@@ -242,11 +253,28 @@ async fn configured_proxy_validates_signature_claims_and_single_use() {
     ]
     .map(|(k, v)| (k.into(), v.into()))
     .into();
-    let mut a = Application::new(defaults(), &e).await.unwrap();
-    Arc::get_mut(&mut a)
-        .unwrap()
-        .identity
-        .test_key_url(keys.url.join("keys").unwrap());
+    e.insert(
+        "MONGODB_URI".into(),
+        std::env::var("TEST_MONGODB_URI").unwrap(),
+    );
+    e.insert(
+        "MONGODB_DATABASE".into(),
+        format!("rust_proxy_test_{}", ObjectId::new()),
+    );
+    if let Some(url) = redis_url {
+        e.insert("EVENT_STORE_PROVIDER".into(), "redis".into());
+        e.insert("REDIS_URL".into(), url);
+    }
+    let replica = || async {
+        let mut app = Application::new(defaults(), &e).await.unwrap();
+        Arc::get_mut(&mut app)
+            .unwrap()
+            .identity
+            .test_key_url(keys.url.join("keys").unwrap());
+        app
+    };
+    let a = replica().await;
+    let b = replica().await;
     let mut claims = json!({"iss":"https://id.example","aud":"portal","sub":"alice","nyx_service_id":"service","iat":now(),"exp":now()+60,"jti":"single"});
     let make = |c: &Value| {
         let mut h = HeaderMap::new();
@@ -255,7 +283,7 @@ async fn configured_proxy_validates_signature_claims_and_single_use() {
     };
     let h = make(&claims);
     let (first, second) = tokio::join!(
-        call(&a, M::GET, "/api/v1/me", h.clone(), Value::Null),
+        call(&b, M::GET, "/api/v1/me", h.clone(), Value::Null),
         call(&a, M::GET, "/api/v1/me", h.clone(), Value::Null)
     );
     let (accepted, replayed) = if first.0 == StatusCode::OK {
@@ -267,6 +295,10 @@ async fn configured_proxy_validates_signature_claims_and_single_use() {
     assert_eq!(accepted.2, json!({"subject":"alice","serviceId":"service"}));
     assert_eq!(replayed.0, StatusCode::UNAUTHORIZED);
     assert_eq!(replayed.2, json!({"error":"invalid_identity"}));
+    drop(a);
+    drop(b);
+    let a = replica().await;
+    expect(&a, M::GET, "/api/v1/me", &h, Value::Null, 401).await;
     claims["jti"] = json!("fresh");
     for (k, v) in [
         ("exp", json!(now() - 1)),
@@ -298,6 +330,7 @@ async fn configured_proxy_validates_signature_claims_and_single_use() {
         403,
     )
     .await;
+    a.store.db.drop().await.unwrap();
 }
 
 #[tokio::test]

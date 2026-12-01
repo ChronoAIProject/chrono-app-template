@@ -7,6 +7,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
+      redis:
+        image: redis:8.6.2-alpine
+        ports:
+          - 6379/tcp
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 12 --health-timeout 3s
       mongodb:
         image: mongo:7.0.34
         ports:
@@ -25,9 +30,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: api
+      - name: Enable Redis append-only persistence
+        run: docker exec "${{ job.services.redis.id }}" redis-cli CONFIG SET appendonly yes appendfsync always
       - name: Check and test the Rust API
         working-directory: api
         env:
+          TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}/
           TEST_MONGODB_URI: mongodb://127.0.0.1:${{ job.services.mongodb.ports['27017'] }}
         run: |
           cargo fmt --check

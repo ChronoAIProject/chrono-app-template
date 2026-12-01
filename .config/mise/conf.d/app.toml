@@ -1,6 +1,6 @@
 [tasks.app-dev]
 description = "Install dependencies and run the database, API and web development servers"
-depends = ["app-dev-mongo", "app-dev-api", "app-dev-web"]
+depends = ["app-dev-redis", "app-dev-mongo", "app-dev-api", "app-dev-web"]
 
 [tasks.app-dev-api]
 hide = true
@@ -35,3 +35,12 @@ hide = true
 sources = ["web/package.json", "web/package-lock.json"]
 outputs = ["web/node_modules/.package-lock.json"]
 run = "mise exec node@24 -- npm ci --prefix web"
+
+[tasks.app-dev-redis]
+hide = true
+run = '''
+if [ "${EVENT_STORE_PROVIDER:-mongo}" = redis ] && [ -n "${NYXID_SERVICE_ID:-}" ] && [ -z "${REDIS_URL:-}" ]; then
+    mkdir -p .local/redis
+    exec mise exec redis@8.6.2 -- redis-server --bind 127.0.0.1 --port 26379 --dir "$PWD/.local/redis" --appendonly yes --appendfsync always --maxmemory-policy noeviction
+fi
+'''

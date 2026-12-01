@@ -17,13 +17,15 @@ Browser
 |                               +-- Grants and discussions --> MongoDB
 |                               +-- Signed proxy assertions
 |                                   +-- ReplayGuard (Kameo, per process)
+|                                       +-- EventStore --> MongoDB (default) or Redis Streams
+|                                       +-- StateStore --> MongoDB (snapshots)
 |
 +-- Nyx Assistant SDK
     +-- Authorization --> NyxID
     +-- Voice call (microphone + playback) <-- WebRTC --> Voice provider
 ```
 
-NyxID signs a fresh assertion for each proxy request. A copy carries the same valid signature, so the API also checks its ID (`jti`). One Kameo `ReplayGuard` per configured API process remembers up to 10,000 used IDs across all users. Three fresh assertions use three entries. IDs expire within the assertion’s 60-second lifetime and the guard removes expired entries when processing new assertions. Each replica has its own guard. [API identity verification](../api/src/identity.rs)
+Each API process shares one Kameo `ReplayGuard` across its users. Replicas with the same issuer, audience and service ID use the same event stream. The actor accepts an assertion only after the selected event store durably appends it at the expected revision. The stream tracks up to 10,000 unexpired assertion IDs across replicas. Three calls using fresh assertions occupy three entries. On restart, the actor loads the latest snapshot and replays subsequent events. [Snapshot and log retention](../api/README.md#assertion-recovery)
 
 ## Four states you can try
 
@@ -70,7 +72,7 @@ Private discussion reads and discussion writes require a verified personal Assis
 
 ## Follow an agent call into the app
 
-The app owner registers the deployment’s HTTPS origin and `/api/openapi.json` with NyxID, enables signed identity propagation, and configures the API with its issuer, JWKS URL, audience and service connection ID. An authorized agent invokes `GET /api/v1/me` through this connection. NyxID injects a fresh `X-NyxID-Identity-Token` for that call. The API verifies the signature, destination, lifetime and one-use token ID in the running process, then returns `subject` and `serviceId`. Use this path to test the registered connection. A direct browser request to a configured endpoint returns 401. A fresh app with identity verification disabled returns 503. [Register the service and test a proxy call](../api/README.md) · [NyxID identity signer](https://github.com/ChronoAIProject/NyxID/blob/f1661b635c79e1d08dbf3c483ebae218b2f30338/backend/src/services/identity_service.rs)
+The app owner registers the deployment’s HTTPS origin and `/api/openapi.json` with NyxID, enables signed identity propagation, and configures the API with its issuer, JWKS URL, audience and service connection ID. An authorized agent invokes `GET /api/v1/me` through this connection. NyxID injects a fresh `X-NyxID-Identity-Token` for that call. The API verifies the signature, destination, lifetime and one-use token ID in the shared event stream, then returns `subject` and `serviceId`. Use this path to test the registered connection. A direct browser request to a configured endpoint returns 401. A fresh app with identity verification disabled returns 503. [Register the service and test a proxy call](../api/README.md) · [NyxID identity signer](https://github.com/ChronoAIProject/NyxID/blob/f1661b635c79e1d08dbf3c483ebae218b2f30338/backend/src/services/identity_service.rs)
 
 A deployment has another owner. A person or organization owns the chrono-cd application. GitHub Actions uses a scoped credential to update its images. Keep this credential in the GitHub deployment environment. The OAuth client ID, Agent Key ID, service connection ID and deployment owner each identify a different object. [Deploy your app](../infra/chrono-cd/README.md) · [Scope the deployment key](../infra/chrono-cd/credentials.md)
 

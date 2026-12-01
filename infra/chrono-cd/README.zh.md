@@ -14,6 +14,10 @@
 
 项目名和应用名接受 1–40 位小写字母、数字和内部连字符。应用名须在个人或组织范围内唯一，平台另有保留名。`nyxid proxy request chrono-cd api/v1/account --output json` 可查看部署权限、配额及组织 ID。
 
+## 代理身份事件存储
+
+默认部署使用已有的 MongoDB 插件保存事件和快照。选择 `EVENT_STORE_PROVIDER=redis` 时，通过 API 服务密钥 `REDIS_URL` 连接开启 AOF 的持久化 Redis，快照仍由 MongoDB 保存。[刷盘确认和空闲清理配置](../../api/README.zh.md#断言状态恢复)
+
 ## MongoDB
 
 首次创建的规格自动申请 `mongodb` 托管插件。chrono-cd 为该应用开通独立数据库和只能访问该库的用户，将连接 URI 和库名通过 `MONGODB_URI`、`MONGODB_DATABASE` 注入 API 容器。网页通过 HTTP 访问 API。GitHub 无需保存数据库连接凭据。
