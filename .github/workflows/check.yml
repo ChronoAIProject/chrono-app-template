@@ -26,6 +26,33 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           MISE_DISABLE_TOOLS: http:chrono-host-bootstrap,http:chrono-pr
+      - name: Install the fixed PR client
+        id: pr-client
+        uses: chrono-harness/chrono-harness-pr@d80d417621a6c0e92632bbb100b8ac112f70276b
+      - name: Register the verified Action binaries with mise
+        env:
+          BOOTSTRAP: ${{ steps.host-bootstrap.outputs.executable }}
+          BOOTSTRAP_PIN: ${{ steps.host-bootstrap.outputs.pin }}
+          PR_CLIENT: ${{ steps.pr-client.outputs.executable }}
+          PR_PIN: ${{ steps.pr-client.outputs.pin }}
+        shell: python
+        run: |
+          import json
+          import os
+          import subprocess
+          import tomllib
+          from pathlib import Path
+
+          selections = Path(".chrono-harness/state/tool-selection/versions.toml")
+          with selections.open("a") as output:
+              for binary, pin in (("BOOTSTRAP", "BOOTSTRAP_PIN"), ("PR_CLIENT", "PR_PIN")):
+                  tools = tomllib.loads(Path(os.environ[pin]).read_text())["tools"]
+                  for tool, entry in tools.items():
+                      version = entry["version"]
+                      subprocess.run(["mise", "link", "--force", f"{tool}@{version}",
+                                      Path(os.environ[binary]).parent], check=True)
+                      checksums = [entry["platforms"][p]["checksum"] for p in ("linux-x64", "macos-arm64")]
+                      print(f"{entry['bin']} = {json.dumps([version, *checksums])}", file=output)
       - name: Prepare this checkout with the fixed host bootstrap
         env:
           BOOTSTRAP: ${{ steps.host-bootstrap.outputs.executable }}
@@ -37,9 +64,6 @@ jobs:
             *) echo "Unsupported platform $RUNNER_OS/$RUNNER_ARCH" >&2; exit 2 ;;
           esac
           sh .chrono-harness/setup.sh "$platform" "$BOOTSTRAP" "$BOOTSTRAP_PIN"
-      - name: Install the fixed PR client
-        id: pr-client
-        uses: chrono-harness/chrono-harness-pr@d80d417621a6c0e92632bbb100b8ac112f70276b
       - name: Verify the host selected by this checkout
         env:
           HOST_BRANCH: ${{ github.event.repository.default_branch }}

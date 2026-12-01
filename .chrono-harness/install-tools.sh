@@ -180,7 +180,9 @@ AUTH
         done
     fi
     "$seed" resolve-install-v1 --mise-tool "$command" "$repository" "$selector" \
-        "$command-linux-x86_64" "$command-macos-aarch64" "$pages"/*.json >> "$manifest"
+        "$command-linux-x86_64" "$command-macos-aarch64" "$pages"/*.json > "$work/release.toml"
+    # GitHub release assets redirect to time-limited URLs. Request a fresh redirect.
+    sed "s|\", checksum = |?request=${downloads##*/}\", checksum = |" "$work/release.toml" >> "$manifest"
 }
 # Resolve each enabled command once, then install and verify that exact selection.
 set --
