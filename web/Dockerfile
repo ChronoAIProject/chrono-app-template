@@ -3,7 +3,7 @@ WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY locales.json /app/locales.json
-COPY docs/identity*.md /app/docs/
+COPY docs/quickstart*.md docs/identity*.md docs/architecture*.md docs/deployment*.md /app/docs/
 COPY web/ ./
 ARG SOURCE_REPOSITORY
 RUN npm run build
