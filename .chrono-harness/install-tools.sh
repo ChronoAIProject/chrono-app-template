@@ -72,7 +72,7 @@ publish_selection() {
 }
 
 if [ "${CHRONO_TOOL_CHANNEL+x}" = x ]; then validate_override "$CHRONO_TOOL_CHANNEL"; fi
-select_platform "$(uname -s)-$(uname -m)" a993a03da1855439a31a1b61574968953cb5637c3c03ba27a04e51a87c6032a4 b54fe6d0d63ee7b9607866c3d063074a7d1b27f81289992f8a8bae2a6a2bd762
+select_platform "$(uname -s)-$(uname -m)" 13cc8a4f0992f04c5f02da11933b433ad2772895cd161efc90b90be583bb32ac 705cf0996404485bd53c6d9622f0903a010c3e555c58852b1949c48d5a43b21a
 verify() {
     if command -v sha256sum >/dev/null 2>&1; then digest=$(sha256sum < "$1")
     else digest=$(shasum -a 256 < "$1"); fi
@@ -148,7 +148,7 @@ resolve_dynamic() {
         downloads=$(mktemp -d "$temp_parent/chrono-install.XXXXXXXX")
         seed=$downloads/chrono-host-release
         curl --disable --proto '=https' --proto-redir '=https' --fail --silent --show-error --location \
-            "https://github.com/chrono-harness/chrono-harness-host-release/releases/download/v0.1.16-alpha.4/chrono-host-release-$asset?request=${downloads##*/}" -o "$seed"
+            "https://github.com/chrono-harness/chrono-harness-host-release/releases/download/v0.1.15/chrono-host-release-$asset?request=${downloads##*/}" -o "$seed"
         verify "$seed" "$seed_sha"
         chmod 700 "$seed"
     fi
@@ -179,7 +179,7 @@ AUTH
             if more_release_pages "$state"; then page=$((page + 1)); else break; fi
         done
     fi
-    "$seed" resolve-install-v1 --fresh-mise-tool "$command" "$repository" "$selector" \
+    "$seed" resolve-install-v1 --mise-tool "$command" "$repository" "$selector" \
         "$command-linux-x86_64" "$command-macos-aarch64" "$pages"/*.json >> "$manifest"
 }
 # Resolve each enabled command once, then install and verify that exact selection.
@@ -203,27 +203,27 @@ while read -r command repository default_selector; do
     set -- "$@" "http:$command@$version"
     printf '%s %s\n' "$command" "$expected" >> "$work/checksums"
 done <<'TOOLS'
-chrono-cache chrono-harness/chrono-harness-cache preview
-chrono-ci chrono-harness/chrono-harness-ci preview
-chrono-diagnostics chrono-harness/chrono-harness-diagnostics preview
-chrono-distribution chrono-harness/chrono-harness-distribution preview
-chrono-harness chrono-harness/chrono-harness-runner preview
-chrono-host-bootstrap chrono-harness/chrono-harness-host-bootstrap preview
-chrono-host-release chrono-harness/chrono-harness-host-release preview
-chrono-inputs chrono-harness/chrono-harness-inputs preview
-chrono-instructions chrono-harness/chrono-harness-instructions preview
-chrono-judge-ci chrono-harness/chrono-harness-judge-ci preview
-chrono-judge-cost chrono-harness/chrono-harness-judge-cost preview
-chrono-judge-filemap chrono-harness/chrono-harness-judge-filemap preview
-chrono-judge-mixed chrono-harness/chrono-harness-judge-mixed preview
-chrono-judge-projects chrono-harness/chrono-harness-judge-projects preview
-chrono-judge-registration chrono-harness/chrono-harness-judge-registration preview
-chrono-judge-routes chrono-harness/chrono-harness-judge-routes preview
-chrono-judge-workflow chrono-harness/chrono-harness-judge-workflow preview
-chrono-pr chrono-harness/chrono-harness-pr preview
-chrono-test-git chrono-harness/chrono-harness-test-git preview
-chrono-test-git-profile chrono-harness/chrono-harness-test-git preview
-chrono-worktree chrono-harness/chrono-harness-worktree preview
+chrono-cache chrono-harness/chrono-harness-cache stable
+chrono-ci chrono-harness/chrono-harness-ci stable
+chrono-diagnostics chrono-harness/chrono-harness-diagnostics stable
+chrono-distribution chrono-harness/chrono-harness-distribution stable
+chrono-harness chrono-harness/chrono-harness-runner stable
+chrono-host-bootstrap chrono-harness/chrono-harness-host-bootstrap stable
+chrono-host-release chrono-harness/chrono-harness-host-release stable
+chrono-inputs chrono-harness/chrono-harness-inputs stable
+chrono-instructions chrono-harness/chrono-harness-instructions stable
+chrono-judge-ci chrono-harness/chrono-harness-judge-ci stable
+chrono-judge-cost chrono-harness/chrono-harness-judge-cost stable
+chrono-judge-filemap chrono-harness/chrono-harness-judge-filemap stable
+chrono-judge-mixed chrono-harness/chrono-harness-judge-mixed stable
+chrono-judge-projects chrono-harness/chrono-harness-judge-projects stable
+chrono-judge-registration chrono-harness/chrono-harness-judge-registration stable
+chrono-judge-routes chrono-harness/chrono-harness-judge-routes stable
+chrono-judge-workflow chrono-harness/chrono-harness-judge-workflow stable
+chrono-pr chrono-harness/chrono-harness-pr stable
+chrono-test-git chrono-harness/chrono-harness-test-git stable
+chrono-test-git-profile chrono-harness/chrono-harness-test-git stable
+chrono-worktree chrono-harness/chrono-harness-worktree stable
 TOOLS
 # An explicit mise argument installs the requested release even when a matching prerelease is cached.
 if [ "$#" -gt 0 ]; then mise -C "$work" install "$@"; fi

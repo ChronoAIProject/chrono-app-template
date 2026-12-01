@@ -8,7 +8,7 @@ on:
     workflows: ["Release"]
     types: [completed]
   push:
-    branches: ["dev"]
+    branches: ["main"]
     paths: [.chrono-harness/release.json, .github/roadmap.cjs, .github/workflows/issue-roadmap.yml]
   workflow_dispatch:
 permissions:
@@ -31,7 +31,7 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Install the release verifier
-        uses: chrono-harness/chrono-harness-host-release@8cea129e9105f363eb08642ec98e13e6561afe22
+        uses: chrono-harness/chrono-harness-host-release@60cf65e4486e02c95835dfc3183f6e6ff406e07f
         with:
           add-to-path: 'true'
 
@@ -51,7 +51,7 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Install the release verifier
-        uses: chrono-harness/chrono-harness-host-release@8cea129e9105f363eb08642ec98e13e6561afe22
+        uses: chrono-harness/chrono-harness-host-release@60cf65e4486e02c95835dfc3183f6e6ff406e07f
         with:
           add-to-path: 'true'
 

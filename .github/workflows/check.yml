@@ -20,7 +20,7 @@ jobs:
           install: false
       - name: Install the fixed host bootstrap
         id: host-bootstrap
-        uses: chrono-harness/chrono-harness-host-bootstrap@f636fead5772c7e6afc5e5a796a3bdcf58497020
+        uses: chrono-harness/chrono-harness-host-bootstrap@e9b3c998553a2095503a1a9d560fc40eeba578f2
       - name: Install the remaining selected tools
         run: sh .chrono-harness/install-tools.sh
         env:
@@ -39,12 +39,45 @@ jobs:
           sh .chrono-harness/setup.sh "$platform" "$BOOTSTRAP" "$BOOTSTRAP_PIN"
       - name: Install the fixed PR client
         id: pr-client
-        uses: chrono-harness/chrono-harness-pr@3b73e4d7136a9330cbcf878a12013c2950ca3f70
+        uses: chrono-harness/chrono-harness-pr@d80d417621a6c0e92632bbb100b8ac112f70276b
       - name: Verify the host selected by this checkout
         env:
           HOST_BRANCH: ${{ github.event.repository.default_branch }}
           CHRONO_PR: ${{ steps.pr-client.outputs.executable }}
         run: sh .chrono-harness/check-template-host.sh "$GITHUB_REPOSITORY" "$HOST_BRANCH" "$CHRONO_PR"
+      - name: Verify the component channel for this branch
+        if: github.repository == 'chrono-harness/chrono-harness-template' && contains(fromJSON('["main","dev"]'), github.base_ref || github.ref_name)
+        env:
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+          BOOTSTRAP_PIN: ${{ steps.host-bootstrap.outputs.pin }}
+          PR_PIN: ${{ steps.pr-client.outputs.pin }}
+        shell: python
+        run: |
+          import os
+          import re
+          import tomllib
+          from pathlib import Path
+
+          def read(path):
+              return tomllib.loads(Path(path).read_text())
+          selected = read(".chrono-harness/state/tool-selection/versions.toml")
+          versions = {name: value[0] for name, value in selected.items()}
+          for key in ("BOOTSTRAP_PIN", "PR_PIN"):
+              if path := os.environ.get(key):
+                  versions.update({name.removeprefix("http:"): entry["version"]
+                                   for name, entry in read(path)["tools"].items()})
+          fixed = {name.removeprefix("http:"): entry["version"]
+                   for name, entry in read(".config/mise/conf.d/chrono-harness.toml")["tools"].items()
+                   if name.startswith("http:chrono-")}
+          if versions.keys() != fixed.keys():
+              raise SystemExit(f"Installed tools differ from the checkout: {versions.keys() ^ fixed.keys()}")
+          version_pattern = r"[0-9]+\.[0-9]+\.[0-9]+"
+          if os.environ["TARGET_BRANCH"] == "dev":
+              version_pattern += r"-[0-9A-Za-z.-]+"
+          for name in sorted(versions):
+              if not all(re.fullmatch(version_pattern, v) for v in (fixed[name], versions[name])):
+                  raise SystemExit(f"{name}: unexpected versions {fixed[name]}, {versions[name]}")
+              print(name, versions[name])
       - name: Prove and compare the first-setup policy
         if: github.repository == 'chrono-harness/chrono-harness-template' && runner.os == 'Linux'
         run: sh .chrono-harness/verification/check.sh
