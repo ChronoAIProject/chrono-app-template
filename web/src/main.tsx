@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { ArrowUpRight, BookOpen, CircleAlert, Command, Fingerprint, MessagesSquare, PanelsTopLeft, SlidersHorizontal, UserRound } from 'lucide-react'
+import { ArrowUpRight, BookOpen, CircleAlert, Command, MessagesSquare, PanelsTopLeft, SlidersHorizontal, UserRound } from 'lucide-react'
 import '@fontsource-variable/mona-sans/wght.css'
 import '@fontsource-variable/geist/wght.css'
 import { AppPage } from './AppPage'
@@ -13,10 +13,10 @@ import { requestSession } from './account'
 import type { Device, Portal } from './portalTools'
 import { Assistant } from './Assistant'
 import { Discussions } from './DiscussionsPage'
-import { IdentityGuide } from './IdentityGuide'
+import { DeveloperCenter } from './DeveloperCenter'
 import { configFile, isAppConfig, storedDraft } from './config'
 import type { AppConfig } from './config'
-import { languageLocation, resolveRoute } from './locale'
+import { isDeveloperTopic, languageLocation, pageHash, resolveRoute } from './locale'
 import type { Locale, Page } from './locale'
 import { resourceLinks, messages } from './messages'
 import './styles.css'
@@ -26,11 +26,11 @@ import './corporate.css'
 const draftKey = 'chrono-app:studio-draft'
 const languageKey = 'chrono-app:language'
 const pages = [
-  { id: 'overview', href: '#', icon: PanelsTopLeft },
-  { id: 'discussions', href: '#discussions', icon: MessagesSquare },
-  { id: 'identity', href: '#identity', icon: Fingerprint },
-  { id: 'studio', href: '#studio', icon: SlidersHorizontal },
-  { id: 'account', href: '#account', icon: UserRound },
+  { id: 'overview', icon: PanelsTopLeft },
+  { id: 'discussions', icon: MessagesSquare },
+  { id: 'developers', icon: BookOpen },
+  { id: 'studio', icon: SlidersHorizontal },
+  { id: 'account', icon: UserRound },
 ] as const
 
 function readRoute() {
@@ -54,6 +54,10 @@ function Application() {
   const [error, setError] = useState<ConfigError | null>(null)
   const [attempt, setAttempt] = useState(0)
   const t = messages(locale, 'shell')
+  const topic = isDeveloperTopic(page) ? page : undefined
+  const section = topic ? 'developers' : page
+  const title = topic ? messages(locale, 'developers')[topic] : t[page]
+  const previousPage = useRef(page)
   const links = resourceLinks(locale)
   const account = useBrowserAccount(base?.assistant === true || page === 'account')
   const [device, setDevice] = useState<Device>('desktop')
@@ -73,8 +77,15 @@ function Application() {
   }, [])
 
   useEffect(() => {
-    document.title = t[page] + ' · ' + (base?.name ?? t.portal)
-  }, [page, t, base?.name])
+    document.title = title + ' · ' + (base?.name ?? t.portal)
+  }, [title, t.portal, base?.name])
+
+  useEffect(() => {
+    if (previousPage.current !== page && section === 'developers') {
+      document.querySelector<HTMLElement>('main.developer-center')?.focus({ preventScroll: true })
+    }
+    previousPage.current = page
+  }, [page, section])
 
   useEffect(() => {
     const request = new AbortController()
@@ -112,8 +123,8 @@ function Application() {
   }
 
   function navigate(page: Page) {
-    const href = pages.find(item => item.id === page)!.href
-    if (location.hash !== href) history.pushState(null, '', href)
+    const href = pageHash(page)
+    if ((location.hash || '#') !== href) history.pushState(null, '', href)
     setRoute(readRoute())
     window.scrollTo(0, 0)
   }
@@ -143,15 +154,15 @@ function Application() {
     reset: () => flushSync(() => { navigate('studio'); reset() }),
     download: () => { flushSync(() => navigate('studio')); download() },
     resource: resource => {
-      flushSync(() => navigate(resource === 'oauth' ? 'account' : 'overview'))
+      flushSync(() => navigate(resource === 'oauth' ? 'account' : 'developers'))
       const url = new URL(links[resource], location.href).href
       Array.from(document.links).find(link => link.href === url)?.focus()
       return url
     },
-    guide: () => {
-      flushSync(() => navigate('identity'))
+    guide: topic => {
+      flushSync(() => navigate(topic))
       // The published guide includes reference material inside collapsed disclosures.
-      return document.querySelector<HTMLElement>('.identity-guide article')!.textContent
+      return document.querySelector<HTMLElement>('.developer-article article')?.textContent.trim() ?? null
     },
     account: (signal, expected) => requestSession('session', signal, fetch, expected),
     signIn: () => {
@@ -167,14 +178,16 @@ function Application() {
     <header className="topbar portal-header"><div className="topbar-inner">
       <a className="brand portal-brand" href="#" aria-label={t.home}><span className="brand-mark"><Command size={21} strokeWidth={2.4} /></span><span>chrono</span><span className="portal-label">{t.portal}</span></a>
       <nav className="main-nav" aria-label={t.nav}>
-        {pages.map(({ id, href, icon: Icon }) => <a key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} href={href}><Icon size={15} aria-hidden="true" />{t[id]}</a>)}
+        {pages.map(({ id, icon: Icon }) => <a key={id} className={section === id ? 'active' : ''} aria-current={section === id ? 'page' : undefined} href={pageHash(id)}><Icon size={15} aria-hidden="true" />{t[id]}</a>)}
       </nav>
       <div className="portal-tools">
         <a className="docs-link" href={links.docs} aria-label={t.docs} target="_blank" rel="noreferrer"><BookOpen size={15} /><span>{t.docs}</span><ArrowUpRight size={13} /></a>
         <LanguageSwitcher locale={locale} label={t.language} onSelect={selectLanguage} />
       </div>
     </div></header>
-    {page === 'discussions' ? <Discussions key={account.session?.user?.subject} locale={locale} hash={location.hash} /> : page === 'identity' ? <IdentityGuide locale={locale} /> : page === 'account' ? <Account appName={base?.name} locale={locale} account={account} />
+    {page === 'discussions' ? <Discussions key={account.session?.user?.subject} locale={locale} hash={location.hash} />
+      : section === 'developers' ? <DeveloperCenter locale={locale} topic={topic} onLanguage={selectLanguage} />
+      : page === 'account' ? <Account appName={base?.name} locale={locale} account={account} />
       : error !== null ? <main className="shell state-panel" role="alert"><CircleAlert size={25} /><h1>{t.unavailable}</h1>
         <p>{typeof error === 'number' ? t.http.replace('{status}', String(error)) : t[error]}</p>
         <button className="primary-button" onClick={() => { setError(null); setAttempt(attempt + 1) }}>{t.retry}</button></main>
