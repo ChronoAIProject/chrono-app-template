@@ -91,6 +91,7 @@ fn router(app: App) -> Router {
         .route("/api/auth/nyxid/callback", get(auth::callback))
         .route("/api/auth/nyxid/session", get(auth::session))
         .route("/api/auth/nyxid/logout", post(auth::logout))
+        .route("/api/auth/nyxid/service", post(auth::service_setup::start))
         .merge(discussions::routes())
         .fallback(|| async { MISSING })
         .method_not_allowed_fallback(|| async { METHOD })
