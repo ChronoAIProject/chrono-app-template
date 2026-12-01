@@ -139,7 +139,48 @@ async fn nyxid_discovery_describes_proxy_calls() {
     ] {
         assert_eq!(paths[path][method]["security"], json!([{"NyxIDProxy": []}]));
         assert!(paths[path].get("delete").is_none());
+        let parameters = paths[path][method]["parameters"].as_array().unwrap();
+        assert!(!parameters
+            .iter()
+            .any(|p| p["name"] == "Origin" && p["required"] == true));
     }
+}
+
+#[tokio::test]
+async fn account_links_follow_the_hosted_deployment_identity() {
+    let mut env = Settings::from([
+        ("NYXID_SERVICE_ID".into(), "custom".into()),
+        (
+            "NYXID_JWT_ISSUER".into(),
+            "https://nyx-api.chrono-ai.fun".into(),
+        ),
+        ("NYXID_JWKS_URL".into(), "https://api.nyxid.ai/keys".into()),
+        ("NYXID_JWT_AUDIENCE".into(), ORIGIN.into()),
+    ]);
+    let config = |app: App| async move {
+        expect(
+            &app,
+            M::GET,
+            "/api/app",
+            &HeaderMap::new(),
+            Value::Null,
+            200,
+        )
+        .await
+    };
+    let a = Application::new(defaults(), &env).await.unwrap();
+    assert_eq!(config(a).await["agentService"], json!({"id":"custom"}));
+    env.insert("NYXID_CATALOG_SLUG".into(), "studio".into());
+    assert!(Application::new(defaults(), &env).await.is_err());
+    env.insert("NYXID_CATALOG_SERVICE_ID".into(), "canonical".into());
+    let a = Application::new(defaults(), &env).await.unwrap();
+    assert_eq!(
+        config(a).await["agentService"],
+        json!({"id":"canonical","catalogSlug":"studio"})
+    );
+    env.insert("NYXID_JWT_ISSUER".into(), "https://id.example".into());
+    let a = Application::new(defaults(), &env).await.unwrap();
+    assert!(config(a).await.get("agentService").is_none());
 }
 
 #[tokio::test]
@@ -298,6 +339,8 @@ async fn proxy_contract(redis_url: Option<String>) {
     )
     .await;
     let mut e: Settings = [
+        ("NYXID_CATALOG_SERVICE_ID", "catalog-id"),
+        ("NYXID_CATALOG_SLUG", "studio"),
         ("NYXID_SERVICE_ID", "service"),
         ("NYXID_JWT_ISSUER", "https://id.example"),
         ("NYXID_JWKS_URL", "https://id.example/keys"),
@@ -332,6 +375,15 @@ async fn proxy_contract(redis_url: Option<String>) {
         h.insert("x-nyxid-identity-token", signed(c).parse().unwrap());
         h
     };
+    let mut catalog = claims.clone();
+    catalog["nyx_service_id"] = json!("catalog-id");
+    catalog["jti"] = json!("catalog-first");
+    let response = call(&a, M::GET, "/api/v1/me", make(&catalog), Value::Null).await;
+    assert_eq!(
+        response.2,
+        json!({"subject":"alice","serviceId":"catalog-id"})
+    );
+    expect(&a, M::GET, "/api/v1/me", &make(&catalog), Value::Null, 401).await;
     let h = make(&claims);
     let (first, second) = tokio::join!(
         call(&b, M::GET, "/api/v1/me", h.clone(), Value::Null),

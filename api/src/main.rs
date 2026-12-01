@@ -49,7 +49,15 @@ struct Application {
 }
 impl Application {
     async fn new(config: Value, env: &Settings) -> std::result::Result<App, Box<dyn Error>> {
-        let config = catalog::AppConfig::parse(config, env)?;
+        let mut config = catalog::AppConfig::parse(config, env)?;
+        let agent_service = catalog::AgentService::from_settings(env)?;
+        // The account links and bundled widget use the hosted NyxID console.
+        if env
+            .get("NYXID_JWT_ISSUER")
+            .is_some_and(|issuer| issuer == "https://nyx-api.chrono-ai.fun")
+        {
+            config.agent_service = agent_service.clone();
+        }
         let spec = catalog::document(&config);
         let http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
@@ -72,7 +80,7 @@ impl Application {
             http,
             browser,
             org_base,
-            identity: identity::Verifier::new(env, &store.db)?,
+            identity: identity::Verifier::new(env, &store.db, agent_service.as_ref())?,
             store,
         }))
     }

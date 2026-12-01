@@ -62,6 +62,10 @@ function Application() {
   const account = useBrowserAccount(base?.assistant === true || page === 'account')
   const [device, setDevice] = useState<Device>('desktop')
   const [notice, setNotice] = useState('')
+  const [serviceChatOwner, setServiceChatOwner] = useState<string | null>(null)
+  const subject = account.session?.user?.subject ?? null
+  const serviceChat = Boolean(subject && subject === serviceChatOwner && base?.agentService)
+  useEffect(() => { setServiceChatOwner(null) }, [subject])
 
   useEffect(() => {
     function navigate() {
@@ -187,7 +191,8 @@ function Application() {
     </div></header>
     {page === 'discussions' ? <Discussions key={account.session?.user?.subject} locale={locale} hash={location.hash} />
       : section === 'developers' ? <DeveloperCenter locale={locale} topic={topic} onLanguage={selectLanguage} />
-      : page === 'account' ? <Account appName={base?.name} locale={locale} account={account} />
+      : page === 'account' ? <Account config={base} locale={locale} account={account}
+          serviceChat={serviceChat} changeChat={() => setServiceChatOwner(serviceChat ? null : subject)} />
       : error !== null ? <main className="shell state-panel" role="alert"><CircleAlert size={25} /><h1>{t.unavailable}</h1>
         <p>{typeof error === 'number' ? t.http.replace('{status}', String(error)) : t[error]}</p>
         <button className="primary-button" onClick={() => { setError(null); setAttempt(attempt + 1) }}>{t.retry}</button></main>
@@ -196,7 +201,7 @@ function Application() {
       : <main className="shell overview"><div className="page-heading"><h2>{t.overview}</h2><span className="connected"><i />{t.connected}</span></div><AppPage config={base} locale={locale} /></main>}
     <footer className="footer"><span>{t.template}</span><a href={links.source} target="_blank" rel="noreferrer">{t.source} <ArrowUpRight size={12} /></a></footer>
     {portal && (account.session || account.error) && <Assistant portal={portal}
-      key={JSON.stringify(account.session?.user?.subject ?? null)} subject={account.session?.user?.subject ?? null} />}
+      key={JSON.stringify([subject, serviceChat])} subject={subject} service={serviceChat ? base?.agentService : undefined} />}
   </div>
 }
 

@@ -17,11 +17,19 @@
   "signIn": "Sign in with NyxID",
   "disabled": "The app owner can enable browser sign-in by registering an OAuth client for this deployment.",
   "setup": "Set up browser sign-in",
-  "registration": "Service registration",
+  "registration": "Agent service access",
   "registrationDescription": "Register this app’s API as a NyxID service so authorized agents can call it.",
   "openapi": "OpenAPI specification",
   "guide": "Developer identity guide",
   "cancelled": "Sign-in was cancelled.",
   "failed": "Sign-in could not be completed. Try signing in again.",
-  "unavailable": "NyxID sign-in is temporarily unavailable. Try again later."
+  "unavailable": "NyxID sign-in is temporarily unavailable. Try again later.",
+  "addDescription": "Add this site in NyxID, then grant your Agent Key proxy access to that connection. An authorized key can post and reply as you.",
+  "existingDescription": "Personal service setup is pending for this deployment. If you already have access to its connection, you can grant it to your Agent Key.",
+  "addService": "Add to my NyxID",
+  "authorizeKey": "Set up Agent Key",
+  "chatDescription": "Start a service chat and approve this site and the text chat services in NyxID. Try “Create a private thread on this site and read its title back.”",
+  "existingChatDescription": "Service chat uses the existing service grants of the personal key you select in NyxID. Choose a key with access to this site, llm-nyx and chrono-llm-public.",
+  "serviceChat": "Use services with Nyx Assistant",
+  "pageChat": "Return to page assistant"
 }
