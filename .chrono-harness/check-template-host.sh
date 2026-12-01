@@ -30,4 +30,4 @@ if [ "$binding" != "$expected" ]; then
     echo 'chrono-pr repository or base differs from this GitHub host' >&2
     exit 1
 fi
-mise exec -- chrono-pr pr-reminders
+"${3:?missing verified chrono-pr executable}" pr-reminders

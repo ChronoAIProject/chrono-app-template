@@ -4,8 +4,11 @@ permissions:
   contents: read
 jobs:
   setup:
-    name: ${{ github.event_name == 'pull_request' && 'check' || 'Push setup' }}
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.runner == 'ubuntu-24.04' && (github.event_name == 'pull_request' && 'check' || 'Push setup') || 'macOS setup' }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -18,10 +21,14 @@ jobs:
       - run: mise run harness-setup
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Install the fixed PR client
+        id: pr-client
+        uses: chrono-harness/chrono-harness-pr@ede752fa15743e80ef2acdbc5862efaa4dbcdd8a
       - name: Verify the host selected by this checkout
         env:
           HOST_BRANCH: ${{ github.event.repository.default_branch }}
-        run: sh .chrono-harness/check-template-host.sh "$GITHUB_REPOSITORY" "$HOST_BRANCH"
+          CHRONO_PR: ${{ steps.pr-client.outputs.executable }}
+        run: sh .chrono-harness/check-template-host.sh "$GITHUB_REPOSITORY" "$HOST_BRANCH" "$CHRONO_PR"
       - name: Prove and compare the first-setup policy
-        if: github.repository == 'chrono-harness/chrono-harness-template'
+        if: github.repository == 'chrono-harness/chrono-harness-template' && runner.os == 'Linux'
         run: sh .chrono-harness/verification/check.sh
