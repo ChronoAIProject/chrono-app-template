@@ -8,6 +8,31 @@
 
 [中文互动身份指南](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#identity) · [English interactive guide](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#identity) · [中文身份指南](docs/identity.zh.md) · [English identity guide](docs/identity.md)
 
+## 运行时架构
+
+```text
+Browser
+|
++-- React / TypeScript
+|   +-- HTTPS --> chrono-cd ingress (one origin)
+|                 |
+|                 +-- /     --> Web (Nginx) --> HTML / JS / CSS
+|                 |
+|                 +-- /api  --> Rust API (Axum + Tokio)
+|                               +-- Login and roles --> NyxID
+|                               +-- Grants and discussions --> MongoDB
+|                               +-- Signed proxy assertions
+|                                   +-- ReplayGuard (Kameo, per process)
+|
++-- Nyx Assistant SDK
+    +-- Authorization --> NyxID
+    +-- Voice call (microphone + playback) <-- WebRTC --> Voice provider
+```
+
+每个启用 NyxID 代理身份验证的 API 进程启动一个 `ReplayGuard`，供所有用户共用。它最多记住 10,000 个已使用的断言编号（`jti`）。同一个用户用三份新断言发起三次请求，会占三条记录。仅打开网页不会占用记录。每份断言的有效期最长为 60 秒，actor 在处理新断言时清理过期记录。多个 API 副本各自保存判重记录。要保证同一断言在整个集群只能使用一次，需要在共享存储中原子地登记该编号。[API 身份验证实现](api/src/identity.rs)
+
+每通电话在浏览器中使用自己的麦克风轨道和 WebRTC 连接，挂断时释放两者。后端共享的 actor 随 API 进程运行。[助手身份与语音通话](docs/identity.zh.md)
+
 ## 本地启动
 
 在 GitHub 点击 **Use this template → Create a new repository**，克隆自己的新仓库。准备 rustup、Node.js 24 LTS、npm 和 mise 后，在仓库根目录执行：
