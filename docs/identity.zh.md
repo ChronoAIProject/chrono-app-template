@@ -2,6 +2,29 @@
 
 打开**账户**可以查看当前登录此应用的人。打开 **Nyx Assistant** 可以为文字或语音授权一把 Agent Key。访客可以从任一入口开始。网站通过 OpenID Connect 验证浏览器用户，Assistant SDK 则向 NyxID 核验这次为页面授权的 Agent Key 归谁所有、能访问哪些服务。[配置浏览器登录](../api/oauth.zh.md) · [Assistant SDK](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/919e98cbe38bfa83a87e306e597743c5c0c362e8/README.md)
 
+## 运行时架构
+
+```text
+Browser
+|
++-- React / TypeScript
+|   +-- HTTPS --> chrono-cd ingress (one origin)
+|                 |
+|                 +-- /     --> Web (Nginx) --> HTML / JS / CSS
+|                 |
+|                 +-- /api  --> Rust API (Axum + Tokio)
+|                               +-- Login and roles --> NyxID
+|                               +-- Grants and discussions --> MongoDB
+|                               +-- Signed proxy assertions
+|                                   +-- ReplayGuard (Kameo, per process)
+|
++-- Nyx Assistant SDK
+    +-- Authorization --> NyxID
+    +-- Voice call (microphone + playback) <-- WebRTC --> Voice provider
+```
+
+NyxID 为每次代理请求签发新断言。同一份断言再次到达 API 时，签名仍然有效，所以 API 还会检查断言编号（`jti`）。每个启用代理身份验证的 API 进程有一个 Kameo `ReplayGuard`，供所有用户共用，最多保存 10,000 个已使用的编号。一个用户用三份新断言发起请求，就占三条记录。断言有效期最长 60 秒。处理新断言时，actor 会移除过期记录。各个 API 副本分别判重。[API 身份验证实现](../api/src/identity.rs)
+
 ## 四种使用状态
 
 | 浏览器会话 | Assistant 连接 | 访客可以做什么 |

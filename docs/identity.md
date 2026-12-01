@@ -2,6 +2,29 @@
 
 Open **Account** to see who signed in to this app. Open **Nyx Assistant** to authorize a key for text or voice. A visitor can do either first. The website verifies the browser user through OpenID Connect. The Assistant SDK asks NyxID to verify the owner and service permissions of the Agent Key approved for this page. [Browser sign-in setup](../api/oauth.md) · [Assistant SDK](https://github.com/ChronoAIProject/nyx-assistant-sdk/blob/919e98cbe38bfa83a87e306e597743c5c0c362e8/README.md)
 
+## Runtime architecture
+
+```text
+Browser
+|
++-- React / TypeScript
+|   +-- HTTPS --> chrono-cd ingress (one origin)
+|                 |
+|                 +-- /     --> Web (Nginx) --> HTML / JS / CSS
+|                 |
+|                 +-- /api  --> Rust API (Axum + Tokio)
+|                               +-- Login and roles --> NyxID
+|                               +-- Grants and discussions --> MongoDB
+|                               +-- Signed proxy assertions
+|                                   +-- ReplayGuard (Kameo, per process)
+|
++-- Nyx Assistant SDK
+    +-- Authorization --> NyxID
+    +-- Voice call (microphone + playback) <-- WebRTC --> Voice provider
+```
+
+NyxID signs a fresh assertion for each proxy request. A copy carries the same valid signature, so the API also checks its ID (`jti`). One Kameo `ReplayGuard` per configured API process remembers up to 10,000 used IDs across all users. Three fresh assertions use three entries. IDs expire within the assertion’s 60-second lifetime and the guard removes expired entries when processing new assertions. Each replica has its own guard. [API identity verification](../api/src/identity.rs)
+
 ## Four states you can try
 
 | Browser session | Assistant connection | What the visitor can do |
