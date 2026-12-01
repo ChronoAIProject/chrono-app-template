@@ -29,6 +29,23 @@ Each API process shares one Kameo `ReplayGuard` across its users. Replicas with 
 
 ## Choosing storage and scaling the service
 
+Choose the point at which a command may return success, then select event storage and a query index.
+
+| Workload | Write path | Success means | Recovery and consistency | Query path | Scale by |
+| --- | --- | --- | --- | --- | --- |
+| Comments, settings, forms | Conditional MongoDB update | Database acknowledged the write | Atomic document update under the chosen write concern | MongoDB compound index | Stateless API replicas |
+| Temporary room or game state | `Entity::memory()` | Local state applied | Reopening starts empty, one owner per entity | Actor memory | Assign rooms or sessions to owners |
+| Rebuildable counters or progress | `Entity::write_behind` + MongoDB | Local state applied and queued | A crash can lose the unconfirmed suffix. `flush()` waits for accepted writes | Owner memory or durable version | One writer per entity |
+| Frequent updates with a loss budget | `Entity::write_behind` + Redis Streams | Local state applied and queued | FIFO appends wait for AOF in the background. A full queue rejects the command | Memory or a projection of persisted events | Partition streams and monitor queue capacity |
+| Order transitions, one-use assertions | `Entity::open` + MongoDB | Expected revision persisted, then state applied | Competing replicas re-evaluate commands. Recover from snapshot and tail | Authoritative state or MongoDB index | Independent order, tenant or service streams |
+| Ordered commands with a Redis journal | `Entity::open` + Redis Streams | Configured disk acknowledgements received, then state applied | MongoDB snapshot and event tail. Failover must preserve confirmed writes | Authoritative state or a read model | Independent streams |
+| Filtered lists, sorting, cursor pagination | Either persistent event store + `MongoProjection` | Writer acknowledges per its mode. Projection follows | Retry and rebuild versioned documents | MongoDB compound index | Read replicas and projection consumers |
+| Full text, relevance, search aggregations | Either persistent event store + `ElasticsearchProjection` | Writer acknowledges per its mode. Search follows index refresh | External versions protect documents from late workers | Elasticsearch index | Search nodes, index shards and consumers |
+
+All three actor modes share `execute` and the same domain decision. Memory avoids storage round trips. Write-behind moves storage latency out of the reply path and permits one in-flight event beyond the bounded queue. Durable-first waits for storage and coordinates competing writers by revision. Event sourcing also adds encoding, log storage, snapshot and replay costs. Measure throughput and tail latency with the workload you will run.
+
+To switch an existing entity, stop new commands and successfully flush the old writer before handing off ownership. The two durable event paths can use the same stream. A memory-only instance loses its state when it ends. An uncertain append or a version conflict stops the asynchronous writer. Reopen from the recoverable version.
+
 Use ordinary MongoDB documents for discussions, comments and OAuth grants. The template already checks permissions against current documents. Its public feed uses a compound index on `visibility` and `_id` for cursor pagination. Add API replicas behind the load balancer as traffic grows. Check query plans, connection counts and database capacity alongside API CPU.
 
 Use an event-sourced Kameo actor when commands for the same business entity must agree on their order, or when the business needs to reconstruct past decisions. ReplayGuard records one-use assertions. An order service can put each order in its own stream. Independent streams can run on different workers. A single hot stream still serializes writes. ReplayGuard currently shares a stream per issuer, audience and service, so adding API replicas alone cannot increase that stream’s write capacity.
