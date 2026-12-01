@@ -1,11 +1,11 @@
 import type { AssistantHost, Json, ToolResult, z as schemas } from '@chronoai/nyx-assistant-sdk'
 import { layouts, themes } from './config.ts'
 import type { AppConfig, Layout, Theme } from './config.ts'
-import { locales } from './locale.ts'
-import type { Locale, Page } from './locale.ts'
+import { developerTopics, locales, portalPages } from './locale.ts'
+import type { DeveloperTopic, Locale, Page } from './locale.ts'
 import type { BrowserSession } from './account.ts'
 
-export const resources = ['create', 'source', 'docs', 'openapi', 'deployment', 'oauth'] as const
+export const resources = ['create', 'source', 'docs', 'config', 'openapi', 'deployment', 'oauth'] as const
 export type Resource = typeof resources[number]
 export type Device = 'desktop' | 'mobile'
 export type Preview = { layout?: Layout; theme?: Theme; device?: Device }
@@ -21,7 +21,7 @@ export type Portal = {
   reset: () => void
   download: () => void
   resource: (resource: Resource) => string
-  guide: () => string
+  guide: (topic: DeveloperTopic) => string | null
   account: (signal: AbortSignal, expected?: string) => Promise<BrowserSession>
   signIn: () => boolean
   logout: (subject: string, signal: AbortSignal) => Promise<BrowserSession>
@@ -38,11 +38,15 @@ const denied = (): ToolResult => ({ ok: false, code: 'account_mismatch',
 
 export function registerPortalTools(host: AssistantHost, z: typeof schemas, portal: () => Portal, owner: () => string | null) {
   const empty = z.object({})
+  function readGuide(topic: DeveloperTopic): ToolResult {
+    const content = portal().guide(topic)
+    return content ? success(content) : { ok: false, code: 'guide_unavailable', message: 'This guide is missing from the current build.' }
+  }
   const bindings = [
     host.registerTool({ name: 'portal_state', description: 'Read the active page, language, published appearance and Studio draft.', parameters: empty,
       execute: () => success(portalContext(portal())) }),
     host.registerTool({ name: 'navigate_page', description: 'Show a page in this developer portal.',
-      parameters: z.object({ page: z.enum(['overview', 'studio', 'identity', 'account', 'discussions']) }),
+      parameters: z.object({ page: z.enum(portalPages) }),
       execute: ({ page }) => { portal().navigate(page); return success({ page }) } }),
     host.registerTool({ name: 'set_language', description: 'Switch the portal language in the current URL and remember the preference.',
       parameters: z.object({ locale: z.enum(locales.map(({ code }) => code)) }),
@@ -54,10 +58,12 @@ export function registerPortalTools(host: AssistantHost, z: typeof schemas, port
       parameters: empty, execute: () => { portal().reset(); return success(portalContext(portal()).studio) } }),
     host.registerTool({ name: 'studio_export', description: 'Request a browser download of the current Studio draft as app.config.json.',
       parameters: empty, execute: () => { portal().download(); return success({ requested: 'app.config.json' }) } }),
-    host.registerTool({ name: 'portal_resource', description: 'Locate a developer link for creating an app, source, documentation, OpenAPI, deployment or OAuth setup.',
+    host.registerTool({ name: 'portal_resource', description: 'Locate a developer link for creating an app, source, documentation, app configuration, OpenAPI, deployment or OAuth setup.',
       parameters: z.object({ resource: z.enum(resources) }), execute: ({ resource }) => success({ url: portal().resource(resource) }) }),
-    host.registerTool({ name: 'read_identity_guide', description: 'Show and read the published developer guide in the selected language.',
-      parameters: empty, execute: () => success(portal().guide()) }),
+    host.registerTool({ name: 'read_developer_guide', description: 'Open and read the requested Developer Center topic in the selected language, including collapsed reference sections.',
+      parameters: z.object({ topic: z.enum(developerTopics) }), execute: ({ topic }) => readGuide(topic) }),
+    host.registerTool({ name: 'read_identity_guide', description: 'Open and read the identity guide in the selected language.',
+      parameters: empty, execute: () => readGuide('identity') }),
     host.registerTool({ name: 'account_status', description: 'Check browser sign-in. Account details require a matching personal assistant grant.',
       parameters: empty, execute: async (_, signal) => {
         const subject = owner()

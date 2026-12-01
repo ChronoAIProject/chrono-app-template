@@ -1,4 +1,4 @@
-import { defaultLocale, docPath } from './locale'
+import { defaultLocale, docPath, pageHash } from './locale'
 import type { Locale } from './locale'
 
 export function docsUrl(path: string, locale: Locale): string {
@@ -21,7 +21,8 @@ export function resourceLinks(locale: Locale) {
     source: import.meta.env.VITE_SOURCE_URL as string,
     docs: docsUrl('README.md', locale),
     openapi: '/api/openapi.json',
-    deployment: docsUrl('infra/chrono-cd/README.md', locale),
+    config: docsUrl('app.config.json', locale),
+    deployment: pageHash('deployment'),
     oauth: docsUrl('api/oauth.md', locale),
   }
 }

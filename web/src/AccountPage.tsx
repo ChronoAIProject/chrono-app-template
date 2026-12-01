@@ -4,6 +4,7 @@ import { authNotice } from './account'
 import type { BrowserAccount } from './useBrowserAccount'
 
 import { messages, resourceLinks } from './messages'
+import { pageHash } from './locale'
 import type { Locale } from './locale'
 
 export function Account({ appName, locale, account }: { appName?: string; locale: Locale; account: BrowserAccount }) {
@@ -59,7 +60,7 @@ export function Account({ appName, locale, account }: { appName?: string; locale
         <p>{copy.registrationDescription}</p>
         <div className="account-links">
           <a href={links.openapi} target="_blank" rel="noreferrer"><Braces size={16} /> {copy.openapi} <ArrowUpRight size={14} /></a>
-          <a href="#identity"><BookOpen size={16} /> {copy.guide}</a>
+          <a href={pageHash('identity')}><BookOpen size={16} /> {copy.guide}</a>
         </div>
       </section>
     </div>
