@@ -19,7 +19,7 @@ The API keeps an encrypted OAuth access grant in MongoDB for organization lookup
 
 ### Check discussion access
 
-Discussion writes require a signed-in browser on the app’s origin. A private personal thread is visible to its owner. For internal organization threads, the API verifies the access-token subject and checks the current NyxID role. Viewers can read, members can start and reply to internal threads, and admins can also publish on behalf of the organization. An internal thread with restricted replies stays protected when an admin tries to publish it. [Discussion permissions](../api/README.md#discussion-spaces)
+Browser writes require a signed-in session on the app’s origin. An external agent can also use its NyxID connection to post, reply and edit under the same resource permissions. A private personal thread is visible to its owner. For internal organization threads, the API verifies the access-token subject and checks the current NyxID role. Viewers can read, members can start and reply to internal threads, and admins can also publish on behalf of the organization. An internal thread with restricted replies stays protected when an admin tries to publish it. [Discussion permissions](../api/README.md#discussion-spaces)
 
 </details>
 
