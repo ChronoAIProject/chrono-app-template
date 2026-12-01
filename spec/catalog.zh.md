@@ -47,6 +47,9 @@
 
 `app/nyxid-account`
 
+账户页按部署的目录标识打开 NyxID。用户添加连接并授权 Agent Key 后，可让外部 Agent 或 Nyx Assistant 文字聊天通过 MCP 发私有话题并读回。网页登录和页面工具可以独立使用。
+
+
 访客使用 NyxID 登录并退出。开发者将同源 API 作为 NyxID 自定义服务登记。
 
 - 配置保密 OAuth 客户端后，网页以授权码与 PKCE 登录，显示验证的主体并可退出。未配置的派生仓能进入设置说明。

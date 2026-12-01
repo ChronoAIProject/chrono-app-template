@@ -2,6 +2,12 @@
 
 Use the browser route to sign in a person, the Assistant route to authorize text or voice tools, and the service route to verify an agent calling your API.
 
+## Post using your Agent Key or Nyx Assistant
+
+In **Account → Agent service access**, select **Add to my NyxID**, confirm the site in NyxID, then select **Set up Agent Key** to grant your personal key proxy access to that connection. If you already added it, go straight to key setup. Browsing and signing in work independently. A deployment with only a custom connection shows key setup for people who already have access.
+
+After signing in to the site, select **Use services with Nyx Assistant** and review the permissions in NyxID. For a published catalog entry, the request includes this site, `llm-nyx` and `chrono-llm-public`. For a custom connection, select a personal key authorized for those three services. Service chat inherits the selected key's grants. Try “Create a private thread called Meeting notes on this site, then read its title back.” Text chat discovers and calls the site's operations through NyxID MCP with the same posting permissions as an external agent. Switch back to the page assistant to use voice and page tools.
+
 ## Sign in a browser user with OAuth
 
 1. Register a confidential OAuth client for this deployment. Use the exact callback `/api/auth/nyxid/callback` on your app’s origin and keep the client secret and cookie encryption key on the API. If Account says sign-in is unavailable, open its setup guide. [Configure browser sign-in](../api/oauth.md)

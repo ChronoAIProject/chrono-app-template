@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, BookOpen, Braces, KeyRound, LogIn, LogOut, Network, RefreshCw } from 'lucide-react'
 import { authNotice } from './account'
+import type { AppConfig } from './config'
 import type { BrowserAccount } from './useBrowserAccount'
 
 import { messages, resourceLinks } from './messages'
 import { pageHash } from './locale'
 import type { Locale } from './locale'
 
-export function Account({ appName, locale, account }: { appName?: string; locale: Locale; account: BrowserAccount }) {
+export function Account({ config, locale, account, serviceChat, changeChat }: {
+  config: AppConfig | null; locale: Locale; account: BrowserAccount; serviceChat: boolean; changeChat: () => void
+}) {
   const copy = messages(locale, 'account')
   const links = resourceLinks(locale)
-  const displayName = appName || copy.appFallback
+  const displayName = config?.name || copy.appFallback
+  const agent = config?.agentService
   const { session, leaving, error } = account
   const [notice, setNotice] = useState(() => authNotice(new URLSearchParams(location.search).get('auth')))
 
@@ -57,7 +61,20 @@ export function Account({ appName, locale, account }: { appName?: string; locale
       <section className="account-card" aria-labelledby="registration-heading">
         <span className="resource-icon tone-blue"><Network size={20} /></span>
         <h2 id="registration-heading">{copy.registration}</h2>
-        <p>{copy.registrationDescription}</p>
+        {agent ? <>
+          <p>{agent.catalogSlug ? copy.addDescription : copy.existingDescription}</p>
+          <div className="account-links">
+            {agent.catalogSlug && <a className="primary-button" target="_blank" rel="noreferrer"
+              href={'https://nyxid.ai/keys?' + new URLSearchParams({ slug: agent.catalogSlug })}>{copy.addService} <ArrowUpRight size={14} /></a>}
+            <a className="secondary-button" target="_blank" rel="noreferrer"
+              href={'https://nyxid.ai/keys?' + new URLSearchParams({ tab: 'nyxid', action: 'setup-agent', ...(agent.catalogSlug ? {} : { service: agent.id }) })}>
+              {copy.authorizeKey} <ArrowUpRight size={14} /></a>
+          </div>
+          {config?.assistant && session?.user && <>
+            <p>{agent.catalogSlug ? copy.chatDescription : copy.existingChatDescription}</p>
+            <button className="secondary-button" onClick={changeChat}>{serviceChat ? copy.pageChat : copy.serviceChat}</button>
+          </>}
+        </> : <p>{copy.registrationDescription}</p>}
         <div className="account-links">
           <a href={links.openapi} target="_blank" rel="noreferrer"><Braces size={16} /> {copy.openapi} <ArrowUpRight size={14} /></a>
           <a href={pageHash('identity')}><BookOpen size={16} /> {copy.guide}</a>

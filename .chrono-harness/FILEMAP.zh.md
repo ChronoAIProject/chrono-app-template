@@ -26,8 +26,8 @@
 | 讨论身份 | `api/src/auth.rs`、`api/tests/behavior.rs` | API 接受已验证的浏览器会话或代理签名主体读取、发帖、回复和编辑，核对 OAuth 主体并向 NyxID 查询当前组织角色。Rust 请求模拟覆盖角色和上游服务故障 |
 | 浏览器登录 | `api/src/auth.rs`、`api/tests/behavior.rs`、`api/oauth.md`、`api/oauth.zh.md` | 开发者配置客户端，API 完成 OIDC 登录，将限时的组织查询授权加密存入 MongoDB，退出时删除授权。Rust 测试验证提供方响应、Cookie 和授权生命周期 |
 | 讨论区页面 | `web/src/DiscussionsPage.tsx`、`web/src/discussions.ts`、`web/src/discussions.test.ts`、`web/src/discussions.css`、`web/src/messages/en/discussions.json`、`web/src/messages/zh/discussions.json` | 浏览器读取当前身份、话题、回复及可用操作。用户在所选语言的页面切换空间、发布或回复。TypeScript 测试核对 API 请求、过期的可见范围及错误处理 |
-| 账号页面 | `web/src/AccountPage.tsx`、`web/src/account.ts`、`web/src/account.test.ts`、`web/src/useBrowserAccount.ts` | 门户和助手工具共用浏览器会话、登录及退出操作。TypeScript 测试核对会话响应及异常行为 |
-| 可选助手 | `web/src/Assistant.tsx` | 启用后浏览器加载固定 SDK，用于文字与临时语音，选择会话作用域并为当前页面宿主登记工具 |
+| 账号页面 | `web/src/AccountPage.tsx`、`web/src/account.ts`、`web/src/account.test.ts`、`web/src/useBrowserAccount.ts` | 门户和助手工具共用浏览器会话、登录及退出操作。TypeScript 测试核对会话响应及异常行为 API 提供部署的服务信息，账户页打开 NyxID 目录条目与 Key 配置。 |
+| 可选助手 | `web/src/Assistant.tsx` | 启用后浏览器加载固定 SDK，用于文字与临时语音，选择会话作用域并为当前页面宿主登记工具 服务聊天经 NyxAgent MCP 使用已获准的 Key 调用讨论操作。 |
 | 门户工具 | `web/src/portalTools.ts`、`web/src/portalTools.test.ts` | SDK 使用门户状态和页面已有操作导航、切换语言、管理账户、预览或导出工作室草稿。TypeScript 测试核对工具行为和账户边界 |
 | 讨论工具 | `web/src/discussionTools.ts`、`web/src/discussionTools.test.ts` | 文字和临时语音可通过讨论 API 查询和写入。TypeScript 测试核对公开读取、浏览器主体匹配和删除确认 |
 | 语言与路由 | `locales.json`、`web/src/locale.ts`、`web/src/messages.ts`、`web/src/locale.test.ts` | 浏览器读取登记和路径，选择消息，并在切换语言时保留页面及参数 |

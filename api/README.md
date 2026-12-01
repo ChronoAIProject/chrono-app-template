@@ -36,6 +36,12 @@ const result = await response.json();
 console.log(response.status, result.id, result.identity_propagation_mode, result.identity_jwt_audience);
 ```
 
+## Let people add the deployment to their own NyxID
+
+Have the NyxID catalog publisher make this site available in the hosted console’s Connect Service picker. Use the HTTPS site origin for the destination and JWT audience, register `/api/nyxid/openapi.json`, enable JWT identity propagation and select no upstream credential. Verify that a personal connection inherits the settings.
+
+Set the API environment variables `NYXID_CATALOG_SLUG` and `NYXID_CATALOG_SERVICE_ID` to the published slug and canonical catalog ID. Keep the existing custom connection’s `NYXID_SERVICE_ID`. A catalog-only deployment can set it to the same catalog ID. After restart, `GET /api/app` exposes `agentService.catalogSlug` and Account opens the matching catalog entry. The user grants their own connection UUID to their key. Calling `/api/v1/me` through that connection should return the catalog ID in `serviceId`. The API checks the signature, audience and replay state for each trusted ID.
+
 ## Configure and verify the API
 
 Use Bash, curl and jq on your machine. Set `APP_SPEC` to the release artifact's `app.json` file and `CD_APP_PATH` to the application path shown in the workflow Summary. Organization paths include `?org_id=…`. Keep `APP_URL`, `SERVICE_ID` and `SERVICE_SLUG` from registration. Use the discovery document of the NyxID instance that owns the connection. The following example uses the official instance.
