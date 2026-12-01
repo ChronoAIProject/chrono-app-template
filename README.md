@@ -4,6 +4,31 @@
 
 Build a Nyx app from this GitHub template. The developer portal shows how to connect browser sign-in and agent identity, customize the interface, and publish your own site through chrono-cd. React and TypeScript serve the web interface at `/`. A Rust API built with Axum, Kameo, Tokio and MongoDB runs as a separate service on the same origin at `/api`. [Use this template](https://github.com/ChronoAIProject/chrono-app-template/generate) · [Open the developer portal](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/) · [中文开发者站](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/)
 
+## Runtime architecture
+
+```text
+Browser
+|
++-- React / TypeScript
+|   +-- HTTPS --> chrono-cd ingress (one origin)
+|                 |
+|                 +-- /     --> Web (Nginx) --> HTML / JS / CSS
+|                 |
+|                 +-- /api  --> Rust API (Axum + Tokio)
+|                               +-- Login and roles --> NyxID
+|                               +-- Grants and discussions --> MongoDB
+|                               +-- Signed proxy assertions
+|                                   +-- ReplayGuard (Kameo, per process)
+|
++-- Nyx Assistant SDK
+    +-- Authorization --> NyxID
+    +-- Voice call (microphone + playback) <-- WebRTC --> Voice provider
+```
+
+Each API process configured for NyxID proxy identity verification starts one `ReplayGuard` for all users. A valid signature identifies the issuer. To enforce single use, the guard remembers up to 10,000 used assertion IDs (`jti`) and rejects an ID it has already accepted, even if the assertion is still valid. One user making three requests with fresh assertions takes three slots. An idle browser takes none. Assertions are valid for at most 60 seconds. The guard clears expired IDs as it handles new ones. Each API replica keeps its own records. Enforcing single use across replicas requires an atomic claim in shared storage. [API identity verification](api/src/identity.rs)
+
+Each voice call has its own microphone track and WebRTC connection. Hanging up releases both in the browser. The shared API actor lives for the lifetime of the API process. [Assistant identity and voice](docs/identity.md)
+
 ## Run your own app
 
 Choose **Use this template → Create a new repository** and clone the new repository. Install rustup, Node.js 24 LTS, npm and mise. Cargo uses the toolchain pinned in `api/rust-toolchain.toml`. Run the following commands at the repository root.
