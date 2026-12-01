@@ -2,7 +2,7 @@
 
 [English](deployment.md) · **简体中文**
 
-在用模板创建的仓库里，将默认配置提交到准备发布的分支。[快速入门](quickstart.zh.md)
+在用模板创建的仓库里，将默认配置提交到准备发布的分支。[快速开始](quickstart.zh.md)
 
 ## 发布网页和 API 镜像
 

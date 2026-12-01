@@ -6,7 +6,7 @@
 
 ![界面工作室的响应式布局预览](docs/studio.webp)
 
-[快速开始](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#quick-start) · [API、身份与助手](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#identity) · [架构与数据](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#architecture) · [部署与验证](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#deploy)
+[快速开始](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#developers/quickstart) · [API、身份与助手](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#developers/identity) · [架构与数据](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#developers/architecture) · [部署与验证](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#developers/deployment)
 
 ## 运行时架构
 

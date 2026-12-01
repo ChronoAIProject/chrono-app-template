@@ -1,4 +1,4 @@
-# 快速入门
+# 快速开始
 
 [English](quickstart.md) · **简体中文**
 

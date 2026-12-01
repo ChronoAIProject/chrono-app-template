@@ -5,11 +5,11 @@
   "quickstartDetail": "Create a repository from the template, start the app locally, and export your first configuration.",
   "start": "Start the quickstart",
   "guides": "Guides",
-  "identity": "Identity",
+  "identity": "API, identity and Assistant",
   "identityDetail": "Set up browser sign-in, connect an Assistant key, or register your API with NyxID.",
-  "architecture": "Architecture",
+  "architecture": "Architecture and data",
   "architectureDetail": "Trace a request through the web app and API, then choose a storage model for your app.",
-  "deployment": "Deployment",
+  "deployment": "Deploy and verify",
   "deploymentDetail": "Prepare your repository, publish with chrono-cd, and verify your live app.",
   "projectLinks": "Project links",
   "create": "Use this template",
@@ -19,5 +19,6 @@
   "discussions": "Browse public discussions",
   "deployDocs": "chrono-cd setup",
   "unavailable": "This guide is missing from the current build.",
-  "readSource": "Read the Markdown on GitHub"
+  "readSource": "Read the Markdown on GitHub",
+  "liveConfig": "View running configuration"
 }

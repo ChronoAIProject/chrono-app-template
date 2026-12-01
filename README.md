@@ -4,7 +4,7 @@
 
 Build a Nyx app from this GitHub template. The developer center shows how to connect browser sign-in and agent identity, customize the interface, and publish your own site through chrono-cd. React and TypeScript serve the web interface at `/`. A Rust API built with Axum, Kameo, Tokio and MongoDB runs as a separate service on the same origin at `/api`. [Use this template](https://github.com/ChronoAIProject/chrono-app-template/generate) · [Open the developer center](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#developers) · [中文开发者中心](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/#developers)
 
-[Quick start](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#quick-start) · [API, identity and Assistant](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#identity) · [Architecture and data](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#architecture) · [Deploy and verify](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#deploy)
+[Quick start](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#developers/quickstart) · [API, identity and Assistant](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#developers/identity) · [Architecture and data](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#developers/architecture) · [Deploy and verify](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/#developers/deployment)
 
 ## Runtime architecture
 

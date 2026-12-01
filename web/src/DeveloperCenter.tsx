@@ -21,6 +21,7 @@ function actionLinks(locale: Locale) {
     create: { label: t.create, href: links.create, icon: ArrowUpRight },
     studio: { label: t.studio, href: pageHash('studio'), icon: LayoutTemplate },
     config: { label: 'app.config.json', href: links.config, icon: FileJson2 },
+    liveConfig: { label: t.liveConfig, href: '/api/app', icon: FileJson2 },
     openapi: { label: t.openapi, href: links.openapi, icon: Braces },
     account: { label: t.account, href: pageHash('account'), icon: UserRound },
     discussions: { label: t.discussions, href: pageHash('discussions'), icon: MessagesSquare },
@@ -38,7 +39,7 @@ function Action({ href, label, icon: Icon, primary = false }: ReturnType<typeof 
 }
 
 const articleActions = {
-  quickstart: ['create', 'studio', 'config', 'deployment'],
+  quickstart: ['create', 'liveConfig', 'studio', 'deployment'],
   identity: ['account', 'discussions', 'openapi'],
   architecture: ['config', 'openapi', 'deployment'],
   deployment: ['deployDocs', 'openapi'],
