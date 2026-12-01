@@ -31,6 +31,8 @@ Each API process shares one Kameo `ReplayGuard` across its users. Replicas with 
 
 Each voice call has its own microphone track and WebRTC connection. Hanging up releases both in the browser. The shared API actor lives for the lifetime of the API process. [Assistant identity and voice](docs/identity.md)
 
+Choose MongoDB CRUD, ordered actor commands, or an indexed MongoDB or Elasticsearch read model using the [storage and scaling guide](docs/identity.md#choosing-storage-and-scaling-the-service).
+
 ## Run your own app
 
 Choose **Use this template → Create a new repository** and clone the new repository. Install rustup, Node.js 24 LTS, npm and mise. Cargo uses the toolchain pinned in `api/rust-toolchain.toml`. Run the following commands at the repository root.

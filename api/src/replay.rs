@@ -1,6 +1,6 @@
 use super::*;
 use crate::identity::{now, BAD, DOWN};
-use crate::persistence::{Aggregate, Journal, StoreResult, Stores, Versioned};
+use chrono_kameo_es::{Aggregate, CommandError, Entity, Journal, StoreResult, Stores};
 use kameo::{
     actor::{ActorRef, Spawn},
     error::SendError,
@@ -8,10 +8,8 @@ use kameo::{
     Actor,
 };
 use serde::{Deserialize, Serialize};
-use tokio::sync::watch;
 
 const LIMIT: usize = 10_000;
-const IDLE: Duration = Duration::from_secs(5);
 
 struct ClaimAssertion {
     id: String,
@@ -67,49 +65,15 @@ impl Aggregate for Projection {
     }
 }
 
-async fn maintain(journal: Journal, prune: bool, mut activity: watch::Receiver<()>) {
-    let mut delay = IDLE;
-    loop {
-        match tokio::time::timeout(delay, activity.changed()).await {
-            Ok(Ok(())) => {
-                delay = IDLE;
-                continue;
-            }
-            Ok(Err(_)) => return,
-            Err(_) => {}
-        }
-        delay = IDLE;
-        match journal.checkpoint::<Projection>(prune).await {
-            Ok(true) => {}
-            Ok(false) => {
-                if activity.changed().await.is_err() {
-                    return;
-                }
-            }
-            Err(_) => {
-                eprintln!("ReplayGuard checkpoint unavailable; retrying after idle");
-                delay = Duration::from_secs(30);
-            }
-        }
-    }
-}
-
 #[derive(Actor)]
 pub struct ReplayGuard {
-    journal: Journal,
-    state: Option<Versioned<Projection>>,
-    activity: watch::Sender<()>,
+    entity: Entity<Projection>,
 }
 
 impl ReplayGuard {
     pub fn start(stores: Stores, prune: bool) -> ActorRef<Self> {
-        let journal = Journal(stores);
-        let (activity, receiver) = watch::channel(());
-        tokio::spawn(maintain(journal.clone(), prune, receiver));
         Self::spawn(Self {
-            journal,
-            state: None,
-            activity,
+            entity: Entity::open(Journal(stores), prune),
         })
     }
     pub async fn claim(actor: &ActorRef<Self>, id: &str, expires: u64) -> Result<()> {
@@ -124,26 +88,6 @@ impl ReplayGuard {
                 _ => DOWN,
             })
     }
-    async fn record(&mut self, claim: &ClaimAssertion) -> Result<()> {
-        for _ in 0..8 {
-            if self.state.is_none() {
-                self.state = Some(self.journal.restore().await.map_err(|_| DOWN)?.0);
-            }
-            let state = self.state.as_mut().unwrap();
-            let event = state.state.decide(claim)?;
-            if self.journal.commit(state, event).await.map_err(|_| DOWN)? {
-                return if claim.expires > now() {
-                    Ok(())
-                } else {
-                    Err(BAD)
-                };
-            }
-            if !self.journal.catch_up(state).await.map_err(|_| DOWN)? {
-                self.state = None;
-            }
-        }
-        Err(DOWN)
-    }
 }
 impl Message<ClaimAssertion> for ReplayGuard {
     type Reply = Result<()>;
@@ -152,12 +96,17 @@ impl Message<ClaimAssertion> for ReplayGuard {
         claim: ClaimAssertion,
         _: &mut Context<Self, Self::Reply>,
     ) -> Self::Reply {
-        self.activity.send_replace(());
-        let result = self.record(&claim).await;
-        if matches!(result, Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, _))) {
-            self.state = None;
+        self.entity
+            .execute(|state| state.decide(&claim))
+            .await
+            .map_err(|error| match error {
+                CommandError::Rejected(reason) => reason,
+                CommandError::Unavailable(_) => DOWN,
+            })?;
+        if claim.expires <= now() {
+            return Err(BAD);
         }
-        result
+        Ok(())
     }
 }
 
@@ -205,13 +154,13 @@ mod tests {
             "test_idle_{}",
             mongodb::bson::oid::ObjectId::new()
         ));
-        let stores = crate::persistence::providers(&db, "idle", &Settings::new()).unwrap();
+        let stores = chrono_kameo_es::providers(&db, "idle", &Settings::new()).unwrap();
         let actor = ReplayGuard::start(stores.clone(), true);
         let expires = now() + 60;
         ReplayGuard::claim(&actor, "claimed", expires)
             .await
             .unwrap();
-        tokio::time::sleep(IDLE + Duration::from_secs(1)).await;
+        tokio::time::sleep(chrono_kameo_es::IDLE + Duration::from_secs(1)).await;
         assert_eq!(stores.states.load().await.unwrap().unwrap().revision, 1);
         assert!(stores.events.read(0, 1).await.unwrap().is_empty());
         drop(actor);
