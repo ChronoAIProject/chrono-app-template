@@ -35,6 +35,8 @@ Browser
 
 每通电话在浏览器中使用自己的麦克风轨道和 WebRTC 连接，挂断时释放两者。后端共享的 actor 随 API 进程运行。[助手身份与语音通话](docs/identity.zh.md)
 
+讨论列表、一次性断言和全文搜索采用不同的存储与扩容方案。[业务选型与自动扩容指南](docs/identity.zh.md#业务选型与自动扩容)
+
 ## 本地启动
 
 在 GitHub 点击 **Use this template → Create a new repository**，克隆自己的新仓库。准备 rustup、Node.js 24 LTS、npm 和 mise 后，在仓库根目录执行：

@@ -64,6 +64,8 @@ A direct request to a configured `/api/v1/me` returns 401. With all four identit
 
 ## Assertion recovery
 
+The API imports the independent Rust library through Cargo. Discussions use the MongoDB driver directly. [chrono-kameo-es](https://github.com/ChronoAIProject/chrono-kameo-es)
+
 Each API process shares one Kameo `ReplayGuard` across its users. Replicas with the same issuer, audience and service ID use the same event stream. The actor accepts an assertion only after the selected event store durably appends it at the expected revision. The stream tracks up to 10,000 unexpired assertion IDs across replicas. Three calls using fresh assertions occupy three entries. On restart, the actor loads the latest snapshot and replays subsequent events.
 
 The default uses `EVENT_STORE_PROVIDER=mongo` and `STATE_STORE_PROVIDER=mongo`. The existing MongoDB database holds event streams and snapshots in separate collections. MongoDB appends with a conditional update and majority journaled acknowledgement. It seals a page every 256 revisions and works on standalone MongoDB or a replica set.

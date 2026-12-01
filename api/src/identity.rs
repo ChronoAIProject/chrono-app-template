@@ -136,7 +136,7 @@ impl Verifier {
                 audience: aud.into(),
                 service: svc.into(),
                 replays: ReplayGuard::start(
-                    crate::persistence::providers(
+                    chrono_kameo_es::providers(
                         db,
                         &serde_json::to_string(&["nyxReplay", issuer, aud, svc])?,
                         env,

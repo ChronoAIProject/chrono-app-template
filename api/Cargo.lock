@@ -277,17 +277,16 @@ dependencies = [
 name = "chrono-app-api"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "aws-lc-rs",
  "axum",
  "base64 0.23.1",
+ "chrono-kameo-es",
  "futures-util",
  "jsonwebtoken",
  "kameo",
  "meteroid-utoipa",
  "mongodb",
  "pkcs8",
- "redis",
  "reqwest",
  "ring",
  "serde",
@@ -295,6 +294,19 @@ dependencies = [
  "tokio",
  "tower",
  "url",
+]
+
+[[package]]
+name = "chrono-kameo-es"
+version = "0.1.0"
+source = "git+https://github.com/ChronoAIProject/chrono-kameo-es?tag=v0.1.0#7c4fc0208d886ec7289dcdb2151571f83415308e"
+dependencies = [
+ "async-trait",
+ "mongodb",
+ "redis",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
