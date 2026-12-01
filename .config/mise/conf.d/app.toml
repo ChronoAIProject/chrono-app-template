@@ -28,10 +28,10 @@ fi
 [tasks.app-dev-web]
 hide = true
 depends = ["app-install-web"]
-run = "npm run dev --prefix web -- --strictPort"
+run = "mise exec node@24 -- npm run dev --prefix web -- --strictPort"
 
 [tasks.app-install-web]
 hide = true
 sources = ["web/package.json", "web/package-lock.json"]
 outputs = ["web/node_modules/.package-lock.json"]
-run = "npm ci --prefix web"
+run = "mise exec node@24 -- npm ci --prefix web"

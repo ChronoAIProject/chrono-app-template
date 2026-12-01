@@ -12,7 +12,7 @@
     "test": "node --test src/config.test.ts src/account.test.ts src/locale.test.ts src/discussions.test.ts src/portalTools.test.ts src/discussionTools.test.ts"
   },
   "dependencies": {
-    "@chronoai/nyx-assistant-sdk": "https://github.com/ChronoAIProject/nyx-assistant-sdk/releases/download/v0.2.6/chronoai-nyx-assistant-sdk-0.2.6.tgz",
+    "@chronoai/nyx-assistant-sdk": "github:ChronoAIProject/nyx-assistant-sdk#v0.2.10",
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource-variable/inter": "5.3.0",
     "@fontsource-variable/inter-tight": "5.3.0",
