@@ -1,5 +1,11 @@
 use super::*;
 use jsonwebtoken::{decode, decode_header, jwk::JwkSet, Algorithm, DecodingKey, Validation};
+use kameo::{
+    actor::{ActorRef, Spawn},
+    error::SendError,
+    message::{Context, Message},
+    Actor,
+};
 use std::time::Instant;
 use tokio::sync::Mutex;
 use url::Url;
@@ -98,10 +104,56 @@ impl Keys {
         Ok(decode::<Value>(token, &key, &v).map_err(|_| BAD)?.claims)
     }
 }
+#[derive(Actor, Default)]
+struct ReplayGuard {
+    used: HashMap<String, u64>,
+    last_pruned: u64,
+}
+
+struct ClaimAssertion {
+    id: String,
+    expires: u64,
+}
+
+impl Message<ClaimAssertion> for ReplayGuard {
+    type Reply = Result<()>;
+
+    async fn handle(
+        &mut self,
+        claim: ClaimAssertion,
+        _: &mut Context<Self, Self::Reply>,
+    ) -> Self::Reply {
+        // Time can advance while an authenticated request waits in the mailbox.
+        let now = now();
+        if claim.expires <= now {
+            return Err(BAD);
+        }
+        if self.last_pruned != now {
+            self.used.retain(|_, until| *until > now);
+            self.last_pruned = now;
+        }
+        if self.used.contains_key(&claim.id) {
+            return Err(BAD);
+        }
+        if self.used.len() >= 10_000 {
+            return Err(DOWN);
+        }
+        self.used.insert(claim.id, claim.expires);
+        Ok(())
+    }
+}
+
+struct Proxy {
+    issuer: String,
+    jwks: Url,
+    audience: String,
+    service: String,
+    replays: ActorRef<ReplayGuard>,
+}
+
 pub struct Verifier {
-    settings: Option<(String, Url, String, String)>,
+    proxy: Option<Proxy>,
     keys: Keys,
-    replays: Mutex<HashMap<String, u64>>,
 }
 impl Verifier {
     pub fn new(env: &Settings) -> std::result::Result<Self, Box<dyn Error>> {
@@ -111,37 +163,52 @@ impl Verifier {
             "NYXID_JWT_AUDIENCE",
             "NYXID_SERVICE_ID",
         ];
-        let settings = if names.iter().any(|n| env.contains_key(*n)) {
+        let proxy = if names.iter().any(|n| env.contains_key(*n)) {
             let [issuer, url, aud, svc] =
                 names.map(|n| env.get(n).map(String::as_str).unwrap_or(""));
             endpoint(issuer, false)?;
             if aud.trim().is_empty() || !ident(svc) {
                 return Err("incomplete NYXID JWT settings".into());
             }
-            Some((issuer.into(), endpoint(url, false)?, aud.into(), svc.into()))
+            Some(Proxy {
+                issuer: issuer.into(),
+                jwks: endpoint(url, false)?,
+                audience: aud.into(),
+                service: svc.into(),
+                replays: ReplayGuard::spawn_default(),
+            })
         } else {
             None
         };
         Ok(Self {
-            settings,
+            proxy,
             keys: Keys::new(),
-            replays: Mutex::new(HashMap::new()),
         })
     }
     pub async fn verify(&self, http: &reqwest::Client, h: &HeaderMap) -> Result<Value> {
-        let (iss, url, aud, svc) = self.settings.as_ref().ok_or(ApiError(
+        let proxy = self.proxy.as_ref().ok_or(ApiError(
             StatusCode::SERVICE_UNAVAILABLE,
             "identity_not_configured",
         ))?;
         let token = one(h, "x-nyxid-identity-token")?
             .filter(|v| v.len() <= 16384)
             .ok_or(BAD)?;
-        let c = self.keys.claims(http, url, iss, aud, token, true).await?;
+        let c = self
+            .keys
+            .claims(
+                http,
+                &proxy.jwks,
+                &proxy.issuer,
+                &proxy.audience,
+                token,
+                true,
+            )
+            .await?;
         let iat = c["iat"].as_u64().ok_or(BAD)?;
         let exp = c["exp"].as_u64().ok_or(BAD)?;
         let now = now();
-        if c["aud"] != *aud
-            || c["nyx_service_id"] != *svc
+        if c["aud"] != proxy.audience
+            || c["nyx_service_id"] != proxy.service
             || c.get("token_type").is_some()
             || !c["sub"].as_str().is_some_and(ident)
             || iat > now + 5
@@ -154,15 +221,17 @@ impl Verifier {
             return Err(BAD);
         }
         let id = c["jti"].as_str().filter(|v| ident(v)).ok_or(BAD)?;
-        let mut used = self.replays.lock().await;
-        used.retain(|_, until| *until > now);
-        if used.contains_key(id) {
-            return Err(BAD);
-        }
-        if used.len() >= 10000 {
-            return Err(DOWN);
-        }
-        used.insert(id.into(), exp);
+        proxy
+            .replays
+            .ask(ClaimAssertion {
+                id: id.into(),
+                expires: exp,
+            })
+            .await
+            .map_err(|err| match err {
+                SendError::HandlerError(reason) => reason,
+                _ => DOWN,
+            })?;
         Ok(c)
     }
 }
@@ -170,6 +239,42 @@ impl Verifier {
 #[cfg(test)]
 impl Verifier {
     pub fn test_key_url(&mut self, url: Url) {
-        self.settings.as_mut().unwrap().1 = url;
+        self.proxy.as_mut().unwrap().jwks = url;
+    }
+}
+
+#[cfg(test)]
+mod replay_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn expired_entries_free_capacity_and_expired_claims_are_rejected() {
+        let until = now() + 60;
+        let mut used: HashMap<_, _> = (0..9_999).map(|n| (n.to_string(), until)).collect();
+        used.insert("old".into(), now() - 1);
+        let actor = ReplayGuard::spawn(ReplayGuard {
+            used,
+            last_pruned: 0,
+        });
+        let claim = |id: &str, expires| ClaimAssertion {
+            id: id.into(),
+            expires,
+        };
+
+        actor.ask(claim("new", until)).await.unwrap();
+        assert!(matches!(
+            actor.ask(claim("overflow", until)).await,
+            Err(SendError::HandlerError(ApiError(
+                StatusCode::SERVICE_UNAVAILABLE,
+                _
+            )))
+        ));
+        assert!(matches!(
+            actor.ask(claim("late", now())).await,
+            Err(SendError::HandlerError(ApiError(
+                StatusCode::UNAUTHORIZED,
+                _
+            )))
+        ));
     }
 }

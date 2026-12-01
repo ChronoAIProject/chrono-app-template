@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh.md)
 
-Build a Nyx app from this GitHub template. The developer portal shows how to connect browser sign-in and agent identity, customize the interface, and publish your own site through chrono-cd. React and TypeScript serve the web interface at `/`. A Rust API built with Axum, Tokio and MongoDB runs as a separate service on the same origin at `/api`. [Use this template](https://github.com/ChronoAIProject/chrono-app-template/generate) · [Open the developer portal](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/) · [中文开发者站](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/)
+Build a Nyx app from this GitHub template. The developer portal shows how to connect browser sign-in and agent identity, customize the interface, and publish your own site through chrono-cd. React and TypeScript serve the web interface at `/`. A Rust API built with Axum, Kameo, Tokio and MongoDB runs as a separate service on the same origin at `/api`. [Use this template](https://github.com/ChronoAIProject/chrono-app-template/generate) · [Open the developer portal](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/) · [中文开发者站](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/)
 
 ## Run your own app
 

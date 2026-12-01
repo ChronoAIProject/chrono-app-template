@@ -254,11 +254,19 @@ async fn configured_proxy_validates_signature_claims_and_single_use() {
         h
     };
     let h = make(&claims);
-    assert_eq!(
-        expect(&a, M::GET, "/api/v1/me", &h, Value::Null, 200).await,
-        json!({"subject":"alice","serviceId":"service"})
+    let (first, second) = tokio::join!(
+        call(&a, M::GET, "/api/v1/me", h.clone(), Value::Null),
+        call(&a, M::GET, "/api/v1/me", h.clone(), Value::Null)
     );
-    expect(&a, M::GET, "/api/v1/me", &h, Value::Null, 401).await;
+    let (accepted, replayed) = if first.0 == StatusCode::OK {
+        (first, second)
+    } else {
+        (second, first)
+    };
+    assert_eq!(accepted.0, StatusCode::OK);
+    assert_eq!(accepted.2, json!({"subject":"alice","serviceId":"service"}));
+    assert_eq!(replayed.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(replayed.2, json!({"error":"invalid_identity"}));
     claims["jti"] = json!("fresh");
     for (k, v) in [
         ("exp", json!(now() - 1)),

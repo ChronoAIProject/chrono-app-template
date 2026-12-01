@@ -60,7 +60,7 @@ Once chrono-cd reports the API ready, request your identity through the connecti
 nyxid proxy request "$SERVICE_SLUG" api/v1/me --via-service "$SERVICE_ID" --output json
 ```
 
-A direct request to a configured `/api/v1/me` returns 401. With all four identity environment variables unset it returns 503, while public pages and configuration remain available. The example keeps up to 10,000 unexpired assertion IDs in the API process for replay detection. One-time writes across restarts or replicas require shared atomic replay protection. [NyxID assertion claims](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/services/identity_service.rs)
+A direct request to a configured `/api/v1/me` returns 401. With all four identity environment variables unset it returns 503, while public pages and configuration remain available. A Kameo actor in each API process records up to 10,000 unexpired assertion IDs. Concurrent requests presenting the same assertion can claim its ID only once. One-time writes across restarts or replicas require shared atomic replay protection. [NyxID assertion claims](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/services/identity_service.rs)
 
 ## Discussion spaces
 

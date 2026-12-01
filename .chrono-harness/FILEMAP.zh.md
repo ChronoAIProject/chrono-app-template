@@ -14,7 +14,7 @@
 | 网页 | `web/src/styles.css`, `web/src/corporate.css`, `web/src/navigation.css`、`web/src/Orbit.tsx`、`web/public/font-licenses.txt` | 布局、主题及画布读取当前选择；浏览器加载本地打包的字体，随网页提供字体许可 |
 | API | `api/Cargo.toml`、`api/Cargo.lock`、`api/rust-toolchain.toml`、`api/src/main.rs`、`api/src/catalog.rs`, `api/src/discussion-openapi.json` | Cargo 按锁文件构建 Axum 服务；配置驱动同源元数据、探针与供 NyxID 发现的操作 |
 | 讨论存储与路由 | `api/src/store.rs`、`api/src/discussions.rs`、`api/tests/behavior.rs` | MongoDB 驱动保存话题和评论。API 使用已存的所有者、当前角色及可见范围判定读写权限。Rust 验收用例在临时数据库核对持久化、角色变化、分页和并发公开 |
-| NyxID | `api/src/identity.rs`、`api/README.md`、`api/README.zh.md` | 校验代理传入的签名断言；应用开发者用接入指南配置服务和调用 /api/v1/me |
+| NyxID | `api/src/identity.rs`、`api/README.md`、`api/README.zh.md` | 校验代理签名断言并由进程内 Kameo actor 判定是否重复。应用开发者用接入指南配置服务和调用 /api/v1/me |
 | 镜像 | `.dockerignore`、`api/Dockerfile`、`web/Dockerfile`、`web/nginx.conf` | 从仓库根构建独立 web 和 API 镜像，由 CI 及发布工作流消费，运行时供平台探测并路由 |
 | 部署 | `infra/chrono-cd/release.mjs`、`.github/workflows/publish.yml`、`infra/chrono-cd/README.md`、`infra/chrono-cd/README.zh.md` | 开发者在派生仓指定目标，Actions 使用构建摘要生成创建规格和更新补丁。创建规格申请托管 MongoDB，并为 API 绑定数据库环境。工件保留 7 天，开发者可从运行 Summary 取得实际部署命令 |
 | 网页检查 | `web/src/config.test.ts`、`.github/workflows/web.yml` | 变更网页输入时，用 npm test --prefix web 验证配置、导出和草稿；CI 构建并启动实际镜像、读取探针和首页 |
