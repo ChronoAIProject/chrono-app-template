@@ -23,7 +23,7 @@
 | 部署检查 | `infra/chrono-cd/release.test.mjs`、`.github/workflows/deploy-check.yml` | 修改规格、发布流程或权限时，运行部署检查中登记的三个 Node 测试文件，验证目标、镜像、验收和权限边界 |
 | CD | `infra/chrono-cd/deploy.mjs`、`infra/chrono-cd/deploy.test.mjs` | production 作业消费本仓发布工件，通过受限 Key 对目标应用更新并验收实际运行的镜像；JavaScript 请求 mock 验证错误和重试行为 |
 | 凭据 | `infra/chrono-cd/scope.mjs`、`infra/chrono-cd/scope.test.mjs`、`infra/chrono-cd/credentials.md`、`infra/chrono-cd/credentials.zh.md` | 派生仓维护者通过线上规格与 NyxID 操作清单生成 Key 范围，Node 测试核对精确目标；生产 Key 只放 GitHub 环境 Secret |
-| 讨论身份 | `api/src/auth.rs`、`api/tests/behavior.rs` | API 接受已验证的浏览器会话或代理签名主体读取话题，核对 OAuth 主体并向 NyxID 查询当前组织角色。Rust 请求模拟覆盖角色和上游服务故障 |
+| 讨论身份 | `api/src/auth.rs`、`api/tests/behavior.rs` | API 接受已验证的浏览器会话或代理签名主体读取、发帖、回复和编辑，核对 OAuth 主体并向 NyxID 查询当前组织角色。Rust 请求模拟覆盖角色和上游服务故障 |
 | 浏览器登录 | `api/src/auth.rs`、`api/tests/behavior.rs`、`api/oauth.md`、`api/oauth.zh.md` | 开发者配置客户端，API 完成 OIDC 登录，将限时的组织查询授权加密存入 MongoDB，退出时删除授权。Rust 测试验证提供方响应、Cookie 和授权生命周期 |
 | 讨论区页面 | `web/src/DiscussionsPage.tsx`、`web/src/discussions.ts`、`web/src/discussions.test.ts`、`web/src/discussions.css`、`web/src/messages/en/discussions.json`、`web/src/messages/zh/discussions.json` | 浏览器读取当前身份、话题、回复及可用操作。用户在所选语言的页面切换空间、发布或回复。TypeScript 测试核对 API 请求、过期的可见范围及错误处理 |
 | 账号页面 | `web/src/AccountPage.tsx`、`web/src/account.ts`、`web/src/account.test.ts`、`web/src/useBrowserAccount.ts` | 门户和助手工具共用浏览器会话、登录及退出操作。TypeScript 测试核对会话响应及异常行为 |
