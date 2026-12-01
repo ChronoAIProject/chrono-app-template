@@ -39,4 +39,4 @@ host_release_artifact: {"version": "0.1.12", "linux_sha256": "06f52284ad8b12a71d
 install_resolver_artifact: {"version": "0.1.16-alpha.4", "linux_sha256": "a993a03da1855439a31a1b61574968953cb5637c3c03ba27a04e51a87c6032a4", "macos_sha256": "b54fe6d0d63ee7b9607866c3d063074a7d1b27f81289992f8a8bae2a6a2bd762"}
 dependabot_auto_merge: true
 dependabot_updates:
-- {"package-ecosystem": "github-actions", "directory": "/", "schedule": {"interval": "daily"}, "groups": {"chrono-pr": {"patterns": ["chrono-harness/chrono-harness-pr"]}, "chrono-host-release": {"patterns": ["chrono-harness/chrono-harness-host-release"]}, "github-actions": {"patterns": ["*"]}}}
+- {"package-ecosystem": "github-actions", "directory": "/", "schedule": {"interval": "daily"}, "groups": {"chrono-host-bootstrap": {"patterns": ["chrono-harness/chrono-harness-host-bootstrap"]}, "chrono-pr": {"patterns": ["chrono-harness/chrono-harness-pr"]}, "chrono-host-release": {"patterns": ["chrono-harness/chrono-harness-host-release"]}, "github-actions": {"patterns": ["*"]}}}

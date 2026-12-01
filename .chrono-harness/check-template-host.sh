@@ -19,7 +19,6 @@ if [ "$requests" = '[]' ]; then
     exit 0
 fi
 
-mise which chrono-pr >/dev/null
 binding=$(jq -cs '
     if length == 1 and (.[0] | type == "object")
     then .[0] | [.repository, .base]
