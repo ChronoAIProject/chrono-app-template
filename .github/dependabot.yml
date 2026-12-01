@@ -1,9 +1,6 @@
 version: 2
 updates:
-  - cooldown:
-      exclude:
-      - chrono-harness/chrono-harness-pr
-    directory: /
+  - directory: /
     groups:
       chrono-pr:
         patterns:
