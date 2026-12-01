@@ -14,7 +14,7 @@
 
 `app/full-stack`
 
-后端采用 Rust、Axum、Tokio 和 MongoDB 驱动，通过 OpenAPI 发布接口目录。
+后端采用 Rust、Axum、Kameo、Tokio 和 MongoDB 驱动，通过 OpenAPI 发布接口目录。
 
 开发者从 GitHub 模板创建仓库，使用一个本地入口启动独立的网页和 API。网页同源读取 API 发布的应用配置。
 
