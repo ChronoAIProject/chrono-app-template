@@ -23,13 +23,15 @@ Browser
 |                               +-- Grants and discussions --> MongoDB
 |                               +-- Signed proxy assertions
 |                                   +-- ReplayGuard (Kameo, per process)
+|                                       +-- Redis Streams (events)
+|                                       +-- MongoDB (snapshots)
 |
 +-- Nyx Assistant SDK
     +-- Authorization --> NyxID
     +-- Voice call (microphone + playback) <-- WebRTC --> Voice provider
 ```
 
-每个启用 NyxID 代理身份验证的 API 进程启动一个 `ReplayGuard`，供所有用户共用。API 通过签名验证断言的来源。为防止同一份有效断言被重复使用，`ReplayGuard` 最多记住 10,000 个已使用的断言编号（`jti`），再次收到同一编号时就拒绝请求。同一个用户用三份新断言发起三次请求，会占三条记录。仅打开网页不会占用记录。每份断言的有效期最长为 60 秒，actor 在处理新断言时清理过期记录。多个 API 副本各自保存判重记录。要保证同一断言在整个集群只能使用一次，需要在共享存储中原子地登记该编号。[API 身份验证实现](api/src/identity.rs)
+同一份断言再次到达时，签名仍然有效，因此 API 还会检查编号（`jti`）。使用同一组 Redis 和 MongoDB 数据库、签发方、受众及服务 ID 的 API 副本共享已用断言的事件流。每个进程的 Kameo `ReplayGuard` 都要等 Redis 按预期版本追加事件并确认刷盘，才把编号加入内存并接受请求。各副本合计最多容纳 10,000 个未过期编号，同一用户用三份新断言发起请求会占三条。重启后，actor 从 MongoDB 快照恢复，并重放后续 Redis 事件。[快照与日志清理](api/README.zh.md#断言状态恢复)
 
 每通电话在浏览器中使用自己的麦克风轨道和 WebRTC 连接，挂断时释放两者。后端共享的 actor 随 API 进程运行。[助手身份与语音通话](docs/identity.zh.md)
 

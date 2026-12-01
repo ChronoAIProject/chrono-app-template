@@ -14,11 +14,11 @@
 | 网页 | `web/src/styles.css`, `web/src/corporate.css`, `web/src/navigation.css`、`web/src/Orbit.tsx`、`web/public/font-licenses.txt` | 布局、主题及画布读取当前选择；浏览器加载本地打包的字体，随网页提供字体许可 |
 | API | `api/Cargo.toml`、`api/Cargo.lock`、`api/rust-toolchain.toml`、`api/src/main.rs`、`api/src/catalog.rs`, `api/src/discussion-openapi.json` | Cargo 按锁文件构建 Axum 服务；配置驱动同源元数据、探针与供 NyxID 发现的操作 |
 | 讨论存储与路由 | `api/src/store.rs`、`api/src/discussions.rs`、`api/tests/behavior.rs` | MongoDB 驱动保存话题和评论。API 使用已存的所有者、当前角色及可见范围判定读写权限。Rust 验收用例在临时数据库核对持久化、角色变化、分页和并发公开 |
-| NyxID | `api/src/identity.rs`、`api/README.md`、`api/README.zh.md` | 校验代理签名断言并由进程内 Kameo actor 判定是否重复。应用开发者用接入指南配置服务和调用 /api/v1/me |
+| NyxID | `api/src/identity.rs`、`api/src/replay.rs`、`api/README.md`、`api/README.zh.md` | 校验代理签名断言并由 Kameo actor 和共享 Redis Streams 判重，支持 MongoDB 快照恢复及可选的空闲日志清理。应用开发者用接入指南配置服务和调用 /api/v1/me |
 | 镜像 | `.dockerignore`、`api/Dockerfile`、`web/Dockerfile`、`web/nginx.conf` | 从仓库根构建独立 web 和 API 镜像，由 CI 及发布工作流消费，运行时供平台探测并路由 |
 | 部署 | `infra/chrono-cd/release.mjs`、`.github/workflows/publish.yml`、`infra/chrono-cd/README.md`、`infra/chrono-cd/README.zh.md` | 开发者在派生仓指定目标，Actions 使用构建摘要生成创建规格和更新补丁。创建规格申请托管 MongoDB，并为 API 绑定数据库环境。工件保留 7 天，开发者可从运行 Summary 取得实际部署命令 |
 | 网页检查 | `web/src/config.test.ts`、`.github/workflows/web.yml` | 变更网页输入时，用 npm test --prefix web 验证配置、导出和草稿；CI 构建并启动实际镜像、读取探针和首页 |
-| API 检查 | `api/tests/behavior.rs`、`.github/workflows/api.yml` | 变更 API 或根配置时，Rust 测试使用临时生成的签名密钥及模拟 JWKS 验证身份和路由。CI 启动 MongoDB、运行数据库验收用例，并通过构建出的 API 镜像读取公开话题 |
+| API 检查 | `api/tests/behavior.rs`、`.github/workflows/api.yml` | 变更 API 或根配置时，Rust 测试使用临时生成的签名密钥及模拟 JWKS 验证身份和路由。CI 启动 MongoDB 和启用 AOF 的 Redis、运行数据库验收用例，并通过构建出的 API 镜像读取公开话题 |
 | 部署检查 | `infra/chrono-cd/release.test.mjs`、`.github/workflows/deploy-check.yml` | 修改规格、发布流程或权限时，运行部署检查中登记的三个 Node 测试文件，验证目标、镜像、验收和权限边界 |
 | CD | `infra/chrono-cd/deploy.mjs`、`infra/chrono-cd/deploy.test.mjs` | production 作业消费本仓发布工件，通过受限 Key 对目标应用更新并验收实际运行的镜像；JavaScript 请求 mock 验证错误和重试行为 |
 | 凭据 | `infra/chrono-cd/scope.mjs`、`infra/chrono-cd/scope.test.mjs`、`infra/chrono-cd/credentials.md`、`infra/chrono-cd/credentials.zh.md` | 派生仓维护者通过线上规格与 NyxID 操作清单生成 Key 范围，Node 测试核对精确目标；生产 Key 只放 GitHub 环境 Secret |

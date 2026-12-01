@@ -62,7 +62,17 @@ chrono-cd 报告新 API 副本就绪后，使用该连接读取身份。响应�
 nyxid proxy request "$SERVICE_SLUG" api/v1/me --via-service "$SERVICE_ID" --output json
 ```
 
-直接访问配置完成的 `/api/v1/me` 会返回 401。四个身份环境变量均未设置时，该接口返回 503，公开页面和配置接口仍可使用。每个 API 进程用一个 Kameo actor 对已验证断言的 `jti` 去重，并发请求中只有一个能使用该断言，至多保留 10,000 个未过期记录。跨重启或跨副本的一次性写操作需要共享的原子去重存储。[NyxID 签名字段](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/services/identity_service.rs)
+直接访问配置完成的 `/api/v1/me` 会返回 401。四个身份环境变量均未设置时，该接口返回 503，公开页面和配置接口仍可使用。[NyxID 签名字段](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/services/identity_service.rs)
+
+## 断言状态恢复
+
+使用同一组 Redis 和 MongoDB 数据库、签发方、受众及服务 ID 的 API 副本共享已用断言的事件流。每个进程的 Kameo `ReplayGuard` 都要等 Redis 按预期版本追加事件并确认刷盘，才把编号加入内存并接受请求。各副本合计最多容纳 10,000 个未过期编号，同一用户用三份新断言发起请求会占三条。重启后，actor 从 MongoDB 快照恢复，并重放后续 Redis 事件。
+
+设置 API 的 `REDIS_URL` 指向持久化 Redis 7.2 或更高版本，启用 AOF 和 `noeviction`。本地开发在配置代理身份后自动启动 Redis，端口为 26379。生产连接凭据通过服务密钥注入。每次追加都在同一连接执行 `XADD` 和 `WAITAOF`，默认要求主节点刷盘。可以用 `NYXID_REPLAY_AOF_REPLICAS` 指定还需确认刷盘的副本数（默认 0）。故障切换需要提升含已确认事件的副本。写入无法确认时，API 返回 503 并丢弃缓存状态。
+
+每次启动或最近一条断言之后连续空闲 5 秒，后台将状态和事件序号写入 MongoDB，等待多数派写入日志确认。默认保留完整事件流。每个启用 `NYXID_REPLAY_PRUNE_LOGS=true` 的副本，每轮空闲最多从共享流中删除 256 条快照已经覆盖的事件。清理开启后需一起备份快照及后续事件。Redis 应使用专属持久化键空间。事件序号落后于快照或恢复遇到缺口时，代理请求返回 503。
+
+首次从纯内存版本切换时，旧进程此前接受过的断言无法回填。需要跨版本保证一次性时，应先停旧实例并等旧断言过期，再开放新实例流量。
 
 ## 讨论空间
 
@@ -80,4 +90,4 @@ nyxid proxy request "$SERVICE_SLUG" api/v1/me --via-service "$SERVICE_ID" --outp
 
 API 在 MongoDB 的 `discussionThreads` 集合保存话题，每个话题及其评论放在同一文档，使独立 MongoDB 实例也能以原子操作核对可见范围并写入。每个话题最多 1,000 条评论，每条最多 2,000 个 Unicode 码点。空数据库的 `GET /api/v1/threads?space=public` 返回空列表。代理读取时，服务端核对签名身份。组织 Key 的签名主体与话题所属组织匹配时可读取。个人代理调用者要读取内部话题，还需要同一主体的 NyxID 访问令牌来证明成员身份。上面的服务登记默认关闭访问令牌转发。网页写入使用浏览器会话。[浏览器 OAuth](oauth.zh.md) · [MongoDB 配置](../infra/chrono-cd/README.zh.md#mongodb)
 
-在 `api/` 目录运行 `cargo test --locked`。启动本地开发数据库后，运行 `TEST_MONGODB_URI=mongodb://127.0.0.1:27018 cargo test --locked -- --ignored` 验证数据库行为。验收用例创建并删除临时测试数据库。CI 使用独立的 MongoDB 服务运行这些用例，再通过实际 API 镜像读取公开话题列表。
+在 `api/` 目录运行 `cargo test --locked`。启动本地 MongoDB 和启用 AOF 的 Redis 后，运行 `TEST_MONGODB_URI=mongodb://127.0.0.1:27018 TEST_REDIS_URL=redis://127.0.0.1:26379 cargo test --locked -- --ignored` 验证数据库行为。CI 启动这两个服务，再通过实际 API 镜像读取公开话题列表。

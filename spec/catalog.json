@@ -23,7 +23,7 @@
       "behavior": "Developers create a GitHub repository from the template and start independent web and Rust API services through one development entry point. The API uses Axum, Kameo, Tokio and the MongoDB Rust driver and publishes its OpenAPI catalog.",
       "acceptance": [
         "Both health endpoints respond and /api/app serves the chosen name and appearance to the same-origin website.",
-        "The protected read-only operation verifies a NyxID assertion for this service. The public site also works without identity configuration.",
+        "The protected read-only operation verifies a NyxID assertion for this service. Replicas sharing a stream accept an assertion once across restarts. MongoDB snapshot recovery replays subsequent Redis Streams events and optional idle cleanup removes only covered log entries. The public site also works without identity configuration.",
         "The local development task starts a persistent MongoDB on loopback or uses the supplied MONGODB_URI. Restarting the API preserves discussions."
       ]
     },

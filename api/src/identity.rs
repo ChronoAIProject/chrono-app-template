@@ -1,11 +1,7 @@
 use super::*;
+use crate::replay::ReplayGuard;
 use jsonwebtoken::{decode, decode_header, jwk::JwkSet, Algorithm, DecodingKey, Validation};
-use kameo::{
-    actor::{ActorRef, Spawn},
-    error::SendError,
-    message::{Context, Message},
-    Actor,
-};
+use kameo::actor::ActorRef;
 use std::time::Instant;
 use tokio::sync::Mutex;
 use url::Url;
@@ -104,45 +100,6 @@ impl Keys {
         Ok(decode::<Value>(token, &key, &v).map_err(|_| BAD)?.claims)
     }
 }
-#[derive(Actor, Default)]
-struct ReplayGuard {
-    used: HashMap<String, u64>,
-    last_pruned: u64,
-}
-
-struct ClaimAssertion {
-    id: String,
-    expires: u64,
-}
-
-impl Message<ClaimAssertion> for ReplayGuard {
-    type Reply = Result<()>;
-
-    async fn handle(
-        &mut self,
-        claim: ClaimAssertion,
-        _: &mut Context<Self, Self::Reply>,
-    ) -> Self::Reply {
-        // Time can advance while an authenticated request waits in the mailbox.
-        let now = now();
-        if claim.expires <= now {
-            return Err(BAD);
-        }
-        if self.last_pruned != now {
-            self.used.retain(|_, until| *until > now);
-            self.last_pruned = now;
-        }
-        if self.used.contains_key(&claim.id) {
-            return Err(BAD);
-        }
-        if self.used.len() >= 10_000 {
-            return Err(DOWN);
-        }
-        self.used.insert(claim.id, claim.expires);
-        Ok(())
-    }
-}
-
 struct Proxy {
     issuer: String,
     jwks: Url,
@@ -156,7 +113,10 @@ pub struct Verifier {
     keys: Keys,
 }
 impl Verifier {
-    pub fn new(env: &Settings) -> std::result::Result<Self, Box<dyn Error>> {
+    pub fn new(
+        env: &Settings,
+        db: &mongodb::Database,
+    ) -> std::result::Result<Self, Box<dyn Error>> {
         let names = [
             "NYXID_JWT_ISSUER",
             "NYXID_JWKS_URL",
@@ -175,7 +135,7 @@ impl Verifier {
                 jwks: endpoint(url, false)?,
                 audience: aud.into(),
                 service: svc.into(),
-                replays: ReplayGuard::spawn_default(),
+                replays: ReplayGuard::start(db, &serde_json::to_string(&[issuer, aud, svc])?, env)?,
             })
         } else {
             None
@@ -221,17 +181,7 @@ impl Verifier {
             return Err(BAD);
         }
         let id = c["jti"].as_str().filter(|v| ident(v)).ok_or(BAD)?;
-        proxy
-            .replays
-            .ask(ClaimAssertion {
-                id: id.into(),
-                expires: exp,
-            })
-            .await
-            .map_err(|err| match err {
-                SendError::HandlerError(reason) => reason,
-                _ => DOWN,
-            })?;
+        ReplayGuard::claim(&proxy.replays, id, exp).await?;
         Ok(c)
     }
 }
@@ -240,41 +190,5 @@ impl Verifier {
 impl Verifier {
     pub fn test_key_url(&mut self, url: Url) {
         self.proxy.as_mut().unwrap().jwks = url;
-    }
-}
-
-#[cfg(test)]
-mod replay_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn expired_entries_free_capacity_and_expired_claims_are_rejected() {
-        let until = now() + 60;
-        let mut used: HashMap<_, _> = (0..9_999).map(|n| (n.to_string(), until)).collect();
-        used.insert("old".into(), now() - 1);
-        let actor = ReplayGuard::spawn(ReplayGuard {
-            used,
-            last_pruned: 0,
-        });
-        let claim = |id: &str, expires| ClaimAssertion {
-            id: id.into(),
-            expires,
-        };
-
-        actor.ask(claim("new", until)).await.unwrap();
-        assert!(matches!(
-            actor.ask(claim("overflow", until)).await,
-            Err(SendError::HandlerError(ApiError(
-                StatusCode::SERVICE_UNAVAILABLE,
-                _
-            )))
-        ));
-        assert!(matches!(
-            actor.ask(claim("late", now())).await,
-            Err(SendError::HandlerError(ApiError(
-                StatusCode::UNAUTHORIZED,
-                _
-            )))
-        ));
     }
 }

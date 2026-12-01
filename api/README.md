@@ -60,7 +60,17 @@ Once chrono-cd reports the API ready, request your identity through the connecti
 nyxid proxy request "$SERVICE_SLUG" api/v1/me --via-service "$SERVICE_ID" --output json
 ```
 
-A direct request to a configured `/api/v1/me` returns 401. With all four identity environment variables unset it returns 503, while public pages and configuration remain available. A Kameo actor in each API process records up to 10,000 unexpired assertion IDs. Concurrent requests presenting the same assertion can claim its ID only once. One-time writes across restarts or replicas require shared atomic replay protection. [NyxID assertion claims](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/services/identity_service.rs)
+A direct request to a configured `/api/v1/me` returns 401. With all four identity environment variables unset it returns 503, while public pages and configuration remain available. [NyxID assertion claims](https://github.com/ChronoAIProject/NyxID/blob/34d0fed24694e82b33c22e73a63527e1b6b59d06/backend/src/services/identity_service.rs)
+
+## Assertion recovery
+
+API replicas using the same Redis and MongoDB databases, issuer, audience and service ID share one stream of accepted assertion IDs. A Kameo `ReplayGuard` in each process accepts a claim only after Redis confirms its event on disk at the expected stream revision. The stream allows 10,000 unexpired IDs across replicas. Three requests with fresh assertions occupy three entries. After a restart, the actor restores the MongoDB snapshot and replays later Redis events.
+
+Set the API's `REDIS_URL` to persistent Redis 7.2 or later with AOF and `noeviction`. Local development starts Redis on port 26379 when proxy identity is configured. Supply production credentials as a service secret. Each append runs `XADD` and `WAITAOF` on the same connection and requires a local disk acknowledgement. Set `NYXID_REPLAY_AOF_REPLICAS` to the number of additional replicas that must fsync (default 0). Failover must promote a replica containing all acknowledged events. An uncertain write drops the cached state and returns 503.
+
+After five seconds without a claim, a background task saves the state and stream position to MongoDB with majority journaled acknowledgement. The default retains the complete stream. Each replica with `NYXID_REPLAY_PRUNE_LOGS=true` trims up to 256 covered events from the shared stream per idle pass. Back up the snapshot and its remaining stream together when trimming. Use a dedicated persistent Redis namespace. A stream behind its snapshot or a gap during replay yields 503.
+
+On the first rollout from the in-memory version, earlier claims exist only in the old processes. To maintain single use across this transition, drain the old replicas and let their assertions expire before admitting new traffic.
 
 ## Discussion spaces
 
@@ -78,4 +88,4 @@ The Assistant’s public read tools fetch without cookies. To use a private read
 
 The API stores a thread and its replies in one MongoDB document in `discussionThreads`. A write can check the parent audience and change its content atomically on standalone MongoDB. Each thread holds up to 1,000 comments of up to 2,000 Unicode code points each. On a new empty deployment, `GET /api/v1/threads?space=public` returns an empty list. The API checks signed proxy identities on read operations. An organization-owned key can read a thread that belongs to its verified organization subject. A personal proxy caller needs a NyxID access token for the same subject to prove membership for an internal read. The service registration above keeps access-token forwarding disabled. Interactive writes use the browser session. [Browser OAuth setup](oauth.md) · [MongoDB provisioning](../infra/chrono-cd/README.md#mongodb)
 
-From the `api/` directory run `cargo test --locked`. Start the local development database and run `TEST_MONGODB_URI=mongodb://127.0.0.1:27018 cargo test --locked -- --ignored` for database acceptance. The suite creates and removes temporary test databases. CI runs it against an isolated MongoDB service and also reads the public feed through the built API container.
+From the `api/` directory run `cargo test --locked`. With local MongoDB and AOF-enabled Redis running, use `TEST_MONGODB_URI=mongodb://127.0.0.1:27018 TEST_REDIS_URL=redis://127.0.0.1:26379 cargo test --locked -- --ignored` for database acceptance. CI provisions both services and also reads the public feed through the built API container.

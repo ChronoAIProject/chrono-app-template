@@ -14,6 +14,10 @@
 
 项目名和应用名接受 1–40 位小写字母、数字和内部连字符。应用名须在个人或组织范围内唯一，平台另有保留名。`nyxid proxy request chrono-cd api/v1/account --output json` 可查看部署权限、配额及组织 ID。
 
+## 代理身份事件存储
+
+部署启用了代理身份验证的 API 前，先准备 Redis 7.2 或更高版本的持久化主节点，开启 AOF 和 `noeviction`。在 API 服务的 `REDIS_URL` 密钥中配置连接地址。MongoDB 托管插件保存快照。[刷盘确认和空闲清理配置](../../api/README.zh.md#断言状态恢复)
+
 ## MongoDB
 
 首次创建的规格自动申请 `mongodb` 托管插件。chrono-cd 为该应用开通独立数据库和只能访问该库的用户，将连接 URI 和库名通过 `MONGODB_URI`、`MONGODB_DATABASE` 注入 API 容器。网页通过 HTTP 访问 API。GitHub 无需保存数据库连接凭据。

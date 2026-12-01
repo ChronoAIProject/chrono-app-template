@@ -17,13 +17,15 @@ Browser
 |                               +-- Grants and discussions --> MongoDB
 |                               +-- Signed proxy assertions
 |                                   +-- ReplayGuard (Kameo, per process)
+|                                       +-- Redis Streams (events)
+|                                       +-- MongoDB (snapshots)
 |
 +-- Nyx Assistant SDK
     +-- Authorization --> NyxID
     +-- Voice call (microphone + playback) <-- WebRTC --> Voice provider
 ```
 
-NyxID 为每次代理请求签发新断言。同一份断言再次到达 API 时，签名仍然有效，所以 API 还会检查断言编号（`jti`）。每个启用代理身份验证的 API 进程有一个 Kameo `ReplayGuard`，供所有用户共用，最多保存 10,000 个已使用的编号。一个用户用三份新断言发起请求，就占三条记录。断言有效期最长 60 秒。处理新断言时，actor 会移除过期记录。各个 API 副本分别判重。[API 身份验证实现](../api/src/identity.rs)
+同一份断言再次到达时，签名仍然有效，因此 API 还会检查编号（`jti`）。使用同一组 Redis 和 MongoDB 数据库、签发方、受众及服务 ID 的 API 副本共享已用断言的事件流。每个进程的 Kameo `ReplayGuard` 都要等 Redis 按预期版本追加事件并确认刷盘，才把编号加入内存并接受请求。各副本合计最多容纳 10,000 个未过期编号，同一用户用三份新断言发起请求会占三条。重启后，actor 从 MongoDB 快照恢复，并重放后续 Redis 事件。[快照与日志清理](../api/README.zh.md#断言状态恢复)
 
 ## 四种使用状态
 
@@ -70,7 +72,7 @@ NyxID 为每次代理请求签发新断言。同一份断言再次到达 API 时
 
 ## 智能体怎样调用业务 API
 
-应用所有者向 NyxID 登记应用的 HTTPS 根地址和 `/api/openapi.json`，开启签名身份传递，并为 API 配置签发方、JWKS 地址、受众及服务连接 ID。获授权的智能体通过这个连接调用 `GET /api/v1/me`。NyxID 为这次请求注入新的 `X-NyxID-Identity-Token`。API 验证签名、目标服务及有效期，在当前进程中核对令牌 ID 尚未使用，随后返回 `subject` 和 `serviceId`。这条路径可以验证登记的连接。配置完成后，在浏览器直接访问会返回 401。新应用尚未启用身份验证时返回 503。[登记服务并验证代理调用](../api/README.zh.md) · [NyxID 签发实现](https://github.com/ChronoAIProject/NyxID/blob/f1661b635c79e1d08dbf3c483ebae218b2f30338/backend/src/services/identity_service.rs)
+应用所有者向 NyxID 登记应用的 HTTPS 根地址和 `/api/openapi.json`，开启签名身份传递，并为 API 配置签发方、JWKS 地址、受众及服务连接 ID。获授权的智能体通过这个连接调用 `GET /api/v1/me`。NyxID 为这次请求注入新的 `X-NyxID-Identity-Token`。API 验证签名、目标服务及有效期，通过共享事件流核对令牌 ID 尚未使用，随后返回 `subject` 和 `serviceId`。这条路径可以验证登记的连接。配置完成后，在浏览器直接访问会返回 401。新应用尚未启用身份验证时返回 503。[登记服务并验证代理调用](../api/README.zh.md) · [NyxID 签发实现](https://github.com/ChronoAIProject/NyxID/blob/f1661b635c79e1d08dbf3c483ebae218b2f30338/backend/src/services/identity_service.rs)
 
 部署也有所有者。chrono-cd 应用可以归个人或组织所有。GitHub Actions 使用范围受限的部署凭据更新镜像，该凭据保存在 GitHub 部署环境中。OAuth 客户端 ID、Agent Key ID、服务连接 ID 和部署所有者 ID 分别标识不同对象。[部署自己的应用](../infra/chrono-cd/README.zh.md) · [限制部署凭据权限](../infra/chrono-cd/credentials.zh.md)
 

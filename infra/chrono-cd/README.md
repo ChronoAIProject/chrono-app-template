@@ -14,6 +14,10 @@ GitHub Actions builds and pushes separate Linux amd64 web and API images from yo
 
 Project and app names accept 1–40 lowercase letters, digits and internal hyphens. App names must be unique within a personal or organization scope. The platform reserves some names. Run `nyxid proxy request chrono-cd api/v1/account --output json` to inspect permissions, quota and organization IDs.
 
+## Proxy identity event storage
+
+For an API with signed proxy identity enabled, provision a durable Redis 7.2+ primary before deploying the API. Inject its connection URL as the API service secret `REDIS_URL`. Use AOF and a non-evicting persistent store. The MongoDB add-on stores the snapshots. [Durability settings and idle cleanup](../../api/README.md#assertion-recovery)
+
 ## MongoDB
 
 The creation manifest requests the managed `mongodb` add-on. chrono-cd provisions a database and a database-scoped user for the app, then injects the connection URI and database name into the API container as `MONGODB_URI` and `MONGODB_DATABASE`. These values do not need to be copied into GitHub. The web container communicates with the API over HTTP.
