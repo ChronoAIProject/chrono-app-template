@@ -77,7 +77,7 @@ API 在 MongoDB 中加密保存用于查询组织信息的 OAuth 授权。浏览
 ## 登记 API 供智能体调用
 
 1. 在门户打开「OpenAPI 规范」，也可以在自己的部署上请求 `GET /api/openapi.json`。这个公开目录包含应用配置操作（`getAppConfig`）、可发现的讨论操作以及受保护的调用者身份操作（`getMyIdentity`）。
-2. 将部署的 HTTPS 源地址和完整 OpenAPI URL 登记为 NyxID 自定义服务。将 `SERVICE_SLUG` 设为服务 slug，将 `SERVICE_ID` 设为登记时返回的连接 ID。运行 `nyxid catalog endpoints "$SERVICE_SLUG" --output json` 检查操作发现结果。在连接上开启签名身份传递，并为 API 配置签发方、JWKS 地址、受众及服务连接 ID。[登记与配置服务连接](../api/README.zh.md)
+2. 将部署的 HTTPS 源地址和供代理发现的 `/api/nyxid/openapi.json` 完整地址 登记为 NyxID 自定义服务。将 `SERVICE_SLUG` 设为服务 slug，将 `SERVICE_ID` 设为登记时返回的连接 ID。运行 `nyxid catalog endpoints "$SERVICE_SLUG" --output json` 检查操作发现结果。在连接上开启签名身份传递，并为 API 配置签发方、JWKS 地址、受众及服务连接 ID。[登记与配置服务连接](../api/README.zh.md)
 3. API 就绪后，使用获准访问该连接的 NyxID CLI 会话，通过代理调用 `GET /api/v1/me`。
 
    ```sh

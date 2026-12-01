@@ -110,6 +110,35 @@ async fn mongo_app() -> App {
 }
 
 #[tokio::test]
+async fn nyxid_discovery_describes_proxy_calls() {
+    let app = Application::new(defaults(), &Settings::new())
+        .await
+        .unwrap();
+    let headers = HeaderMap::new();
+    let doc = expect(
+        &app,
+        M::GET,
+        "/api/nyxid/openapi.json",
+        &headers,
+        Value::Null,
+        200,
+    )
+    .await;
+    let paths = &doc["paths"];
+    assert_eq!(paths["/api/v1/me"]["get"]["operationId"], "getMyIdentity");
+    assert_eq!(paths["/api/app"]["get"]["operationId"], "getAppConfig");
+    let thread = &paths["/api/v1/threads/{threadId}"];
+    assert_eq!(thread["get"]["operationId"], "getDiscussionThread");
+    assert_eq!(thread["parameters"][0]["name"], "threadId");
+    assert_eq!(thread["get"]["security"], json!([{}, {"NyxIDProxy": []}]));
+    assert!(thread.get("patch").is_none());
+    assert!(paths["/api/v1/threads"].get("post").is_none());
+    assert!(paths
+        .get("/api/v1/threads/{threadId}/comments/{commentId}")
+        .is_none());
+}
+
+#[tokio::test]
 async fn startup_and_public_routes() {
     let a = Application::new(defaults(), &Settings::new())
         .await
