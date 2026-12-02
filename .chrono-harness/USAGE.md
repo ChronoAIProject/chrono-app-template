@@ -6,7 +6,7 @@ In the repository root, run `mise trust` and `mise run harness-setup`. By defaul
 
 ## Update the upstream template
 
-The engineering upstream for `ChronoAIProject/chrono-app-template` is the template’s `main` branch. Its installer, mise recipes and host checks are inherited together. The Copier source in `template-answers.yml` manages tool choices. The application team maintains the [application file registry](FILEMAP.md). [Upstream template](https://github.com/chrono-harness/chrono-harness-template)
+The engineering upstream for `ChronoAIProject/chrono-app-template` is the template’s `main` branch. Its installer, mise recipes and host checks are inherited together. The Copier source in `template-answers.yml` manages tool choices. [Upstream template](https://github.com/chrono-harness/chrono-harness-template)
 
 For a template update, start an integration branch from the latest application `dev` and run the following in that branch. Review changes against the application’s repository binding, required `check`, translations and npm/Cargo dependency updates. Run the setup below and land the PR with a merge commit so the next update can reuse the shared Git history.
 
@@ -36,7 +36,7 @@ Initial setup uses Git, mise and system commands. It reads the GitHub repository
 
 ## Work in this repository
 
-The checkout adopts all upstream rules by default. Use `.chrono-harness/rules.json` to select rule IDs. Read the root instructions and the file registry for the current host. [English working instructions](../CLAUDE.en.md) · [Generated guide](../CLAUDE.md) · [Application registry](FILEMAP.md)
+The checkout adopts all upstream rules by default. Use `.chrono-harness/rules.json` to select rule IDs. Read the root instructions and the file registry for the current host. [English working instructions](../CLAUDE.en.md) · [Generated guide](../CLAUDE.md) · [File registry](FILEMAP.json)
 
 Run `mise exec -- chrono-pr pr-reminders` to view local reminders. Use `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA` to query GitHub for a specific candidate. The origin supplies the repository. The platform event or remote HEAD determines the target branch. Configure required checks and timeouts in `.chrono-harness/pr-policy.json`.
 
