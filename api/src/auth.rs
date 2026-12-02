@@ -74,7 +74,7 @@ fn account(lang: Option<&str>, status: Option<&str>) -> String {
         })
         .unwrap_or(registry["defaultLocale"].as_str().unwrap());
     format!(
-        "/{lang}/{}#account",
+        "/{lang}/account{}",
         status.map(|s| format!("?auth={s}")).unwrap_or_default()
     )
 }

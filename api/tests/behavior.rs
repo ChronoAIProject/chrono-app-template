@@ -202,7 +202,7 @@ async fn service_setup_requires_the_account_shown_and_an_explicit_browser_post()
     assert_eq!(different_user.status(), StatusCode::SEE_OTHER);
     assert_eq!(
         different_user.headers()["location"],
-        "/zh/?auth=serviceSignIn#account"
+        "/zh/account?auth=serviceSignIn"
     );
     let mut wrong_origin = browser(&app, "alice", None);
     wrong_origin.insert("origin", "https://other.example".parse().unwrap());
@@ -212,7 +212,7 @@ async fn service_setup_requires_the_account_shown_and_an_explicit_browser_post()
     );
     assert_eq!(
         post(browser(&app, "alice", None)).await.unwrap().headers()["location"],
-        "/zh/?auth=serviceSignIn#account"
+        "/zh/account?auth=serviceSignIn"
     );
 }
 
@@ -285,7 +285,7 @@ async fn startup_and_public_routes() {
         json!({"enabled":false,"hostedNyxID":false,"user":null})
     );
     let (_, headers, _) = call(&a, M::GET, "/api/auth/nyxid/login?lang=zh", h, Value::Null).await;
-    assert_eq!(headers["location"], "/zh/?auth=unavailable#account");
+    assert_eq!(headers["location"], "/zh/account?auth=unavailable");
 }
 
 #[tokio::test]
@@ -311,7 +311,7 @@ async fn session_purpose_authority_expiry_and_write_origin() {
         Value::Null,
     )
     .await;
-    assert_eq!(headers["location"], "/en/?auth=failed#account");
+    assert_eq!(headers["location"], "/en/account?auth=failed");
 }
 
 struct MockServer {
@@ -610,7 +610,7 @@ async fn oidc_login_pkce_org_roles_and_logout() {
     h.insert("cookie", flow.parse().unwrap());
     let path = format!("/api/auth/nyxid/callback?code=fixture&state={}", q["state"]);
     let (_, reply, _) = call(&a, M::GET, &path, h, Value::Null).await;
-    assert_eq!(reply["location"], "/zh/#account");
+    assert_eq!(reply["location"], "/zh/account");
     let session = reply
         .get_all(SET_COOKIE)
         .iter()
@@ -757,7 +757,7 @@ async fn hosted_setup_uses_personal_connections_and_checks_the_provider_handoff(
     );
     connection["catalog_service_id"] = json!("different-id");
     *keys.lock().unwrap() = json!([connection]);
-    assert_eq!(setup().await, "/zh/?auth=serviceUnavailable#account");
+    assert_eq!(setup().await, "/zh/account?auth=serviceUnavailable");
     assert_eq!(posts.load(std::sync::atomic::Ordering::Relaxed), 0);
     connection["catalog_service_id"] = json!("studio-id");
     connection["is_active"] = json!(true);
@@ -765,12 +765,12 @@ async fn hosted_setup_uses_personal_connections_and_checks_the_provider_handoff(
     *keys.lock().unwrap() = json!([connection]);
     assert_eq!(setup().await, "https://nyxid.ai/connect/nyx_clk_fixture");
     *connect_response.lock().unwrap() = (StatusCode::FORBIDDEN, "");
-    assert_eq!(setup().await, "/zh/?auth=serviceUnavailable#account");
+    assert_eq!(setup().await, "/zh/account?auth=serviceUnavailable");
     *connect_response.lock().unwrap() = (
         StatusCode::OK,
         "https://other.example/connect/nyx_clk_wrong",
     );
-    assert_eq!(setup().await, "/zh/?auth=serviceUnavailable#account");
+    assert_eq!(setup().await, "/zh/account?auth=serviceUnavailable");
     assert_eq!(posts.load(std::sync::atomic::Ordering::Relaxed), 3);
     app.store.db.drop().await.unwrap();
 }

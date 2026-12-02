@@ -5,7 +5,7 @@ import type { AppConfig } from './config'
 import type { BrowserAccount } from './useBrowserAccount'
 
 import { messages, resourceLinks } from './messages'
-import { pageHash } from './locale'
+import { pageHref } from './locale'
 import type { Locale } from './locale'
 
 export function Account({ config, locale, account, serviceChat, changeChat }: {
@@ -35,7 +35,7 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
   }
 
   return <main className="shell account">
-    <a className="back-link" href="#"><ArrowLeft size={13} /> {copy.overview}</a>
+    <a className="back-link" href={pageHref(locale, 'overview')}><ArrowLeft size={13} /> {copy.overview}</a>
     <h1>{copy.title}</h1>
     {notice && <p className="notice" role="status">{copy[notice]}</p>}
     <div className="account-grid">
@@ -83,7 +83,7 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
         </> : <p>{copy.registrationDescription}</p>}
         <div className="account-links">
           <a href={links.openapi} target="_blank" rel="noreferrer"><Braces size={16} /> {copy.openapi} <ArrowUpRight size={14} /></a>
-          <a href={pageHash('identity')}><BookOpen size={16} /> {copy.guide}</a>
+          <a href={pageHref(locale, 'identity')}><BookOpen size={16} /> {copy.guide}</a>
         </div>
       </section>
     </div>

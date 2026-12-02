@@ -34,7 +34,8 @@
       "behavior": "Combine Workspace, Gallery, Focus or ChronoAI editorial with NyxID, Metaverse CMA or ChronoAI colors.",
       "acceptance": [
         "All twelve combinations can be selected, previewed and exported, including on narrow screens. Refreshing restores the draft.",
-        "Replace app.config.json with the exported file and restart the API. A new visitor sees the selected appearance."
+        "Replace app.config.json with the exported file and restart the API. A new visitor sees the selected appearance.",
+        "New pages inherit the active typography and palette. A downstream stylesheet can override shared colors or fonts for the portal, studio preview and its own components."
       ]
     },
     {
@@ -110,7 +111,8 @@
       "behavior": "Default first visits to English, support Simplified Chinese, encode the selected locale in the URL and remember it in the browser.",
       "acceptance": [
         "Navigation, studio, identity, account and OAuth returns preserve the locale. Switching language retains the page and mounted assistant.",
-        "Provide linked English and Chinese repository guides. Adding a language requires a registry entry and translated resources without application logic changes."
+        "Provide linked English and Chinese repository guides. Adding a language requires a registry entry and translated resources without application logic changes.",
+        "Pages, developer guides and discussion destinations have shareable locale-prefixed paths. Direct loads, reloads and browser history return to the same destination. Existing portal hash bookmarks open their canonical paths."
       ]
     }
   ],
