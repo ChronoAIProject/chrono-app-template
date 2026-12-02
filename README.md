@@ -75,4 +75,4 @@ Keep the English edition at each unsuffixed Markdown path. For each new language
 
 For work on this repository, run `mise run harness-setup` to bind the installed development tools to the current origin and default branch. [Engineering tools](.chrono-harness/USAGE.md) · [Working rules in English](CLAUDE.en.md) · [File registry](.chrono-harness/FILEMAP.md) · [Product requirements](spec/catalog.json)
 
-The default change check reads the [machine file registry](.chrono-harness/FILEMAP.json). Run `mise exec -- chrono-harness check` in your development worktree.
+The [machine file registry](.chrono-harness/FILEMAP.json) records the files in this host.

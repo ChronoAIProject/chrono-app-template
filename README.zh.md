@@ -79,4 +79,4 @@ API 默认启用助手。设置 `NYX_ASSISTANT_ENABLED=false` 可以关闭挂件
 
 英文文档使用原文件名，新增译文使用同一目录和语言后缀，例如 `README.fr.md`、`api/oauth.fr.md` 和 `docs/identity.fr.md`。更新各语言文档的切换链接，正文引用指向同语言指南。打开新语言的主页，验证切换语言后保留当前页面，登录回跳正常，设置指南可读。更新消息后运行[网页检查](.github/workflows/web.yml)。
 
-默认变更检查读取[机器文件登记](.chrono-harness/FILEMAP.json)。在开发工作树运行 `mise exec -- chrono-harness check`。
+[机器文件登记](.chrono-harness/FILEMAP.json)列出了宿主文件。
