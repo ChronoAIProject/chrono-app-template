@@ -9,6 +9,7 @@
 用户通过 GitHub 模板创建新仓并克隆，安装 mise 后即可从已生成的宿主配置完成首次安装。
 
 - 在未安装 Python 的新检出执行登记的 harness-setup，可从工作树外的安装目录运行所选发行工具。
+- 跟随 chrono-harness-template/main 的正式版组件通道。PR 的必需检查在 Linux x64 和 macOS arm64 分别核对当前仓库与默认分支。
 
 ## 从模板启动自己的 Nyx 应用
 
