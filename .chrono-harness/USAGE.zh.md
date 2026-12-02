@@ -6,7 +6,7 @@
 
 ### 更新上游模板
 
-`ChronoAIProject/chrono-app-template` 的工程配置跟随模板的 `main` 分支，安装器、mise 配方和宿主检查一起合入。`template-answers.yml` 中的 Copier 来源用于选择工具。[应用文件登记](FILEMAP.zh.md)由本仓维护。[上游模板](https://github.com/chrono-harness/chrono-harness-template)
+`ChronoAIProject/chrono-app-template` 的工程配置跟随模板的 `main` 分支，安装器、mise 配方和宿主检查一起合入。`template-answers.yml` 中的 Copier 来源用于选择工具。[上游模板](https://github.com/chrono-harness/chrono-harness-template)
 
 从应用的最新 `dev` 创建 integration 分支，在该分支执行下面的命令。合并时核对本仓的仓库绑定、必需的 `check`、双语内容与 npm/Cargo 依赖更新。执行首次设置并通过 PR 验收后，使用 merge commit 合入，后续更新即可复用共同的 Git 历史。
 
