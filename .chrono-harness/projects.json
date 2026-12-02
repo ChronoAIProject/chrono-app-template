@@ -4,9 +4,128 @@
   "owners": [
     "host",
     "setup",
-    "setup-proof"
+    "setup-proof",
+    "web",
+    "web-tests",
+    "api",
+    "api-tests",
+    "deploy-spec",
+    "deploy-spec-tests"
   ],
-  "projects": [],
+  "projects": [
+    {
+      "id": "web",
+      "kind": "production",
+      "root": "web",
+      "language": "typescript",
+      "test_project": "web-tests",
+      "actions": {
+        "build": {
+          "operation": "build.web",
+          "tool": "npm",
+          "argv": [
+            "run",
+            "build",
+            "--prefix",
+            "web"
+          ]
+        }
+      },
+      "manifest": "web/package.json",
+      "lockfile": "web/package-lock.json"
+    },
+    {
+      "id": "web-tests",
+      "kind": "test",
+      "language": "typescript",
+      "tests_for": "web",
+      "actions": {
+        "execute": {
+          "operation": "test.web",
+          "tool": "npm",
+          "argv": [
+            "test",
+            "--prefix",
+            "web"
+          ]
+        }
+      }
+    },
+    {
+      "id": "api",
+      "kind": "production",
+      "root": "api",
+      "language": "rust",
+      "test_project": "api-tests",
+      "actions": {
+        "build": {
+          "operation": "build.api",
+          "tool": "cargo",
+          "argv": [
+            "build",
+            "--locked",
+            "--manifest-path",
+            "api/Cargo.toml"
+          ]
+        }
+      },
+      "manifest": "api/Cargo.toml",
+      "lockfile": "api/Cargo.lock"
+    },
+    {
+      "id": "api-tests",
+      "kind": "test",
+      "language": "rust",
+      "tests_for": "api",
+      "actions": {
+        "execute": {
+          "operation": "test.api",
+          "tool": "cargo",
+          "argv": [
+            "test",
+            "--locked",
+            "--manifest-path",
+            "api/Cargo.toml"
+          ]
+        }
+      }
+    },
+    {
+      "id": "deploy-spec",
+      "kind": "production",
+      "root": "infra/chrono-cd",
+      "language": "javascript",
+      "test_project": "deploy-spec-tests",
+      "actions": {
+        "build": {
+          "operation": "build.deploy-spec",
+          "tool": "node",
+          "argv": [
+            "infra/chrono-cd/release.mjs",
+            "manifest"
+          ]
+        }
+      }
+    },
+    {
+      "id": "deploy-spec-tests",
+      "kind": "test",
+      "language": "javascript",
+      "tests_for": "deploy-spec",
+      "actions": {
+        "execute": {
+          "operation": "test.deploy-spec",
+          "tool": "node",
+          "argv": [
+            "--test",
+            "infra/chrono-cd/release.test.mjs",
+            "infra/chrono-cd/deploy.test.mjs",
+            "infra/chrono-cd/scope.test.mjs"
+          ]
+        }
+      }
+    }
+  ],
   "scripts": [
     {
       "id": "setup",
