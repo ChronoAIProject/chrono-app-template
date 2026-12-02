@@ -13,7 +13,12 @@
     "artifacts": [
       ".chrono-harness/bin/",
       ".chrono-harness/state/",
-      "web/node_modules/"
+      "web/node_modules/",
+      ".chrono-harness/pr.json",
+      ".chrono-harness/pr-reminders.sqlite3",
+      ".chrono-harness/pr-reminders.sqlite3-journal",
+      ".chrono-harness/pr-reminders.sqlite3-wal",
+      ".chrono-harness/pr-reminders.sqlite3-shm"
     ],
     "required_inputs": [
       ".chrono-harness/ci/check.json",
