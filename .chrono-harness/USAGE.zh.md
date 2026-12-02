@@ -2,17 +2,17 @@
 
 [English](USAGE.md) · **简体中文**
 
-在仓库根目录运行 `mise trust` 和 `mise run harness-setup`。本仓跟随上游 main 的正式版通道。安装器为所选工具查询 GitHub Releases，按公开发布时间选择最新正式版，并校验当前平台的 SHA-256。安装通道适用于任意分支与直接检出的提交。Rust 和 Verus 使用模板登记的配套版本。安装成功后取得的版本和 Linux、macOS SHA-256 存在 `.chrono-harness/state/tool-selection/versions.toml`。检出中的 `.config/mise/conf.d/selected-chrono-harness.toml` 为 mise 提供对应的下载地址。读取 GitHub 分页失败时，安装器退出并保留上次成功的选版。
+在仓库根目录运行 `mise trust` 和 `mise run harness-setup`。安装器使用 `tool_versions` 中指定的发行版本，为其余工具按公开发布时间选择最新正式版，并校验当前平台的 SHA-256。安装通道适用于任意分支与直接检出的提交。Rust 和 Verus 使用模板登记的配套版本。安装成功后取得的版本和 Linux、macOS SHA-256 存在 `.chrono-harness/state/tool-selection/versions.toml`。检出中的 `.config/mise/conf.d/selected-chrono-harness.toml` 为 mise 提供对应的下载地址。读取 GitHub 分页失败时，安装器退出并保留上次成功的选版。
 
 ### 更新上游模板
 
-`ChronoAIProject/chrono-app-template` 的工程配置跟随模板的 `main` 分支，安装器、mise 配方和宿主检查一起合入。`template-answers.yml` 中的 Copier 来源用于选择工具。[上游模板](https://github.com/chrono-harness/chrono-harness-template)
+本应用通过 `template-answers.yml` 采用已发布的 Copier 版本。[Copier 正式发行](https://github.com/chrono-harness/chrono-harness-copier/releases)
 
-从应用的最新 `dev` 创建 integration 分支，在该分支执行下面的命令。合并时核对本仓的仓库绑定、必需的 `check`、双语内容与 npm/Cargo 依赖更新。执行首次设置并通过 PR 验收后，使用 merge commit 合入，后续更新即可复用共同的 Git 历史。
+从应用的最新 `dev` 创建 integration 分支，将命令中的标签替换为本次选定的正式版本。用旧发行版、新发行版和宿主文件处理冲突，保留本仓的仓库绑定、已登记的 `check`、双语内容以及 npm 和 Cargo 依赖更新。
 
 ```sh
-git fetch --no-tags https://github.com/chrono-harness/chrono-harness-template.git main
-git merge --no-ff FETCH_HEAD
+uvx --from copier==9.19.1 copier update --defaults --vcs-ref v0.1.67 \
+  --answers-file .chrono-harness/template-answers.yml
 mise run harness-setup
 ```
 
