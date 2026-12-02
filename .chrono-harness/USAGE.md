@@ -2,17 +2,17 @@
 
 **English** · [简体中文](USAGE.zh.md)
 
-In the repository root, run `mise trust` and `mise run harness-setup`. By default each installation queries GitHub Releases, picks the most recent stable release by its public release time and verifies the SHA-256 for the current platform. This channel applies to branches and detached commits. Rust and Verus use the compatible versions in the template. Successful selections and Linux/macOS checksums are stored in `.chrono-harness/state/tool-selection/versions.toml`. The generated mise configuration resolves download URLs. A GitHub pagination error stops installation and preserves the previous successful selection.
+In the repository root, run `mise trust` and `mise run harness-setup`. The installer uses the exact releases in `tool_versions` and selects the most recent stable releases for the remaining tools. It verifies the SHA-256 for the current platform. This channel applies to branches and detached commits. Rust and Verus use the compatible versions in the template. Successful selections and Linux/macOS checksums are stored in `.chrono-harness/state/tool-selection/versions.toml`. The generated mise configuration resolves download URLs. A GitHub pagination error stops installation and preserves the previous successful selection.
 
 ## Update the upstream template
 
-The engineering upstream for `ChronoAIProject/chrono-app-template` is the template’s `main` branch. Its installer, mise recipes and host checks are inherited together. The Copier source in `template-answers.yml` manages tool choices. [Upstream template](https://github.com/chrono-harness/chrono-harness-template)
+The application adopts published Copier versions through `template-answers.yml`. [Official Copier releases](https://github.com/chrono-harness/chrono-harness-copier/releases)
 
-For a template update, start an integration branch from the latest application `dev` and run the following in that branch. Review changes against the application’s repository binding, required `check`, translations and npm/Cargo dependency updates. Run the setup below and land the PR with a merge commit so the next update can reuse the shared Git history.
+Start an integration branch from the latest application `dev` and substitute the exact stable tag selected for the update. Resolve managed files against the old release, the new release and the host. Keep the host’s repository binding, registered `check`, translations, and npm and Cargo dependency updates.
 
 ```sh
-git fetch --no-tags https://github.com/chrono-harness/chrono-harness-template.git main
-git merge --no-ff FETCH_HEAD
+uvx --from copier==9.19.1 copier update --defaults --vcs-ref v0.1.67 \
+  --answers-file .chrono-harness/template-answers.yml
 mise run harness-setup
 ```
 
