@@ -190,4 +190,4 @@ Issue 正文说清问题或期望结果，PR 正文说清改动及其影响。�
 
 ## 本仓追加指令
 
-本地开发运行 `mise run app-dev`。
+本地开发运行 `mise run app-dev`。修改 Rust 业务逻辑时，从生产函数的契约、证明根和测试计划开始，参见 [Rust 业务验证](.chrono-harness/USAGE.zh.md#rust-verus)。
