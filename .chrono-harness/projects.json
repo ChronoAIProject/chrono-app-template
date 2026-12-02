@@ -22,12 +22,24 @@
       "actions": {
         "build": {
           "operation": "build.web",
-          "tool": "npm",
+          "tool": "mise",
           "argv": [
+            "exec",
+            "node@24",
+            "--",
+            "npm",
             "run",
             "build",
             "--prefix",
             "web"
+          ]
+        },
+        "install": {
+          "operation": "prepare.web",
+          "tool": "mise",
+          "argv": [
+            "run",
+            "app-install-web"
           ]
         }
       },
@@ -42,8 +54,12 @@
       "actions": {
         "execute": {
           "operation": "test.web",
-          "tool": "npm",
+          "tool": "mise",
           "argv": [
+            "exec",
+            "node@24",
+            "--",
+            "npm",
             "test",
             "--prefix",
             "web"
@@ -60,12 +76,18 @@
       "actions": {
         "build": {
           "operation": "build.api",
-          "tool": "cargo",
+          "tool": "rustup",
           "argv": [
+            "run",
+            "--install",
+            "1.97.0",
+            "cargo",
             "build",
             "--locked",
             "--manifest-path",
-            "api/Cargo.toml"
+            "api/Cargo.toml",
+            "--target-dir",
+            ".chrono-harness/state/api/cargo"
           ]
         }
       },
@@ -80,12 +102,18 @@
       "actions": {
         "execute": {
           "operation": "test.api",
-          "tool": "cargo",
+          "tool": "rustup",
           "argv": [
+            "run",
+            "--install",
+            "1.97.0",
+            "cargo",
             "test",
             "--locked",
             "--manifest-path",
-            "api/Cargo.toml"
+            "api/Cargo.toml",
+            "--target-dir",
+            ".chrono-harness/state/api/cargo"
           ]
         }
       }

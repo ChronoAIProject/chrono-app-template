@@ -202,26 +202,17 @@
       "expected_version": null
     },
     {
-      "id": "npm",
-      "program": "npm",
-      "resolution": "PATH-once",
-      "version_argv": [
-        "--version"
-      ],
-      "expected_version": null
-    },
-    {
-      "id": "cargo",
-      "program": "cargo",
-      "resolution": "PATH-once",
-      "version_argv": [
-        "--version"
-      ],
-      "expected_version": null
-    },
-    {
       "id": "node",
       "program": "node",
+      "resolution": "PATH-once",
+      "version_argv": [
+        "--version"
+      ],
+      "expected_version": null
+    },
+    {
+      "id": "rustup",
+      "program": "rustup",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
@@ -253,6 +244,12 @@
       "path": ".chrono-harness/state/template-proof/",
       "owner": "host",
       "kind": "proof-compiler-output",
+      "tracked": false
+    },
+    {
+      "path": "web/node_modules/",
+      "owner": "host",
+      "kind": "installed-dependencies",
       "tracked": false
     }
   ]

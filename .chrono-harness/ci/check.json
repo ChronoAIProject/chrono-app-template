@@ -12,7 +12,8 @@
     "projects": ".chrono-harness/projects.json",
     "artifacts": [
       ".chrono-harness/bin/",
-      ".chrono-harness/state/"
+      ".chrono-harness/state/",
+      "web/node_modules/"
     ],
     "required_inputs": [
       ".chrono-harness/ci/check.json",
