@@ -7,7 +7,8 @@
       "title": "Set up a new template host",
       "behavior": "After creating and cloning a repository, its maintainer can install the selected harness tools using mise and the generated host configuration.",
       "acceptance": [
-        "Run the registered harness-setup in a fresh checkout without Python and execute the selected released tools from outside the worktree."
+        "Run the registered harness-setup in a fresh checkout without Python and execute the selected released tools from outside the worktree.",
+        "Inherit the stable component channel from chrono-harness-template/main. The required PR check verifies this repository and its default branch on Linux x64 and macOS arm64."
       ],
       "requires": [
         "main/component-ownership",
