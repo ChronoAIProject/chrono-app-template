@@ -158,6 +158,27 @@
       ],
       "timeout_seconds": 300,
       "output_limit_bytes": 2097152
+    },
+    "test:api-tests": {
+      "operations": [
+        "test.api"
+      ],
+      "timeout_seconds": 600,
+      "output_limit_bytes": 2097152
+    },
+    "test:web-tests": {
+      "operations": [
+        "test.web"
+      ],
+      "timeout_seconds": 600,
+      "output_limit_bytes": 2097152
+    },
+    "test:deploy-spec-tests": {
+      "operations": [
+        "test.deploy-spec"
+      ],
+      "timeout_seconds": 600,
+      "output_limit_bytes": 2097152
     }
   },
   "cost_models": {
@@ -172,6 +193,18 @@
   "test_costs": [
     {
       "test": "setup-proof",
+      "cost": "unmeasured"
+    },
+    {
+      "test": "api-tests",
+      "cost": "unmeasured"
+    },
+    {
+      "test": "web-tests",
+      "cost": "unmeasured"
+    },
+    {
+      "test": "deploy-spec-tests",
       "cost": "unmeasured"
     }
   ]

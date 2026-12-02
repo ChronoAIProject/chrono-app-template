@@ -29,6 +29,24 @@
           "test:setup-proof"
         ],
         "report_path": ".chrono-harness/state/setup/check.json"
+      },
+      "api": {
+        "tests": [
+          "test:api-tests"
+        ],
+        "report_path": ".chrono-harness/state/api/check.json"
+      },
+      "web": {
+        "tests": [
+          "test:web-tests"
+        ],
+        "report_path": ".chrono-harness/state/web/check.json"
+      },
+      "deploy-spec": {
+        "tests": [
+          "test:deploy-spec-tests"
+        ],
+        "report_path": ".chrono-harness/state/deploy-spec/check.json"
       }
     },
     "shared_operations": {}
