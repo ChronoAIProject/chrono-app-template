@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { ArrowUpRight, BookOpen, CircleAlert, Command, MessagesSquare, PanelsTopLeft, SlidersHorizontal, UserRound } from 'lucide-react'
+import { ArrowUpRight, BookOpen, CircleAlert, CircleUserRound, Command, Fingerprint, MessagesSquare, Network, PanelsTopLeft, SlidersHorizontal } from 'lucide-react'
 import '@fontsource-variable/mona-sans/wght.css'
 import '@fontsource-variable/geist/wght.css'
 import { AppPage } from './AppPage'
 import { LanguageSwitcher } from './LanguageSwitcher'
+import { HeaderMenu } from './HeaderMenu'
 import { Studio } from './Studio'
 import { Account } from './AccountPage'
 import { useBrowserAccount } from './useBrowserAccount'
@@ -30,7 +31,6 @@ const pages = [
   { id: 'discussions', icon: MessagesSquare },
   { id: 'developers', icon: BookOpen },
   { id: 'studio', icon: SlidersHorizontal },
-  { id: 'account', icon: UserRound },
 ] as const
 
 function readRoute() {
@@ -54,9 +54,12 @@ function Application() {
   const [error, setError] = useState<ConfigError | null>(null)
   const [attempt, setAttempt] = useState(0)
   const t = messages(locale, 'shell')
+  const accountCopy = messages(locale, 'account')
+  const accountHref = pageHref(locale, 'account')
+  const atService = page === 'account' && location.hash === '#registration-heading'
   const topic = isDeveloperTopic(page) ? page : undefined
   const section = topic ? 'developers' : page
-  const title = topic ? messages(locale, 'developers')[topic] : t[page]
+  const title = topic ? messages(locale, 'developers')[topic] : page === 'account' ? accountCopy.title : t[page]
   const previousPage = useRef(page)
   const links = resourceLinks(locale)
   const account = useBrowserAccount(base?.assistant === true || page === 'account')
@@ -87,11 +90,17 @@ function Application() {
   }, [title, t.portal, base?.name])
 
   useEffect(() => {
-    if (previousPage.current !== page && section === 'developers') {
+    if (atService) {
+      const heading = document.getElementById('registration-heading')
+      heading?.focus({ preventScroll: true })
+      heading?.scrollIntoView({ block: 'start' })
+    } else if (previousPage.current !== page && page === 'account' && !location.hash) {
+      document.getElementById('account-heading')?.focus({ preventScroll: true })
+    } else if (previousPage.current !== page && section === 'developers') {
       document.querySelector<HTMLElement>('main.developer-center')?.focus({ preventScroll: true })
     }
     previousPage.current = page
-  }, [page, section])
+  }, [page, section, atService, locale])
 
   useEffect(() => {
     const request = new AbortController()
@@ -196,6 +205,18 @@ function Application() {
       <div className="portal-tools">
         <a className="docs-link" href={links.docs} aria-label={t.docs} target="_blank" rel="noreferrer"><BookOpen size={15} /><span>{t.docs}</span><ArrowUpRight size={13} /></a>
         <LanguageSwitcher locale={locale} label={t.language} onSelect={selectLanguage} />
+        <HeaderMenu className="account-menu" label={t.account} summary={<>
+          <CircleUserRound className="account-symbol" size={19} aria-hidden="true" /><span>{t.account}</span>
+        </>}>
+          <a href={accountHref} aria-current={page === 'account' && !atService ? 'page' : undefined}>
+            <Fingerprint size={20} aria-hidden="true" />
+            <span><strong>{accountCopy.title}</strong><small>{accountCopy.centerHint}</small></span>
+          </a>
+          <a href={accountHref + '#registration-heading'} aria-current={atService ? 'location' : undefined}>
+            <Network size={20} aria-hidden="true" />
+            <span><strong>{accountCopy.registration}</strong><small>{accountCopy.serviceHint}</small></span>
+          </a>
+        </HeaderMenu>
       </div>
     </div></header>
     {page === 'discussions' ? <Discussions key={account.session?.user?.subject} locale={locale} pathname={location.pathname} />

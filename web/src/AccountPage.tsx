@@ -36,7 +36,7 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
 
   return <main className="shell account">
     <a className="back-link" href={pageHref(locale, 'overview')}><ArrowLeft size={13} /> {copy.overview}</a>
-    <h1>{copy.title}</h1>
+    <h1 id="account-heading" tabIndex={-1}>{copy.title}</h1>
     {notice && <p className="notice" role="status">{copy[notice]}</p>}
     <div className="account-grid">
       <section className="account-card" aria-labelledby="browser-heading">
@@ -63,7 +63,7 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
       </section>
       <section className="account-card" aria-labelledby="registration-heading">
         <span className="resource-icon tone-blue"><Network size={20} /></span>
-        <h2 id="registration-heading">{copy.registration}</h2>
+        <h2 id="registration-heading" tabIndex={-1}>{copy.registration}</h2>
         {agent ? <>
           <p>{setupDescription}</p>
           <div className="account-links">
