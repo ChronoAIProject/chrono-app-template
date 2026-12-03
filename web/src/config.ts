@@ -1,5 +1,5 @@
-export const layouts = ['workspace', 'gallery', 'focus', 'corporate'] as const
-export const themes = ['nyx', 'cma', 'chronoai'] as const
+export const layouts = ['workspace', 'gallery', 'focus', 'corporate', 'observatory'] as const
+export const themes = ['nyx', 'cma', 'chronoai', 'holo', 'matrix', 'light'] as const
 
 export type Layout = typeof layouts[number]
 export type Theme = typeof themes[number]

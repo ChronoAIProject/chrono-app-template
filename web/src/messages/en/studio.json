@@ -12,9 +12,13 @@
   "gallery": "A grid of resource cards",
   "focus": "Single reading column",
   "corporate": "Split masthead and a resource index",
+  "observatory": "Panoramic scene with a floating resource console",
   "nyx": "Violet on obsidian",
   "cma": "Lime on graphite",
   "chronoai": "Brand blue, black and white",
+  "holo": "Deep-space station and spiral stars",
+  "matrix": "Green binary rain and a radar grid",
+  "light": "Ivory drafting surface and an engraved astrolabe",
   "reset": "Reset to app defaults",
   "restored": "Restored the defaults served by your app.",
   "downloaded": "Place the downloaded app.config.json at the root of your repository."

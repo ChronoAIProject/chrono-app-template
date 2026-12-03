@@ -43,8 +43,11 @@ Open **Discussions** to browse public threads without signing in. Sign in on the
 | Gallery | A card grid for projects, resources or tools |
 | Focus | A single task or reading column |
 | ChronoAI editorial (`corporate`) | A split masthead and a resource index for a company or team |
+| Observatory (`observatory`) | A panoramic scene with resource links and configuration readouts in a floating console |
 
-Open **Interface studio** and combine a layout with **NyxID** (violet on obsidian), **Metaverse CMA** (lime on graphite) or **ChronoAI** (brand blue, black and white). Preview desktop and mobile sizes. The browser keeps the draft. Use **Export config** to replace the repository's `app.config.json`, set `name` to your app's name and commit. The next API image publishes these defaults for all visitors. [Try the studio](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/studio)
+TruReturing Live contributes three scene styles. **Holo** (`holo`) pairs a cyan orbital station with spiral stars. **Matrix** (`matrix`) draws green binary rain over a radar grid. **Light** (`light`) shows an engraved astrolabe and frosted geometry in daylight. The portal uses its own resources and app configuration in the observatory console. [Upstream visual reference](https://github.com/the-omega-institute/trureturing-live/tree/d907967f27b7e7feda791f157aa1a583444b23c0#architecture--interactive-views) · [MIT license](web/public/trureturing-license.txt)
+
+Open **Interface studio** and combine any layout with a TruReturing style, **NyxID** (violet on obsidian), **Metaverse CMA** (lime on graphite) or **ChronoAI** (brand blue, black and white). Preview desktop and mobile sizes. The browser keeps the draft. Use **Export config** to replace the repository's `app.config.json`, set `name` to your app's name and commit. The next API image publishes these defaults for all visitors. [Try the studio](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/studio)
 
 New pages inherit the active palette, text color and font. Use the same CSS variables in your components, for example `background: var(--panel)` and `color: var(--fg)`. To apply your brand across the app, add a rule after the preset layer in [theme.css](web/src/theme.css).
 

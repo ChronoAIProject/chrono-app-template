@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Theme } from './config'
+import { mountObservatoryScene } from './observatoryScene'
 
 export function Orbit({ theme }: { theme: Theme }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -7,6 +8,9 @@ export function Orbit({ theme }: { theme: Theme }) {
     const element = canvas.current!
     const context = element.getContext('2d')
     if (!context) return
+    if (theme === 'holo' || theme === 'matrix' || theme === 'light') {
+      return mountObservatoryScene(element, context, theme)
+    }
     const ctx = context
     function draw() {
       const { width, height } = element.getBoundingClientRect()

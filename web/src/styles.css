@@ -72,9 +72,9 @@ button:focus-visible, a:focus-visible, .choice:has(input:focus-visible) { outlin
 .resource-link:hover { background: var(--panel-raised); }
 .resource-link:focus-visible { outline-offset: -3px; }
 .resource-icon { display: grid; place-items: center; width: 39px; height: 39px; border-radius: 9px; flex: 0 0 auto; }
-.tone-violet { background: hsl(var(--art) 25% 19%); color: var(--text-accent); }
-.tone-blue { background: #192735; color: #8fbbdd; }
-.tone-amber { background: #302821; color: #d9b48a; }
+.tone-violet { background: var(--icon-accent-bg, hsl(var(--art) 25% 19%)); color: var(--text-accent); }
+.tone-blue { background: var(--icon-blue-bg, #192735); color: var(--blue, #8fbbdd); }
+.tone-amber { background: var(--icon-amber-bg, #302821); color: var(--gold, #d9b48a); }
 .resource-copy { min-width: 0; }
 .resource-copy strong, .resource-copy small, .choice-copy strong, .choice-copy small { display: block; }
 .resource-copy strong { font-size: 14px; font-weight: 550; }
