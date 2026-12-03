@@ -12,9 +12,13 @@
   "gallery": "资源卡片网格",
   "focus": "单栏阅读",
   "corporate": "分栏刊头与资源索引",
+  "observatory": "全景场景与悬浮资源控制台",
   "nyx": "曜石黑与紫色",
   "cma": "石墨灰与青柠色",
   "chronoai": "品牌蓝、黑与白",
+  "holo": "深空观测站与螺旋星河",
+  "matrix": "绿色二进制雨与雷达网格",
+  "light": "象牙白制图台与刻度星盘",
   "reset": "恢复应用默认设置",
   "restored": "已恢复服务端提供的默认设置。",
   "downloaded": "将下载的 app.config.json 放在仓库根目录。"

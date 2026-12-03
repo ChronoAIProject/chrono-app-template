@@ -217,6 +217,27 @@ async fn service_setup_requires_the_account_shown_and_an_explicit_browser_post()
 }
 
 #[tokio::test]
+async fn observatory_presets_are_served_as_application_defaults() {
+    for theme in ["holo", "matrix", "light"] {
+        let defaults = json!({"name":"Observatory","layout":"observatory","theme":theme});
+        let app = Application::new(defaults.clone(), &Settings::new())
+            .await
+            .unwrap();
+        let config = expect(
+            &app,
+            M::GET,
+            "/api/app",
+            &HeaderMap::new(),
+            Value::Null,
+            200,
+        )
+        .await;
+        assert_eq!(config["layout"], defaults["layout"]);
+        assert_eq!(config["theme"], defaults["theme"]);
+    }
+}
+
+#[tokio::test]
 async fn startup_and_public_routes() {
     let a = Application::new(defaults(), &Settings::new())
         .await

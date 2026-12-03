@@ -7,11 +7,12 @@ const base: AppConfig = { name: 'Fixture', layout: 'workspace', theme: 'nyx' }
 const draft: AppConfig = { name: 'Studio', layout: 'gallery', theme: 'cma' }
 
 test('all supported layout and palette pairs survive export', () => {
-  for (const layout of ['workspace', 'gallery', 'focus', 'corporate'] as const) {
-    for (const theme of ['nyx', 'cma', 'chronoai'] as const) {
+  for (const layout of ['workspace', 'gallery', 'focus', 'corporate', 'observatory'] as const) {
+    for (const theme of ['nyx', 'cma', 'chronoai', 'holo', 'matrix', 'light'] as const) {
       const chosen = { ...base, layout, theme }
       assert.ok(isAppConfig(chosen))
       assert.deepEqual(JSON.parse(configFile(chosen)), chosen)
+      assert.deepEqual(storedDraft(JSON.stringify({ base, draft: chosen }), base), chosen)
     }
   }
 })
@@ -32,7 +33,7 @@ test('config validation respects Unicode names and known options', () => {
     assert.equal(isAppConfig({ ...base, name }), false)
   }
   assert.equal(isAppConfig({ ...base, layout: 'toString' }), false)
-  assert.equal(isAppConfig({ ...base, theme: 'light' }), false)
+  assert.equal(isAppConfig({ ...base, theme: 'unknown' }), false)
 })
 
 test('site feature flags are validated and excluded from appearance exports', () => {

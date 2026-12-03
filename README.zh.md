@@ -35,8 +35,11 @@ mise run app-dev
 | 画廊（Gallery） | 用卡片网格浏览工具、资源或项目 |
 | 专注阅读（Focus） | 在窄幅单栏中阅读并完成一项任务 |
 | ChronoAI 编辑式布局（`corporate`） | 企业或团队的分栏刊头与资源索引 |
+| 观测台（`observatory`） | 在全景上通过悬浮控制台访问资源、查看应用配置 |
 
-在 **界面工作室** 任意搭配布局与 **NyxID**（紫色、黑曜石底）、**Metaverse CMA**（青柠色、石墨灰底）或 **ChronoAI**（品牌蓝、黑与白），可切换桌面与手机预览。浏览器会记住草稿。点击**导出配置**，用下载的文件替换仓库根目录的 `app.config.json`，把 `name` 改为应用名并提交。首页按该文件显示给所有访客。线上默认值随下一次 API 镜像发布生效。
+TruReturing Live 提供三种场景风格。**星穹**（`holo`）在螺旋星河中展示青色轨道站；**矩阵**（`matrix`）在雷达网格上绘制绿色二进制雨；**曜白**（`light`）以日光、刻度星盘和磨砂晶体构图。观测台控制台显示本应用的资源与实际配置。[上游视觉参考](https://github.com/the-omega-institute/trureturing-live/tree/d907967f27b7e7feda791f157aa1a583444b23c0#architecture--interactive-views) · [MIT 许可](web/public/trureturing-license.txt)
+
+在**界面工作室**可为任意布局选择上述风格，也可选 **NyxID**（紫色、黑曜石底）、**Metaverse CMA**（青柠色、石墨灰底）或 **ChronoAI**（品牌蓝、黑与白），然后切换桌面与手机预览。浏览器会记住草稿。点击**导出配置**，用下载的文件替换仓库根目录的 `app.config.json`，把 `name` 改为应用名并提交。首页按该文件显示给所有访客。线上默认值随下一次 API 镜像发布生效。
 
 新增页面会继承当前配色、文字颜色和字体。自己的组件也可以写 `background: var(--panel)` 和 `color: var(--fg)` 来使用这些颜色。要为整站换品牌色，在主题文件的预设层之后添加下面的规则。[主题文件](web/src/theme.css)
 

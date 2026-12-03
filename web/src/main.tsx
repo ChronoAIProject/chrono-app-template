@@ -23,6 +23,7 @@ import { resourceLinks, messages } from './messages'
 import './styles.css'
 import './navigation.css'
 import './corporate.css'
+import './observatory.css'
 
 const draftKey = 'chrono-app:studio-draft'
 const languageKey = 'chrono-app:language'

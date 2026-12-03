@@ -31,9 +31,10 @@
     {
       "id": "app/appearance",
       "title": "Preview and export layouts and brand palettes",
-      "behavior": "Combine Workspace, Gallery, Focus or ChronoAI editorial with NyxID, Metaverse CMA or ChronoAI colors.",
+      "behavior": "Combine Workspace, Gallery, Focus, ChronoAI editorial or Observatory with NyxID, Metaverse CMA, ChronoAI or the three TruReturing Live looks (Holo, Matrix and Light).",
       "acceptance": [
-        "All twelve combinations can be selected, previewed and exported, including on narrow screens. Refreshing restores the draft.",
+        "All thirty combinations can be selected, previewed and exported, including on narrow screens. Refreshing restores the draft.",
+        "Observatory places resource navigation and app defaults beside a panoramic scene. Holo renders an orbital station and stars, Matrix renders binary rain and a radar grid, and Light renders an astrolabe and frosted geometry.",
         "Replace app.config.json with the exported file and restart the API. A new visitor sees the selected appearance.",
         "New pages inherit the active typography and palette. A downstream stylesheet can override shared colors or fonts for the portal, studio preview and its own components."
       ]

@@ -18,7 +18,11 @@
   "gallery": "Gallery",
   "focus": "Focus",
   "corporate": "ChronoAI editorial",
+  "observatory": "Observatory",
   "nyx": "NyxID",
   "cma": "Metaverse CMA",
-  "chronoai": "ChronoAI"
+  "chronoai": "ChronoAI",
+  "holo": "Holo",
+  "matrix": "Matrix",
+  "light": "Light"
 }

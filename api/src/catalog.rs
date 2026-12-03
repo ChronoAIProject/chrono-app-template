@@ -9,6 +9,7 @@ enum Layout {
     Gallery,
     Focus,
     Corporate,
+    Observatory,
 }
 #[derive(Clone, Deserialize, Serialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
@@ -16,6 +17,9 @@ enum Theme {
     Nyx,
     Cma,
     Chronoai,
+    Holo,
+    Matrix,
+    Light,
 }
 /// The trusted service identity published to hosted NyxID users.
 #[derive(Clone, Deserialize, Serialize, ToSchema)]
