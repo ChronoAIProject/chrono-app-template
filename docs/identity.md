@@ -11,7 +11,7 @@ After signing in to the site, select **Use services with Nyx Assistant** and rev
 ## Sign in a browser user with OAuth
 
 1. Register a confidential OAuth client for this deployment. Use the exact callback `/api/auth/nyxid/callback` on your app’s origin and keep the client secret and cookie encryption key on the API. If Account says sign-in is unavailable, open its setup guide. [Configure browser sign-in](../api/oauth.md)
-2. Open **Account** and choose **Sign in with NyxID**. After a successful callback, **Account ID** shows the verified NyxID subject (`sub`). The OAuth client ID identifies the application.
+2. Open **Account → Account center** in the header and choose **Sign in with NyxID**. After a successful callback, **Account ID** shows the verified NyxID subject (`sub`). The OAuth client ID identifies the application.
 3. Open **Discussions** and try replying to a public thread with that browser session. Guests can read public threads. [Discussion permissions](../api/README.md#discussion-spaces)
 
 <details>

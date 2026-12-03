@@ -1,6 +1,8 @@
 {
   "overview": "概览",
-  "title": "NyxID 账户",
+  "title": "用户中心",
+  "centerHint": "NyxID 登录与账号详情",
+  "serviceHint": "服务连接与 Agent Key 授权",
   "session": "浏览器会话",
   "checking": "正在检查登录状态…",
   "check": "检查登录状态",

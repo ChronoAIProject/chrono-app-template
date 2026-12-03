@@ -1,6 +1,8 @@
 {
   "overview": "Overview",
-  "title": "NyxID account",
+  "title": "Account center",
+  "centerHint": "NyxID sign-in and account details",
+  "serviceHint": "Service connections and Agent Keys",
   "session": "Browser session",
   "checking": "Checking your session…",
   "check": "Check session",
