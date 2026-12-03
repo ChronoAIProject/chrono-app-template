@@ -55,7 +55,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .menu-chevron { transition: none; } }
 @media (max-width: 1050px) { .portal-tools .docs-link span, .portal-tools .docs-link svg:last-child { display: none; } }
-@media (max-width: 980px) {
+@media (max-width: 1160px) {
   .portal-header .topbar-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0; padding-top: 7px; }
   .portal-header .main-nav { grid-column: 1 / -1; order: 1; min-height: 40px; gap: clamp(13px, 3vw, 25px); }
   .portal-brand { min-height: 39px; min-width: 0; justify-self: start; max-width: 100%; }
