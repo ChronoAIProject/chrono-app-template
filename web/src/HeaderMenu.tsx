@@ -42,12 +42,12 @@ export function HeaderMenu({ className, label, summary, children }: {
     if (!menu.open && (event.key === 'Home' || event.key === 'End')) return
     event.preventDefault()
     menu.open = true
-    const links = Array.from(menu.querySelectorAll('a'))
-    const index = links.findIndex(link => link === document.activeElement)
-    let next = event.key === 'End' ? links.length - 1 : 0
-    if (event.key === 'ArrowDown') next = (index + 1) % links.length
-    if (event.key === 'ArrowUp') next = index <= 0 ? links.length - 1 : index - 1
-    links[next]?.focus()
+    const items = Array.from(menu.querySelectorAll<HTMLElement>('a[href], button:enabled'))
+    const index = items.findIndex(item => item === document.activeElement)
+    let next = event.key === 'End' ? items.length - 1 : 0
+    if (event.key === 'ArrowDown') next = (index + 1) % items.length
+    if (event.key === 'ArrowUp') next = index <= 0 ? items.length - 1 : index - 1
+    items[next]?.focus()
   }
 
   return <details className={'header-menu ' + className} name="portal-tools" ref={disclosure} onKeyDown={navigate}

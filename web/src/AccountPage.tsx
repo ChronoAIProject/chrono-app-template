@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, BookOpen, Braces, KeyRound, LogIn, LogOut, Network, RefreshCw } from 'lucide-react'
-import { authNotice } from './account'
+import { authNotice, signInHref } from './account'
 import type { AppConfig } from './config'
 import type { BrowserAccount } from './useBrowserAccount'
 
@@ -30,8 +30,9 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
   }, [])
 
   async function logout() {
+    if (!session?.user) return
     setNotice('')
-    try { await account.logout(); setNotice('signedOut') } catch { /* The session card shows the error. */ }
+    try { await account.logout(session.user.subject); setNotice('signedOut') } catch { /* The session card shows the error. */ }
   }
 
   return <main className="shell account">
@@ -55,7 +56,7 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
           <button disabled={leaving} className="secondary-button" onClick={logout}><LogOut size={15} />{leaving ? copy.signingOut : copy.signOut}</button>
         </> : session.enabled ? <>
           <p>{copy.signInDescription.replace('{appName}', () => displayName)}</p>
-          <a className="primary-button" id="nyxid-sign-in" href={'/api/auth/nyxid/login?' + new URLSearchParams({ lang: locale })}><LogIn size={15} /> {copy.signIn}</a>
+          <a className="primary-button" id="nyxid-sign-in" href={signInHref(locale)}><LogIn size={15} /> {copy.signIn}</a>
         </> : <>
           <p>{copy.disabled}</p>
           <a className="secondary-button" href={links.oauth} target="_blank" rel="noreferrer">{copy.setup} <ArrowUpRight size={14} /></a>

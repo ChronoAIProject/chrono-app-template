@@ -22,7 +22,11 @@ function useRead<T>(path: string, revision = 0, retainWhileChecking = false) {
     set(previous => ({ data: retainWhileChecking ? previous.data : undefined, checking: true }))
     discussionRequest<T>(path, 'GET', undefined, controller.signal).then(data => {
       if (!controller.signal.aborted) set({ data })
-    }).catch(cause => { if (!controller.signal.aborted) set({ error: errorKey(cause) }) })
+    }).catch(cause => {
+      if (!controller.signal.aborted) set(previous => ({
+        data: retainWhileChecking ? previous.data : undefined, error: errorKey(cause),
+      }))
+    })
     return () => controller.abort()
   }, [path, revision, retainWhileChecking])
   return state
@@ -253,7 +257,7 @@ function FeedView({ feed, context, t, locale }: Props & { feed: Feed; context: D
   </section>
 }
 
-export function Discussions({ locale, pathname }: { locale: Locale; pathname: string }) {
+export function Discussions({ locale, pathname, sessionNotice }: { locale: Locale; pathname: string; sessionNotice: string }) {
   const t = messages(locale, 'discussions')
   const [revision, setRevision] = useState(0)
   const { data, error, checking } = useRead<DiscussionContext>(contextPath, revision, true)
@@ -277,6 +281,7 @@ export function Discussions({ locale, pathname }: { locale: Locale; pathname: st
     }
   }, [])
   const route = destination(pathname, locale)
+  const verifyingActor = Boolean(sessionNotice && (data?.actor?.kind === 'browser' || (!data && 'threadId' in route)))
   const wanted = 'space' in route ? route.space : undefined
   const orgs = data?.organizations ?? []
   const org = 'orgId' in route && route.orgId ? orgs.find(item => item.id === route.orgId) : orgs[0]
@@ -301,7 +306,8 @@ export function Discussions({ locale, pathname }: { locale: Locale; pathname: st
       }}>{t.reloadDiscussions}</button>
     </div>}
     {checking && data && <p role="status" className="discussion-muted">{t.loading}</p>}
-    <div key={contentRevision} hidden={Boolean(checking && data)}>
+    {verifyingActor && <p role="status" className="discussion-muted">{messages(locale, 'account')[sessionNotice]}</p>}
+    <div key={contentRevision} hidden={verifyingActor || Boolean(checking && data) || Boolean(error && data?.actor)}>
     {wanted === 'organization' && data?.actor && <>
       {data.organizationsUnavailable && <Feedback locale={locale} t={t} error={data.organizationsError === 'organization_sign_in_required' ? 'orgLogin' : 'orgUnavailable'} retry={() => setRevision(n => n + 1)} />}
       {orgs.length > 0 && <label className="org-select">{t.pickOrganization}
