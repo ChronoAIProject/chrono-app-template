@@ -4,6 +4,10 @@ export type BrowserSession = {
   user: { subject: string; name: string | null } | null
 }
 
+export function signInHref(locale: string): string {
+  return '/api/auth/nyxid/login?' + new URLSearchParams({ lang: locale })
+}
+
 export function authNotice(marker: string | null): string {
   switch (marker) {
     case 'serviceSignIn':
