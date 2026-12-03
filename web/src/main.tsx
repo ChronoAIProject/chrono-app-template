@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { ArrowUpRight, BookOpen, CircleAlert, CircleUserRound, Command, Fingerprint, MessagesSquare, Network, PanelsTopLeft, SlidersHorizontal } from 'lucide-react'
+import { ArrowUpRight, BookOpen, CircleAlert, Command, MessagesSquare, PanelsTopLeft, SlidersHorizontal } from 'lucide-react'
 import '@fontsource-variable/mona-sans/wght.css'
 import '@fontsource-variable/geist/wght.css'
 import { AppPage } from './AppPage'
 import { LanguageSwitcher } from './LanguageSwitcher'
-import { HeaderMenu } from './HeaderMenu'
+import { AccountMenu } from './AccountMenu'
 import { Studio } from './Studio'
 import { Account } from './AccountPage'
 import { useBrowserAccount } from './useBrowserAccount'
@@ -55,15 +55,13 @@ function Application() {
   const [error, setError] = useState<ConfigError | null>(null)
   const [attempt, setAttempt] = useState(0)
   const t = messages(locale, 'shell')
-  const accountCopy = messages(locale, 'account')
-  const accountHref = pageHref(locale, 'account')
   const atService = page === 'account' && location.hash === '#registration-heading'
   const topic = isDeveloperTopic(page) ? page : undefined
   const section = topic ? 'developers' : page
-  const title = topic ? messages(locale, 'developers')[topic] : page === 'account' ? accountCopy.title : t[page]
+  const title = topic ? messages(locale, 'developers')[topic] : page === 'account' ? messages(locale, 'account').title : t[page]
   const previousPage = useRef(page)
   const links = resourceLinks(locale)
-  const account = useBrowserAccount(base?.assistant === true || page === 'account')
+  const account = useBrowserAccount()
   const [device, setDevice] = useState<Device>('desktop')
   const [notice, setNotice] = useState('')
   const [serviceChatOwner, setServiceChatOwner] = useState<string | null>(null)
@@ -206,21 +204,11 @@ function Application() {
       <div className="portal-tools">
         <a className="docs-link" href={links.docs} aria-label={t.docs} target="_blank" rel="noreferrer"><BookOpen size={15} /><span>{t.docs}</span><ArrowUpRight size={13} /></a>
         <LanguageSwitcher locale={locale} label={t.language} onSelect={selectLanguage} />
-        <HeaderMenu className="account-menu" label={t.account} summary={<>
-          <CircleUserRound className="account-symbol" size={19} aria-hidden="true" /><span>{t.account}</span>
-        </>}>
-          <a href={accountHref} aria-current={page === 'account' && !atService ? 'page' : undefined}>
-            <Fingerprint size={20} aria-hidden="true" />
-            <span><strong>{accountCopy.title}</strong><small>{accountCopy.centerHint}</small></span>
-          </a>
-          <a href={accountHref + '#registration-heading'} aria-current={atService ? 'location' : undefined}>
-            <Network size={20} aria-hidden="true" />
-            <span><strong>{accountCopy.registration}</strong><small>{accountCopy.serviceHint}</small></span>
-          </a>
-        </HeaderMenu>
+        <AccountMenu account={account} label={t.account} locale={locale} atCenter={page === 'account' && !atService} atService={atService} />
       </div>
     </div></header>
-    {page === 'discussions' ? <Discussions key={account.session?.user?.subject} locale={locale} pathname={location.pathname} />
+    {page === 'discussions' ? <Discussions key={account.lastConfirmedSubject} locale={locale} pathname={location.pathname}
+      sessionNotice={account.leaving ? 'signingOut' : account.session ? '' : account.error || 'checking'} />
       : section === 'developers' ? <DeveloperCenter locale={locale} topic={topic} onLanguage={selectLanguage} />
       : page === 'account' ? <Account config={base} locale={locale} account={account}
           serviceChat={serviceChat} changeChat={() => setServiceChatOwner(serviceChat ? null : subject)} />

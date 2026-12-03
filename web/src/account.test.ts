@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { authNotice, requestSession } from './account.ts'
+import { authNotice, requestSession, signInHref } from './account.ts'
 
 const signedIn = { enabled: true, user: { subject: 'person-1', name: 'Ada' } }
 const signedOut = { enabled: true, user: null }
+
+test('the sign-in entry uses the same-origin OAuth endpoint in the selected locale', () => {
+  for (const locale of ['en', 'zh', 'pt-BR']) {
+    assert.equal(signInHref(locale), '/api/auth/nyxid/login?lang=' + locale)
+  }
+})
 
 test('the session endpoint supplies the account when sign-in is enabled', async () => {
   for (const state of [signedIn, { ...signedIn, hostedNyxID: true }, { ...signedIn, user: { subject: 'person-1', name: null } }, signedOut, { enabled: false, user: null }]) {
