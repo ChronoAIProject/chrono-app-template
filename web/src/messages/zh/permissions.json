@@ -4,7 +4,7 @@
   "currentRole": "你的 NyxID 角色",
   "actions": "应用操作",
   "allowed": "允许的角色",
-  "source": "策略来源",
+  "source": "角色规则来源",
   "code": "代码默认值",
   "database": "数据库配置",
   "none": "无角色",

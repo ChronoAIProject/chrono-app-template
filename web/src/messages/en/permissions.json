@@ -4,7 +4,7 @@
   "currentRole": "Your NyxID role",
   "actions": "Application actions",
   "allowed": "Allowed roles",
-  "source": "Policy source",
+  "source": "Role policy source",
   "code": "Code default",
   "database": "Database override",
   "none": "No roles",
