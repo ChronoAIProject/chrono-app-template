@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Braces, Copy, Fingerprint, LogIn, LogOut, Network, RefreshCw, ShieldCheck } from 'lucide-react'
+import { AgentKeyPermissions } from './AgentKeyPermissions'
 import { authNotice, cliServicePrompt, signInHref } from './account'
 import type { AppConfig } from './config'
 import type { BrowserAccount } from './useBrowserAccount'
@@ -117,6 +118,8 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
           <a href={pageHref(locale, 'identity')}><BookOpen size={16} /> {copy.guide}</a>
         </div>
       </section>
+      {session?.user && !error && !leaving && agent && <AgentKeyPermissions key={session.user.subject}
+        subject={session.user.subject} locale={locale} refresh={account.refresh} />}
       {account.canManagePermissions && <a className="account-organization" href={pageHref(locale, 'admin')}>
         <ShieldCheck size={22} aria-hidden="true" />
         <span><strong>{messages(locale, 'permissions').title}</strong><small>{copy.permissionsHint}</small></span>

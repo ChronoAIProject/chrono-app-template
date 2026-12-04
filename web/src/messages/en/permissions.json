@@ -29,5 +29,14 @@
   "role.viewer": "Viewer",
   "action.discussion.moderate-comments": "Moderate comments on organization threads",
   "accountChanged": "The signed-in account has changed. Check your account to reload its permissions.",
-  "checkAccount": "Check account"
+  "checkAccount": "Check account",
+  "action.getMyIdentity": "Read caller identity",
+  "action.getDiscussionContext": "Read discussion identity and organizations",
+  "action.listDiscussionThreads": "List discussions",
+  "action.createDiscussionThread": "Create a discussion",
+  "action.getDiscussionThread": "Read a discussion",
+  "action.updateDiscussionThread": "Edit a discussion",
+  "action.listDiscussionComments": "List replies",
+  "action.createDiscussionComment": "Post a reply",
+  "action.updateDiscussionComment": "Edit a reply"
 }
