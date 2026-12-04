@@ -122,8 +122,9 @@
     {
       "id": "app/organization-permissions",
       "title": "Manage the deployment organization’s permissions",
-      "behavior": "NyxID organization administrators inspect the mapping of live roles to application actions and edit persisted grants from the account page.",
+      "behavior": "NyxID organization administrators reach the permission editor from the account menu or account center, inspect effective roles and edit grants.",
       "acceptance": [
+        "The account menu and account center show the localized editor link only after the server confirms administrator access for the current browser account. Guests, denied or unavailable checks, and pending session changes leave it hidden.",
         "A current administrator of the configured organization can inspect the code defaults and effective roles for each registered action.",
         "Casbin enforces MongoDB overrides on the next business request. Restoring defaults removes the action override. Concurrent edits and writes from another session subject or organization cannot overwrite the displayed policy.",
         "The deployment organization can configure who moderates other people’s discussion comments. Reads and writes to personal threads retain their resource ownership checks."

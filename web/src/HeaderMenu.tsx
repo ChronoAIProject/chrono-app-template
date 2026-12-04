@@ -3,11 +3,12 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { navigationEvent } from './locale'
 
-export function HeaderMenu({ className, label, summary, children }: {
+export function HeaderMenu({ className, label, summary, children, onOpenChange }: {
   className: string
   label: string
   summary: ReactNode
   children: ReactNode
+  onOpenChange?: (open: boolean) => void
 }) {
   const disclosure = useRef<HTMLDetailsElement>(null)
   const trigger = useRef<HTMLElement>(null)
@@ -51,6 +52,7 @@ export function HeaderMenu({ className, label, summary, children }: {
   }
 
   return <details className={'header-menu ' + className} name="portal-tools" ref={disclosure} onKeyDown={navigate}
+    onToggle={event => onOpenChange?.(event.currentTarget.open)}
     onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
     }}>

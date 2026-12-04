@@ -60,9 +60,11 @@ function Application() {
   const topic = isDeveloperTopic(page) ? page : undefined
   const section = topic ? 'developers' : page
   const title = topic ? messages(locale, 'developers')[topic] : page === 'account' ? messages(locale, 'account').title : page === 'admin' ? messages(locale, 'permissions').title : t[page]
-  const previousPage = useRef(page)
+  const destination = atService ? 'registration' : page
+  const previousDestination = useRef(destination)
   const links = resourceLinks(locale)
-  const account = useBrowserAccount()
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+  const account = useBrowserAccount(accountMenuOpen || page === 'account')
   const [device, setDevice] = useState<Device>('desktop')
   const [notice, setNotice] = useState('')
   const [serviceChatOwner, setServiceChatOwner] = useState<string | null>(null)
@@ -94,13 +96,15 @@ function Application() {
       const heading = document.getElementById('registration-heading')
       heading?.focus({ preventScroll: true })
       heading?.scrollIntoView({ block: 'start' })
-    } else if (previousPage.current !== page && page === 'account' && !location.hash) {
+    } else if (previousDestination.current !== destination && page === 'account' && !location.hash) {
       document.getElementById('account-heading')?.focus({ preventScroll: true })
-    } else if (previousPage.current !== page && section === 'developers') {
+    } else if (previousDestination.current !== destination && page === 'admin') {
+      document.getElementById('permissions-heading')?.focus({ preventScroll: true })
+    } else if (previousDestination.current !== destination && section === 'developers') {
       document.querySelector<HTMLElement>('main.developer-center')?.focus({ preventScroll: true })
     }
-    previousPage.current = page
-  }, [page, section, atService, locale])
+    previousDestination.current = destination
+  }, [page, section, destination, atService, locale])
 
   useEffect(() => {
     const request = new AbortController()
@@ -205,7 +209,8 @@ function Application() {
       <div className="portal-tools">
         <a className="docs-link" href={links.docs} aria-label={t.docs} target="_blank" rel="noreferrer"><BookOpen size={15} /><span>{t.docs}</span><ArrowUpRight size={13} /></a>
         <LanguageSwitcher locale={locale} label={t.language} onSelect={selectLanguage} />
-        <AccountMenu account={account} label={t.account} locale={locale} atCenter={page === 'account' && !atService} atService={atService} />
+        <AccountMenu account={account} label={t.account} locale={locale} atCenter={page === 'account' && !atService}
+          atService={atService} atAdmin={page === 'admin'} onOpenChange={setAccountMenuOpen} />
       </div>
     </div></header>
     {page === 'discussions' ? <Discussions key={account.lastConfirmedSubject} locale={locale} pathname={location.pathname}

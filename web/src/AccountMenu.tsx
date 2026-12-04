@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { BookOpen, CircleUserRound, Fingerprint, LogIn, LogOut, Network, RefreshCw } from 'lucide-react'
+import { BookOpen, CircleUserRound, Fingerprint, LogIn, LogOut, Network, RefreshCw, ShieldCheck } from 'lucide-react'
 import { signInHref } from './account'
 import type { BrowserSession } from './account'
 import { HeaderMenu } from './HeaderMenu'
@@ -8,13 +8,16 @@ import type { Locale } from './locale'
 import { messages, resourceLinks } from './messages'
 import type { BrowserAccount } from './useBrowserAccount'
 
-export function AccountMenu({ account, label, locale, atCenter, atService }: {
-  account: BrowserAccount; label: string; locale: Locale; atCenter: boolean; atService: boolean
+export function AccountMenu({ account, label, locale, atCenter, atService, atAdmin, showService = true, onOpenChange }: {
+  account: BrowserAccount; label: string; locale: Locale
+  atCenter: boolean; atService: boolean; atAdmin: boolean; showService?: boolean
+  onOpenChange: (open: boolean) => void
 }) {
   const copy = messages(locale, 'account')
   const href = pageHref(locale, 'account')
   const { session, leaving, error } = account
   const user = session?.user
+  const identity = user?.name?.trim() || user?.subject
   const [signedOut, setSignedOut] = useState<BrowserSession | null>(null)
   const sessionGroup = useRef<HTMLDivElement>(null)
 
@@ -44,7 +47,7 @@ export function AccountMenu({ account, label, locale, atCenter, atService }: {
   } else if (!session) {
     status = copy.checking
   } else if (user) {
-    status = <>{copy.signedInAs} <strong><bdi translate="no">{user.name?.trim() || user.subject}</bdi></strong></>
+    status = <>{copy.signedInAs} <strong><bdi translate="no">{identity}</bdi></strong></>
     action = <button type="button" className="account-logout" aria-live="polite" disabled={leaving} onClick={() => void logout(user.subject)}>
       <LogOut size={18} aria-hidden="true" />{leaving ? copy.signingOut : copy.signOut}
     </button>
@@ -56,20 +59,25 @@ export function AccountMenu({ account, label, locale, atCenter, atService }: {
     action = <a href={resourceLinks(locale).oauth} target="_blank" rel="noreferrer"><BookOpen size={18} aria-hidden="true" />{copy.setup}</a>
   }
 
-  return <HeaderMenu className="account-menu" label={label} summary={<>
-    <CircleUserRound className="account-symbol" size={19} aria-hidden="true" /><span>{label}</span>
+  return <HeaderMenu className="account-menu" label={identity ? [label, identity].join(', ') : label} onOpenChange={onOpenChange} summary={<>
+    <CircleUserRound className="account-symbol" size={19} aria-hidden="true" />
+    <span className="account-trigger-label">{identity ? <bdi translate="no">{identity}</bdi> : label}</span>
   </>}>
-    <div ref={sessionGroup} className="account-menu-session" role="group" aria-label={copy.session} tabIndex={-1}>
-      <p role="status">{status}</p>
-      {action}
-    </div>
+    <p className="account-menu-status" role="status">{status}</p>
     <a href={href} aria-current={atCenter ? 'page' : undefined}>
       <Fingerprint size={20} aria-hidden="true" />
       <span><strong>{copy.title}</strong><small>{copy.centerHint}</small></span>
     </a>
-    <a href={href + '#registration-heading'} aria-current={atService ? 'location' : undefined}>
+    {showService && <a href={href + '#registration-heading'} aria-current={atService ? 'location' : undefined}>
       <Network size={20} aria-hidden="true" />
       <span><strong>{copy.registration}</strong><small>{copy.serviceHint}</small></span>
-    </a>
+    </a>}
+    {account.canManagePermissions && <a href={pageHref(locale, 'admin')} aria-current={atAdmin ? 'page' : undefined}>
+      <ShieldCheck size={20} aria-hidden="true" />
+      <span><strong>{messages(locale, 'permissions').title}</strong><small>{copy.permissionsHint}</small></span>
+    </a>}
+    <div ref={sessionGroup} className="account-menu-session" role="group" aria-label={copy.session} tabIndex={-1}>
+      {action}
+    </div>
   </HeaderMenu>
 }
