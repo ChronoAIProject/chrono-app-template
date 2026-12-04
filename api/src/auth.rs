@@ -512,7 +512,21 @@ pub struct Actor {
     #[serde(skip)]
     grant: Option<String>,
 }
-pub async fn actor(a: &App, h: &HeaderMap, method: &Method) -> Result<Option<Actor>> {
+pub(crate) async fn manager_issuer(a: &App) -> Result<String> {
+    let browser = a.browser.as_ref().ok_or(LOGIN)?;
+    let (issuer, audience) = a.identity.trust_domain().ok_or(MISSING)?;
+    if browser.provider(&a.http).await?.issuer != issuer {
+        return Err(DENIED);
+    }
+    Ok(key_permissions::namespace(issuer, audience))
+}
+
+pub async fn actor(
+    a: &App,
+    h: &HeaderMap,
+    method: &Method,
+    action: Option<&str>,
+) -> Result<Option<Actor>> {
     let write = method != Method::GET;
     let actor = if h.contains_key("x-nyxid-identity-token")
         || h.contains_key("authorization")
@@ -521,10 +535,12 @@ pub async fn actor(a: &App, h: &HeaderMap, method: &Method) -> Result<Option<Act
         if !h.contains_key("x-nyxid-identity-token") {
             return Err(BAD);
         }
+        let action = action.ok_or(DENIED)?;
         let c = a.identity.verify(&a.http, h).await?;
         if method == Method::DELETE {
             return Err(ApiError(StatusCode::FORBIDDEN, "browser_write_required"));
         }
+        key_permissions::authorize(a, &c, action).await?;
         let token = if let Some(value) = one(h, DELEGATION_HEADER)? {
             Some(ProxyCredential::Delegated(valid_token(value)?.to_owned()))
         } else {

@@ -2,6 +2,7 @@ mod auth;
 mod catalog;
 mod discussions;
 mod identity;
+mod key_permissions;
 mod permissions;
 mod replay;
 mod store;
@@ -109,6 +110,7 @@ fn router(app: App) -> Router {
         .route("/api/auth/nyxid/service", post(auth::service_setup::start))
         .merge(discussions::routes())
         .merge(permissions::routes())
+        .merge(key_permissions::routes())
         .fallback(|| async { MISSING })
         .method_not_allowed_fallback(|| async { METHOD })
         .layer(axum::middleware::map_response(
