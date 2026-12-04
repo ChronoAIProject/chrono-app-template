@@ -222,25 +222,47 @@ button:focus-visible, a:focus-visible, .choice:has(input:focus-visible) { outlin
 }
 
 .account h1 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.055em; line-height: 1.15; font-weight: 590; }
-.account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 25px; }
+.account { max-width: 980px; }
+.account-identity { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px 20px; align-items: center; margin: 24px 0; padding: clamp(20px, 3vw, 36px); border: 1px solid var(--line); border-inline-start: 3px solid var(--text-accent); border-radius: 12px; background: var(--panel); }
+.identity-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--panel-raised); color: var(--text-accent); }
+.identity-summary { min-width: 0; overflow-wrap: anywhere; }
+.identity-summary h2 { font-size: clamp(20px, 2.6vw, 28px); font-weight: 600; letter-spacing: -.035em; line-height: 1.2; }
+.identity-summary p { color: var(--muted); margin-top: 4px; max-width: 58ch; }
+.account-identity > :is(a, button) { justify-self: start; }
+.account-grid { display: grid; gap: 18px; align-items: start; }
+.account-grid:has(.account-organization) { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+.account-organization { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; padding: 18px; border: 1px solid var(--line); border-radius: 12px; }
+.account-organization:hover { background: var(--panel); border-color: var(--text-accent); }
+.account-organization svg { color: var(--text-accent); }
+.account-organization strong, .account-organization small { display: block; }
+.account-organization small { margin-top: 5px; color: var(--muted); font-size: 13px; }
 .account-card { min-width: 0; padding: clamp(18px, 2.5vw, 32px); background: var(--panel); border: 1px solid var(--line); border-radius: 13px; }
-.account-card h2 { font-size: 21px; font-weight: 590; letter-spacing: -.035em; margin: 19px 0 8px; }
-.account-card p { color: var(--muted); max-width: 48ch; overflow-wrap: anywhere; }
-.account-card .primary-button, .account-card .secondary-button, .account-links { margin-top: 22px; }
+.account-card h2 { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 590; letter-spacing: -.035em; margin: 0 0 12px; }
+.account-card h2 svg { color: var(--text-accent); flex: none; }
+.account-card p { color: var(--muted); max-width: 68ch; overflow-wrap: anywhere; }
+.account-card :is(p + button, .account-links) { margin-top: 14px; }
+.account-links + p { margin-top: 18px; }
 .secondary-button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--line); background: var(--panel-raised); border-radius: 8px; font-size: 13px; font-weight: 550; }
 .secondary-button:hover, .account-links a:hover { color: var(--text-accent); }
 .secondary-button:disabled { cursor: wait; opacity: .7; }
 .cli-prompt { margin-top: 22px; }
-.cli-prompt summary { cursor: pointer; font-weight: 600; }
+.cli-prompt summary { cursor: pointer; font-weight: 600; width: fit-content; }
+.cli-prompt summary:focus-visible { outline: 2px solid var(--text-accent); outline-offset: 3px; }
 .cli-prompt textarea { display: block; width: 100%; margin-top: 12px; padding: 10px; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
 .account-card .cli-prompt button { margin: 10px 10px 0 0; }
 .cli-prompt [role="status"] { color: var(--muted); }
-.account-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 18px; margin-top: 18px; }
+.account-details { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 10px; font-size: 13px; }
 .account-details dt { color: var(--muted); }
 .account-details dd { overflow-wrap: anywhere; }
-.account-links { display: grid; gap: 10px; }
-.account-links a { display: inline-flex; width: fit-content; align-items: center; gap: 8px; color: var(--text-accent); }
-@media (max-width: 720px) { .account-grid { grid-template-columns: 1fr; } }
+.account-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.account-references { padding-top: 16px; border-top: 1px solid var(--line); }
+.account-references a { display: inline-flex; align-items: center; gap: 8px; color: var(--text-accent); }
+@media (max-width: 720px) {
+  .account-grid:has(.account-organization) { grid-template-columns: 1fr; }
+  .account-identity { grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+  .account-identity > :is(button, a) { grid-column: 2; white-space: normal; }
+  .identity-icon { width: 40px; height: 40px; }
+}
 @media (max-width: 580px) {
   .topbar-inner { flex-wrap: wrap; row-gap: 0; }
   .main-nav { order: 1; min-height: 40px; width: 100%; gap: clamp(10px, 3vw, 20px); }

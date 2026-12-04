@@ -2,9 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { resolveRoute } from './locale'
 import { requestSession } from './account'
 import type { BrowserSession } from './account'
+import { checkManagementAccess } from './permissions'
 
-export function useBrowserAccount() {
+export function useBrowserAccount(checkPermissions: boolean) {
   const [session, setSession] = useState<BrowserSession | null>(null)
+  const [checkingSession, setCheckingSession] = useState(false)
+  const [adminSession, setAdminSession] = useState<BrowserSession | null>(null)
   const [lastConfirmedSubject, setLastConfirmedSubject] = useState<string>()
   const [error, setError] = useState('')
   const [leaving, setLeaving] = useState(false)
@@ -17,6 +20,7 @@ export function useBrowserAccount() {
     const request = new AbortController()
     current.current = request
     setError('')
+    setCheckingSession(true)
     try {
       const next = await requestSession('session', request.signal)
       if (!request.signal.aborted) {
@@ -26,8 +30,21 @@ export function useBrowserAccount() {
       }
     } catch {
       if (!request.signal.aborted) { setSession(null); setError('sessionError') }
+    } finally {
+      if (!request.signal.aborted) setCheckingSession(false)
     }
   }, [])
+
+  const accessSession = checkPermissions && !checkingSession && !leaving && !error ? session : null
+  useEffect(() => {
+    setAdminSession(null)
+    if (!accessSession?.user) return
+    const request = new AbortController()
+    void checkManagementAccess(accessSession.user.subject, request.signal).then(allowed => {
+      if (allowed && !request.signal.aborted) setAdminSession(accessSession)
+    })
+    return () => request.abort()
+  }, [accessSession])
 
   useEffect(() => {
     void refresh()
@@ -68,11 +85,13 @@ export function useBrowserAccount() {
       throw cause
     } finally {
       logoutPending.current = false
+      setCheckingSession(false)
       setLeaving(false)
     }
   }
 
-  return { session, lastConfirmedSubject, error, refresh, logout, leaving }
+  const canManagePermissions = accessSession !== null && adminSession === accessSession
+  return { session, lastConfirmedSubject, error, canManagePermissions, refresh, logout, leaving }
 }
 
 export type BrowserAccount = ReturnType<typeof useBrowserAccount>
