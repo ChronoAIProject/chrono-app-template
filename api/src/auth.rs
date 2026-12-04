@@ -674,7 +674,7 @@ impl Actor {
         Ok(Some(role(&row)?.into()))
     }
 }
-fn org_id(id: &str) -> bool {
+pub(crate) fn org_id(id: &str) -> bool {
     id.len() <= 128
         && id.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
         && id

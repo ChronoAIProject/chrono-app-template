@@ -9,6 +9,7 @@ import { LanguageSwitcher } from './LanguageSwitcher'
 import { AccountMenu } from './AccountMenu'
 import { Studio } from './Studio'
 import { Account } from './AccountPage'
+import { PermissionsPage } from './PermissionsPage'
 import { useBrowserAccount } from './useBrowserAccount'
 import { requestSession } from './account'
 import type { Device, Portal } from './portalTools'
@@ -58,7 +59,7 @@ function Application() {
   const atService = page === 'account' && location.hash === '#registration-heading'
   const topic = isDeveloperTopic(page) ? page : undefined
   const section = topic ? 'developers' : page
-  const title = topic ? messages(locale, 'developers')[topic] : page === 'account' ? messages(locale, 'account').title : t[page]
+  const title = topic ? messages(locale, 'developers')[topic] : page === 'account' ? messages(locale, 'account').title : page === 'admin' ? messages(locale, 'permissions').title : t[page]
   const previousPage = useRef(page)
   const links = resourceLinks(locale)
   const account = useBrowserAccount()
@@ -210,6 +211,7 @@ function Application() {
     {page === 'discussions' ? <Discussions key={account.lastConfirmedSubject} locale={locale} pathname={location.pathname}
       sessionNotice={account.leaving ? 'signingOut' : account.session ? '' : account.error || 'checking'} />
       : section === 'developers' ? <DeveloperCenter locale={locale} topic={topic} onLanguage={selectLanguage} />
+      : page === 'admin' ? <PermissionsPage locale={locale} account={account} />
       : page === 'account' ? <Account config={base} locale={locale} account={account}
           serviceChat={serviceChat} changeChat={() => setServiceChatOwner(serviceChat ? null : subject)} />
       : error !== null ? <main className="shell state-panel" role="alert"><CircleAlert size={25} /><h1>{t.unavailable}</h1>
