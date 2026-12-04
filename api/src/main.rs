@@ -2,6 +2,7 @@ mod auth;
 mod catalog;
 mod discussions;
 mod identity;
+mod permissions;
 mod replay;
 mod store;
 
@@ -45,6 +46,8 @@ struct Application {
     identity: identity::Verifier,
     browser: Option<auth::Browser>,
     org_base: url::Url,
+    organization_id: Option<String>,
+    policy_cache: permissions::PolicyCache,
     http: reqwest::Client,
 }
 impl Application {
@@ -73,6 +76,16 @@ impl Application {
         if org_base.path() != "/" {
             return Err("NYXID_BASE_URL must be an origin".into());
         }
+        let organization_id = env
+            .get("NYXID_ORG_ID")
+            .filter(|org| !org.is_empty())
+            .cloned();
+        if organization_id
+            .as_deref()
+            .is_some_and(|org| !auth::org_id(org))
+        {
+            return Err("invalid NYXID_ORG_ID".into());
+        }
         let store = store::Store::new(env).await?;
         Ok(Arc::new(Self {
             config,
@@ -80,6 +93,8 @@ impl Application {
             http,
             browser,
             org_base,
+            organization_id,
+            policy_cache: Default::default(),
             identity: identity::Verifier::new(env, &store.db, agent_service.as_ref())?,
             store,
         }))
@@ -93,6 +108,7 @@ fn router(app: App) -> Router {
         .route("/api/auth/nyxid/logout", post(auth::logout))
         .route("/api/auth/nyxid/service", post(auth::service_setup::start))
         .merge(discussions::routes())
+        .merge(permissions::routes())
         .fallback(|| async { MISSING })
         .method_not_allowed_fallback(|| async { METHOD })
         .layer(axum::middleware::map_response(

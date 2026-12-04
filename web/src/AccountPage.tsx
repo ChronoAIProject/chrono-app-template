@@ -74,6 +74,7 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
             {session.user.name && <><dt>{copy.name}</dt><dd>{session.user.name}</dd></>}
             <dt>{copy.accountId}</dt><dd><code>{session.user.subject}</code></dd>
           </dl>
+          <div className="account-links"><a href={pageHref(locale, 'admin')}>{messages(locale, 'permissions').title}</a></div>
           <button disabled={leaving} className="secondary-button" onClick={logout}><LogOut size={15} />{leaving ? copy.signingOut : copy.signOut}</button>
         </> : session.enabled ? <>
           <p>{copy.signInDescription.replace('{appName}', () => displayName)}</p>

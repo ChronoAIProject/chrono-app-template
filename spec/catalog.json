@@ -118,6 +118,19 @@
         "Provide linked English and Chinese repository guides. Adding a language requires a registry entry and translated resources without application logic changes.",
         "Pages, developer guides and discussion destinations have shareable locale-prefixed paths. Direct loads, reloads and browser history return to the same destination. Existing portal hash bookmarks open their canonical paths."
       ]
+    },
+    {
+      "id": "app/organization-permissions",
+      "title": "Manage the deployment organization’s permissions",
+      "behavior": "NyxID organization administrators inspect the mapping of live roles to application actions and edit persisted grants from the account page.",
+      "acceptance": [
+        "A current administrator of the configured organization can inspect the code defaults and effective roles for each registered action.",
+        "Casbin enforces MongoDB overrides on the next business request. Restoring defaults removes the action override. Concurrent edits and writes from another session subject or organization cannot overwrite the displayed policy.",
+        "The deployment organization can configure who moderates other people’s discussion comments. Reads and writes to personal threads retain their resource ownership checks."
+      ],
+      "evidence": [
+        "https://github.com/ChronoAIProject/chrono-app-template/issues/91"
+      ]
     }
   ],
   "deliveries": []
