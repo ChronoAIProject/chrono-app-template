@@ -29,5 +29,15 @@
   "role.viewer": "Viewer",
   "action.discussion.moderate-comments": "Moderate comments on organization threads",
   "accountChanged": "The signed-in account has changed. Check your account to reload its permissions.",
-  "checkAccount": "Check account"
+  "checkAccount": "Check account",
+  "proxyCondition": "Signed identity for proxy calls",
+  "proxyHelp": "The caller must satisfy the organization and resource rules. Proxy calls must also carry the selected value in the signed NyxID identity.",
+  "proxyField": "Identity field",
+  "noCondition": "No additional condition",
+  "claim.roles": "NyxID role",
+  "claim.groups": "NyxID group",
+  "claim.permissions": "NyxID permission",
+  "exactValue": "Exact value (case-sensitive)",
+  "invalidClaim": "Use 1–256 UTF-8 bytes with no control characters or surrounding whitespace.",
+  "action.discussion.create-thread": "Create a thread in the deployment organization"
 }
