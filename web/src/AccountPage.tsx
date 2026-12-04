@@ -35,6 +35,7 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
   const links = resourceLinks(locale)
   const displayName = config?.name || copy.appFallback
   const agent = config?.agentService
+  const prompt = config && cliServicePrompt(copy, location.origin, agent)
   const { session, leaving, error } = account
   const setupDescription = !agent?.catalogSlug ? copy.existingDescription
     : session && !session.hostedNyxID ? copy.hostedSignInRequired
@@ -97,13 +98,12 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
               href={'https://nyxid.ai/keys?' + new URLSearchParams({ tab: 'nyxid', action: 'setup-agent', ...(agent.catalogSlug ? {} : { service: agent.id }) })}>
               {copy.authorizeKey} <ArrowUpRight size={14} /></a>
           </div>
-          <CliPrompt key={locale + ':' + agent.id + ':' + (agent.catalogSlug ?? '')}
-            prompt={cliServicePrompt(copy, location.origin, agent)} copy={copy} />
           {config?.assistant && session?.hostedNyxID && session.user && <>
             <p>{agent.catalogSlug ? copy.chatDescription : copy.existingChatDescription}</p>
             <button className="secondary-button" onClick={changeChat}>{serviceChat ? copy.pageChat : copy.serviceChat}</button>
           </>}
         </> : <p>{copy.registrationDescription}</p>}
+        {prompt && <CliPrompt key={prompt} prompt={prompt} copy={copy} />}
         <div className="account-links">
           <a href={links.openapi} target="_blank" rel="noreferrer"><Braces size={16} /> {copy.openapi} <ArrowUpRight size={14} /></a>
           <a href={pageHref(locale, 'identity')}><BookOpen size={16} /> {copy.guide}</a>
