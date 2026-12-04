@@ -508,6 +508,8 @@ pub struct Actor {
     pub user: User,
     pub kind: &'static str,
     #[serde(skip)]
+    pub(crate) proxy_claims: Option<Value>,
+    #[serde(skip)]
     token: Option<ProxyCredential>,
     #[serde(skip)]
     grant: Option<String>,
@@ -544,6 +546,7 @@ pub async fn actor(a: &App, h: &HeaderMap, method: &Method) -> Result<Option<Act
                 name: c["name"].as_str().map(|s| s.chars().take(120).collect()),
             },
             kind: "proxy",
+            proxy_claims: Some(c),
             token,
             grant: None,
         })
@@ -558,6 +561,7 @@ pub async fn actor(a: &App, h: &HeaderMap, method: &Method) -> Result<Option<Act
         Some(Actor {
             user: s.user,
             kind: "browser",
+            proxy_claims: None,
             token: None,
             grant: s.grant,
         })
