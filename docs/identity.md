@@ -12,7 +12,9 @@ After signing in to the site, select **Use services with Nyx Assistant** and rev
 
 ## Manage Agent Key permissions on this site
 
-Sign in and choose **Manage this Key’s access to this site** on the account page. Use the target Key to call `getMyIdentity` through this site's NyxID connection and refresh. The first business call that carries signed parent Key attribution also links the Key. The list shows the public ID of each linked parent Key. Its child credentials share the same settings.
+Sign in and choose **Manage Key access to this site** on the account page. Use the target Key to call `getMyIdentity` through this site's NyxID connection and refresh. The first business call that carries signed parent Key attribution also links the Key. The list shows the public ID of each linked parent Key. Its child credentials share the same settings.
+
+NyxID manages the lifecycle of specialist, per-thread and scheduled credentials. When NyxID signs the stable parent Key ID for one of these calls, the site applies the parent’s limits. A call with no attribution uses the older-issuer rules below. If rotation gives a replacement Key a new parent ID, link it through `getMyIdentity`, set and verify both applicable limits, then give the replacement to the agent or scheduler.
 
 Choose your personal keys or an organization you currently administer to edit its owner limit. A current deployment organization administrator can choose site management and independently limit a linked Key. Save a selection to apply it and reload its saved settings. An empty selection blocks all registered operations. Restoring inheritance clears the selected layer's restriction.
 
