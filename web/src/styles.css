@@ -230,6 +230,11 @@ button:focus-visible, a:focus-visible, .choice:has(input:focus-visible) { outlin
 .secondary-button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--line); background: var(--panel-raised); border-radius: 8px; font-size: 13px; font-weight: 550; }
 .secondary-button:hover, .account-links a:hover { color: var(--text-accent); }
 .secondary-button:disabled { cursor: wait; opacity: .7; }
+.cli-prompt { margin-top: 22px; }
+.cli-prompt summary { cursor: pointer; font-weight: 600; }
+.cli-prompt textarea { display: block; width: 100%; margin-top: 12px; padding: 10px; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+.account-card .cli-prompt button { margin: 10px 10px 0 0; }
+.cli-prompt [role="status"] { color: var(--muted); }
 .account-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 18px; margin-top: 18px; }
 .account-details dt { color: var(--muted); }
 .account-details dd { overflow-wrap: anywhere; }
