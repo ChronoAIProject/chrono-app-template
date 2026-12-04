@@ -1,12 +1,32 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, BookOpen, Braces, KeyRound, LogIn, LogOut, Network, RefreshCw } from 'lucide-react'
-import { authNotice, signInHref } from './account'
+import { ArrowLeft, ArrowUpRight, BookOpen, Braces, Copy, KeyRound, LogIn, LogOut, Network, RefreshCw } from 'lucide-react'
+import { authNotice, cliServicePrompt, signInHref } from './account'
 import type { AppConfig } from './config'
 import type { BrowserAccount } from './useBrowserAccount'
 
 import { messages, resourceLinks } from './messages'
 import { pageHref } from './locale'
 import type { Locale } from './locale'
+
+function CliPrompt({ prompt, copy }: { prompt: string; copy: Record<string, string> }) {
+  const [status, setStatus] = useState('')
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setStatus(copy.cliCopied)
+    } catch {
+      setStatus(copy.cliManual)
+    }
+  }
+
+  return <details className="cli-prompt">
+    <summary>{copy.cliTitle}</summary>
+    <textarea aria-label={copy.cliPromptLabel} value={prompt} readOnly rows={7} />
+    <button type="button" className="secondary-button" onClick={copyPrompt}><Copy size={15} />{copy.cliCopy}</button>
+    <span role="status">{status}</span>
+  </details>
+}
 
 export function Account({ config, locale, account, serviceChat, changeChat }: {
   config: AppConfig | null; locale: Locale; account: BrowserAccount; serviceChat: boolean; changeChat: () => void
@@ -78,6 +98,8 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
               href={'https://nyxid.ai/keys?' + new URLSearchParams({ tab: 'nyxid', action: 'setup-agent', ...(agent.catalogSlug ? {} : { service: agent.id }) })}>
               {copy.authorizeKey} <ArrowUpRight size={14} /></a>
           </div>
+          <CliPrompt key={locale + ':' + agent.id + ':' + (agent.catalogSlug ?? '')}
+            prompt={cliServicePrompt(copy, location.origin, agent)} copy={copy} />
           {config?.assistant && session?.hostedNyxID && session.user && <>
             <p>{agent.catalogSlug ? copy.chatDescription : copy.existingChatDescription}</p>
             <button className="secondary-button" onClick={changeChat}>{serviceChat ? copy.pageChat : copy.serviceChat}</button>
