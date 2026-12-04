@@ -92,6 +92,23 @@ pub(crate) async fn authorize(a: &App, claims: &Value, action: &str) -> Result<(
     if !ACTIONS.contains(&action) {
         return Err(DENIED);
     }
+    let issuer = namespace(
+        claims["iss"].as_str().ok_or(identity::BAD)?,
+        claims["aud"].as_str().ok_or(identity::BAD)?,
+    );
+    // Older signers cannot attribute a request. They may call an operation only
+    // while every associated key in this deployment is allowed that operation.
+    if claims.get("nyx_credential").is_none() {
+        let restricted = collection(a).find_one(doc!{
+            "_id":{"$gt":{"issuer":&issuer,"key":""},"$lt":{"issuer":&issuer,"key":"~"}},
+            "$or":[{"ownerActions":{"$type":"array","$ne":action}},{"siteActions":{"$type":"array","$ne":action}}]
+        }).await?;
+        return if restricted.is_none() {
+            Ok(())
+        } else {
+            Err(DENIED)
+        };
+    }
     let credential: Credential =
         serde_json::from_value(claims["nyx_credential"].clone()).map_err(|_| identity::BAD)?;
     let Credential::AgentKey {
@@ -105,10 +122,6 @@ pub(crate) async fn authorize(a: &App, claims: &Value, action: &str) -> Result<(
     if !uuid(&key_id) || !uuid(&owner_id) {
         return Err(identity::BAD);
     }
-    let issuer = namespace(
-        claims["iss"].as_str().ok_or(identity::BAD)?,
-        claims["aud"].as_str().ok_or(identity::BAD)?,
-    );
     let id = doc! {"issuer":&issuer,"key":&key_id};
     let keys = collection(a);
     let policy = if let Some(row) = keys.find_one(doc! {"_id":&id}).await? {

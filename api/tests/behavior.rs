@@ -1187,6 +1187,14 @@ async fn key_owners_and_site_admins_can_only_narrow_their_own_layer() {
         h.insert("x-nyxid-identity-token", signed(&claims).parse().unwrap());
         h
     };
+    let legacy = || {
+        let mut h = HeaderMap::new();
+        let c = json!({"iss":"https://id.example","aud":"portal","sub":OWNER,"nyx_service_id":"service",
+            "jti":ObjectId::new().to_hex(),"iat":now(),"exp":now()+60});
+        h.insert("x-nyxid-identity-token", signed(&c).parse().unwrap());
+        h
+    };
+    expect(&app, M::GET, "/api/v1/me", &legacy(), Value::Null, 200).await;
     let key = |id, owner_type, owner| {
         claim(json!({"kind":"agent_key","key_id":id,"owner_type":owner_type,"owner_id":owner}))
     };
@@ -1319,6 +1327,7 @@ async fn key_owners_and_site_admins_can_only_narrow_their_own_layer() {
         403,
     )
     .await;
+    expect(&app, M::GET, "/api/v1/me", &legacy(), Value::Null, 403).await;
     *granted.lock().unwrap() = false;
     expect(
         &app,
