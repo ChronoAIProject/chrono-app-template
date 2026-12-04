@@ -485,19 +485,39 @@ pub async fn logout(State(a): State<App>, h: HeaderMap) -> Result<Response> {
     }
     Ok(r)
 }
+const DELEGATION_HEADER: &str = "x-nyxid-delegation-token";
+
+enum ProxyCredential {
+    Bearer(String),
+    Delegated(String),
+}
+
+fn valid_token(value: &str) -> Result<&str> {
+    if value.is_empty()
+        || value.len() > 16384
+        || !value.bytes().all(|c| c.is_ascii_graphic() && c != b',')
+    {
+        return Err(BAD);
+    }
+    Ok(value)
+}
+
 #[derive(Serialize)]
 pub struct Actor {
     #[serde(flatten)]
     pub user: User,
     pub kind: &'static str,
     #[serde(skip)]
-    token: Option<String>,
+    token: Option<ProxyCredential>,
     #[serde(skip)]
     grant: Option<String>,
 }
 pub async fn actor(a: &App, h: &HeaderMap, method: &Method) -> Result<Option<Actor>> {
     let write = method != Method::GET;
-    let actor = if h.contains_key("x-nyxid-identity-token") || h.contains_key("authorization") {
+    let actor = if h.contains_key("x-nyxid-identity-token")
+        || h.contains_key("authorization")
+        || h.contains_key(DELEGATION_HEADER)
+    {
         if !h.contains_key("x-nyxid-identity-token") {
             return Err(BAD);
         }
@@ -505,19 +525,19 @@ pub async fn actor(a: &App, h: &HeaderMap, method: &Method) -> Result<Option<Act
         if method == Method::DELETE {
             return Err(ApiError(StatusCode::FORBIDDEN, "browser_write_required"));
         }
-        let token = one(h, "authorization")?
-            .map(|s| {
-                s.split_once(' ')
-                    .filter(|(kind, t)| {
-                        kind.eq_ignore_ascii_case("bearer")
-                            && !t.is_empty()
-                            && t.len() <= 16384
-                            && t.bytes().all(|c| c.is_ascii_graphic() && c != b',')
-                    })
-                    .map(|(_, t)| t.to_owned())
-                    .ok_or(BAD)
-            })
-            .transpose()?;
+        let token = if let Some(value) = one(h, DELEGATION_HEADER)? {
+            Some(ProxyCredential::Delegated(valid_token(value)?.to_owned()))
+        } else {
+            one(h, "authorization")?
+                .map(|value| {
+                    let (kind, token) = value.split_once(' ').ok_or(BAD)?;
+                    if !kind.eq_ignore_ascii_case("bearer") {
+                        return Err(BAD);
+                    }
+                    Ok(ProxyCredential::Bearer(valid_token(token)?.to_owned()))
+                })
+                .transpose()?
+        };
         Some(Actor {
             user: User {
                 subject: c["sub"].as_str().unwrap().into(),
@@ -572,8 +592,15 @@ async fn read_org(a: &App, path: &str, token: &str, membership: bool) -> Result<
 }
 impl Actor {
     async fn verified_token(&self, a: &App) -> Result<String> {
-        let token = if let Some(t) = &self.token {
-            t.clone()
+        if let Some(ProxyCredential::Delegated(token)) = &self.token {
+            let account = read_org(a, "/api/v1/users/me/authorization", token, true).await?;
+            if account["id"] != self.user.subject || account["is_active"] != true {
+                return Err(BAD);
+            }
+            return Ok(token.clone());
+        }
+        let token = if let Some(ProxyCredential::Bearer(token)) = &self.token {
+            token.clone()
         } else {
             let id = self.grant.as_ref().ok_or(ORG_LOGIN)?;
             let sub = &self.user.subject;
