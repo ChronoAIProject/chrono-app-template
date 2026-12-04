@@ -66,7 +66,7 @@ test('CLI prompts use the current deployment and choose its supported connection
     const catalog = cliServicePrompt(copy, origin, { id: 'catalog-42', catalogSlug: 'tenant-forum' })
     const shared = cliServicePrompt(copy, origin, { id: 'shared-7' })
     for (const prompt of [catalog, shared]) {
-      assert.ok(prompt.split(/\s+/).includes(origin))
+      assert.deepEqual(prompt.match(/https?:\/\/[^\s]+/g)?.[0], origin)
       assert.ok(prompt.includes('command -v nyxid'))
       assert.ok(prompt.includes('nyxid service list --output json'))
       assert.ok(prompt.includes('api/v1/me'))
