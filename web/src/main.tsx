@@ -60,7 +60,9 @@ function Application() {
   const topic = isDeveloperTopic(page) ? page : undefined
   const section = topic ? 'developers' : page
   const title = topic ? messages(locale, 'developers')[topic] : page === 'account' ? messages(locale, 'account').title : page === 'admin' ? messages(locale, 'permissions').title : t[page]
-  const destination = atService ? 'registration' : page
+  const anchorHeading = atService ? 'registration-heading'
+    : page === 'admin' && location.hash === '#permission-guide' ? 'permission-guide' : null
+  const destination = anchorHeading ?? page
   const previousDestination = useRef(destination)
   const links = resourceLinks(locale)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
@@ -92,8 +94,8 @@ function Application() {
   }, [title, t.portal, base?.name])
 
   useEffect(() => {
-    if (atService) {
-      const heading = document.getElementById('registration-heading')
+    if (anchorHeading) {
+      const heading = document.getElementById(anchorHeading)
       heading?.focus({ preventScroll: true })
       heading?.scrollIntoView({ block: 'start' })
     } else if (previousDestination.current !== destination && page === 'account' && !location.hash) {
@@ -104,7 +106,7 @@ function Application() {
       document.querySelector<HTMLElement>('main.developer-center')?.focus({ preventScroll: true })
     }
     previousDestination.current = destination
-  }, [page, section, destination, atService, locale])
+  }, [page, section, destination, anchorHeading, locale])
 
   useEffect(() => {
     const request = new AbortController()
