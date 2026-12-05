@@ -10,6 +10,8 @@ Organization deployments set the API’s `NYXID_ORG_ID` to the deployment owner 
 
 Define an action ID and its default roles in `src/permissions.rs`, include it in `ACTIONS`, and pass the verified organization and role to `permissions::allowed` in its handler. The editor stores overrides in the MongoDB `organizationPermissions` collection under the organization ID. Each business request reads the current policy. An empty role list denies the action to every role. Restoring the code default removes that override.
 
+The editor requests `GET /api/v1/admin/permissions/claim-options` when an administrator opens a claim selector. The API uses its existing confidential OAuth client and the administrator’s browser grant with the token introspection endpoint advertised by NyxID. It returns that account's roles, groups and permissions to the editor. The editor also lists saved values for the selected field from the current site policy. Business requests evaluate their own verified proxy claims locally. [Identity and Agent Keys](../docs/identity.md)
+
 ## Register the connection
 
 Set `APP_URL` to the HTTPS origin in chrono-cd's deployment response, without the trailing slash. Choose a `SERVICE_SLUG`. Use `nyxid service list --output json` to check for an existing connection with that slug and endpoint. For an existing connection, use its ID with `nyxid service update "$SERVICE_ID" --openapi-spec-url "$APP_URL/api/nyxid/openapi.json"` after the new URL is deployed. This retains the connection ID and its grants. For a new organization connection, get its UUID from `nyxid org list --output json` and add `--org <organization UUID>` to the add command. [Deploy your app](../infra/chrono-cd/README.md)

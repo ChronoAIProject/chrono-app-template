@@ -120,7 +120,7 @@ async fn me(State(a): State<App>, h: HeaderMap) -> Result<Json<Identity>> {
     }))
 }
 #[derive(OpenApi)]
-#[openapi(paths(health,app_config,me, permissions::read, permissions::update),components(schemas(Health,AppConfig,Identity,permissions::OrganizationPermissions,permissions::ActionPermissions,permissions::Edit)),servers((url="/")))]
+#[openapi(paths(health,app_config,me, permissions::read, permissions::update, permissions::options),components(schemas(Health,AppConfig,Identity,permissions::OrganizationPermissions,permissions::ActionPermissions,permissions::Edit,permissions::ClaimOptions)),servers((url="/")))]
 struct Catalog;
 pub fn document(config: &AppConfig) -> Value {
     let mut spec = serde_json::to_value(Catalog::openapi()).unwrap();

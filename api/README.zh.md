@@ -12,6 +12,8 @@
 
 在 `src/permissions.rs` 中定义操作 ID 和默认角色，将操作加入 `ACTIONS`，并在对应业务处理函数中把已核验的组织和角色交给 `permissions::allowed`。组织管理员在网页保存修改后，API 按组织 ID 将覆盖项写入 MongoDB 的 `organizationPermissions` 集合。每次操作都读取已保存的策略。允许角色为空时，该操作对所有角色关闭；恢复代码默认值会移除对应覆盖项。
 
+管理员展开声明选择器时，编辑器才请求 `GET /api/v1/admin/permissions/claim-options`。API 使用现有保密 OAuth 客户端和该管理员的浏览器授权，向 NyxID 公布的令牌内省端点读取该账号的角色、组和权限。编辑器还会列出本站策略对同一字段已保存的值。业务请求在应用内检查本次代理调用携带的已验签声明。[身份与 Agent Key](../docs/identity.zh.md)
+
 ## 登记自己的连接
 
 从 chrono-cd 部署响应的 `url` 复制应用根地址到 `APP_URL`，去掉末尾的斜杠。为自己的连接选一个 `SERVICE_SLUG`。先用 `nyxid service list --output json` 查找对应的 slug 和 `endpoint_url`。已有连接先等新地址部署就绪，再用该连接的 ID 运行 `nyxid service update "$SERVICE_ID" --openapi-spec-url "$APP_URL/api/nyxid/openapi.json"`，沿用原连接 ID 和授权。创建组织连接时，先用 `nyxid org list --output json` 查出自己管理的组织，在添加命令末尾加 `--org <组织 UUID>`。[部署步骤](../infra/chrono-cd/README.zh.md)
