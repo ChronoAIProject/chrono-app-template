@@ -218,7 +218,7 @@ function Application() {
     {page === 'discussions' ? <Discussions key={account.lastConfirmedSubject} locale={locale} pathname={location.pathname}
       sessionNotice={account.leaving ? 'signingOut' : account.session ? '' : account.error || 'checking'} />
       : section === 'developers' ? <DeveloperCenter locale={locale} topic={topic} onLanguage={selectLanguage} />
-      : page === 'admin' ? <PermissionsPage locale={locale} account={account} />
+      : page === 'admin' ? <PermissionsPage locale={locale} account={account} guideFirst={anchorHeading === 'permission-guide'} />
       : page === 'account' ? <Account config={base} locale={locale} account={account}
           serviceChat={serviceChat} changeChat={() => setServiceChatOwner(serviceChat ? null : subject)} />
       : error !== null ? <main className="shell state-panel" role="alert"><CircleAlert size={25} /><h1>{t.unavailable}</h1>
