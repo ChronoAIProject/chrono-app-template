@@ -29,4 +29,4 @@ casbin = { version = "2.20.0", default-features = false, features = ["runtime-to
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
 aws-lc-rs = "1"
-pkcs8 = "0.10"
+pkcs8 = "0.11"
