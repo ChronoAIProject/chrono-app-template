@@ -11,7 +11,7 @@
 从应用的最新 `dev` 创建 integration 分支，将命令中的标签替换为本次选定的正式版本。用旧发行版、新发行版和宿主文件处理冲突，保留本仓的仓库绑定、已登记的 `check`、双语内容以及 npm 和 Cargo 依赖更新。
 
 ```sh
-uvx --from copier==9.19.1 copier update --defaults --vcs-ref v0.1.67 \
+uvx --from copier==9.19.1 copier update --defaults --vcs-ref v0.1.72 \
   --answers-file .chrono-harness/template-answers.yml
 mise run harness-setup
 ```
