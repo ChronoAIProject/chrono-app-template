@@ -40,10 +40,10 @@
   "chooseValue": "选择一个值",
   "nyxidValues": "我的 NyxID 账号",
   "siteValues": "本站已配置",
-  "optionsScope": "NyxID 显示当前账号拥有的值。还可以复用本站其他规则已配置的同类值。",
+  "optionsScope": "下拉框列出你的 NyxID 账号拥有的值及本站已保存的同字段值。",
   "noValues": "NyxID 在当前账号的此字段中没有可选值。",
   "loadingOptions": "正在从 NyxID 获取可选值…",
-  "optionsUnavailable": "暂时无法从 NyxID 获取可选值。仍可选择本站已配置的值。",
+  "optionsUnavailable": "暂时无法从 NyxID 获取候选。仍可复用本站已配置的值，或输入已知标识。",
   "retryOptions": "重新获取 NyxID 选项",
   "emptyCondition": "请选择一个值，或取消勾选该字段以移除这项要求。",
   "addValue": "添加{field}值",
@@ -55,5 +55,12 @@
   "agentRolePreview": "Key 须有目标服务和操作权限，组织角色须为{roles}。同时检查目标资源权限。",
   "agentPreview.discussion.moderate-comments": "此操作需要浏览器会话。",
   "requiresAll": "签名身份须同时匹配以下字段。",
-  "denyAll": "所有组织角色均被拒绝。"
+  "denyAll": "所有组织角色均被拒绝。",
+  "provideValue": "输入已知的{field}标识",
+  "providedSource": "管理员提供",
+  "providedHelp": "从 NyxID 复制精确标识。Agent 调用时，本站核对签名身份中是否包含该值。",
+  "useValue": "加入标识",
+  "invalidValue": "请输入 1 至 256 个 UTF-8 字节，去掉首尾空白和控制字符。",
+  "duplicateValue": "该值已选中。请清空输入框，或输入其他标识。",
+  "pendingValue": "请加入标识或清空输入框后再保存。"
 }

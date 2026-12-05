@@ -10,7 +10,7 @@
   "admin": "Organization administrator → choose the roles allowed to perform the action.",
   "condition": "Choose an optional condition for proxy calls.",
   "none": "No additional condition → save the role rule.",
-  "set": "Choose role, group or permission values, review website and Agent access, then save.",
+  "set": "Choose an available role, group or permission, or add its exact NyxID identifier. Review website and Agent access before saving.",
   "invoke": "What happens on each call?",
   "call": "An Agent requests the example action with its Key.",
   "gateway": "NyxID checks the Key, the target service and the requested operation.",

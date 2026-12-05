@@ -4,7 +4,7 @@ import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { pageHref } from './locale'
 import type { Locale } from './locale'
 import { messages } from './messages'
-import { claimFields, conditionFields, requestClaimOptions, requestPermissions, siteClaimValues } from './permissions'
+import { claimFields, conditionFields, requestClaimOptions, requestPermissions, siteClaimValues, validClaimValue } from './permissions'
 import type { ClaimField, ClaimOptions, FieldConditions, PermissionAction, PermissionChange, PermissionPolicy } from './permissions'
 import type { BrowserAccount } from './useBrowserAccount'
 import './permissions.css'
@@ -38,6 +38,7 @@ function RuleEditor({ action, policy, copy, locale, saving, save, cancel }: {
   const [selected, setSelected] = useState(action.roles)
   const original = conditionFields(action.proxyCondition)
   const [fields, setFields] = useState<FieldConditions>(original)
+  const [pending, setPending] = useState<Partial<Record<ClaimField, string>>>({})
   const [options, setOptions] = useState<ClaimOptions | null>(null)
   const [optionsError, setOptionsError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -58,6 +59,7 @@ function RuleEditor({ action, policy, copy, locale, saving, save, cancel }: {
   }, [needsOptions, policy.subject, policy.organizationId, attempt])
 
   function setField(field: ClaimField, values: string[] | undefined) {
+    if (values === undefined) setPending(previous => ({ ...previous, [field]: '' }))
     setFields(previous => {
       const next = { ...previous }
       if (values === undefined) delete next[field]
@@ -72,7 +74,8 @@ function RuleEditor({ action, policy, copy, locale, saving, save, cancel }: {
     if (!values || !stored) return values !== stored
     return values.length !== stored.length || values.some(value => !stored.includes(value))
   })
-  const valid = claimFields.every(field => fields[field]?.length !== 0)
+  const pendingValue = claimFields.some(field => pending[field])
+  const valid = !pendingValue && claimFields.every(field => fields[field]?.length !== 0)
   const effectiveRoles = custom ? selected : action.defaultRoles
   const changed = conditionChanged || custom !== action.overridden || (custom && policy.roles.some(role => selected.includes(role) !== action.roles.includes(role)))
   return <form className="permission-editor" onSubmit={event => {
@@ -100,12 +103,22 @@ function RuleEditor({ action, policy, copy, locale, saving, save, cancel }: {
         const values = fields[field]
         const available = options?.[field] ?? []
         const configured = siteClaimValues(policy.actions, field, available)
+        const draft = pending[field] ?? ''
+        const duplicate = values?.includes(draft) ?? false
+        const canAdd = validClaimValue(draft) && !duplicate
+
+        function addIdentifier() {
+          if (!values || !canAdd) return
+          setField(field, [...values, draft])
+          setPending(previous => ({ ...previous, [field]: '' }))
+        }
         return <div key={field} className="condition-field">
           <label className="condition-toggle"><input type="checkbox" checked={values !== undefined}
             onChange={event => setField(field, event.target.checked ? [] : undefined)} />
             {copy['claim.' + field]}</label>
           {values !== undefined && <div className="condition-values">
             {values.length > 0 && <ul>{values.map(value => <li key={value}><code><bdi>{value}</bdi></code>
+              {!available.includes(value) && !configured.includes(value) && <small>{copy.providedSource}</small>}
               <button type="button" className="secondary-button"
                 aria-label={copy.removeValue.replace('{value}', () => value)}
                 onClick={() => setField(field, values.filter(item => item !== value))}>{copy.remove}</button>
@@ -122,7 +135,26 @@ function RuleEditor({ action, policy, copy, locale, saving, save, cancel }: {
               </select>
             </label>
             {options && available.length === 0 && <small>{copy.noValues}</small>}
-            {values.length === 0 && <small>{copy.emptyCondition}</small>}
+            <label>{copy.provideValue.replace('{field}', copy['claim.' + field])}
+              <textarea rows={1} value={draft} spellCheck={false} autoCapitalize="none"
+                aria-describedby={'provided-help-' + field} aria-invalid={!!draft && !validClaimValue(draft)}
+                onChange={event => {
+                  const value = event.currentTarget.value
+                  setPending(previous => ({ ...previous, [field]: value }))
+                }}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    event.preventDefault()
+                    addIdentifier()
+                  }
+                }} />
+            </label>
+            <small id={'provided-help-' + field}>{copy.providedHelp}</small>
+            {draft && <small role="status">{!validClaimValue(draft) ? copy.invalidValue :
+              duplicate ? copy.duplicateValue : copy.pendingValue}</small>}
+            <button className="secondary-button" type="button" disabled={!canAdd}
+              onClick={addIdentifier}>{copy.useValue}</button>
+            {values.length === 0 && !draft && <small>{copy.emptyCondition}</small>}
           </div>}
         </div>
       })}
@@ -136,7 +168,7 @@ function RuleEditor({ action, policy, copy, locale, saving, save, cancel }: {
     <dl className="permission-preview" aria-live="polite">
       <dt>{copy.webPreview}</dt><dd>{effectiveRoles.length
         ? copy.rolePreview.replace('{roles}', roleNames(copy, effectiveRoles, locale)) : copy.denyAll}</dd>
-      <dt>{copy.agentPreview}</dt><dd>{copy['agentPreview.' + action.id] ?? (effectiveRoles.length === 0 ? copy.denyAll : !valid ? copy.emptyCondition : <>
+      <dt>{copy.agentPreview}</dt><dd>{copy['agentPreview.' + action.id] ?? (effectiveRoles.length === 0 ? copy.denyAll : pendingValue ? copy.pendingValue : !valid ? copy.emptyCondition : <>
           {copy.agentRolePreview.replace('{roles}', roleNames(copy, effectiveRoles, locale))}
           {needsOptions && <><p>{copy.requiresAll}</p><ConditionSummary fields={fields} copy={copy} locale={locale} /></>}
         </>)}</dd>

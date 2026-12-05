@@ -29,7 +29,9 @@
 .condition-field { min-width: 0; }
 .condition-values { display: grid; gap: .4rem; margin: .35rem 0 .65rem 1.35rem; }
 .condition-values label { display: grid; width: min(100%, 28rem); }
-.condition-values select { max-width: 100%; padding: .4rem .55rem; border: 1px solid var(--line); border-radius: .3rem; background: var(--panel-raised); color: var(--fg); font: inherit; }
+.condition-values select, .condition-values textarea { max-width: 100%; padding: .4rem .55rem; border: 1px solid var(--line); border-radius: .3rem; background: var(--panel-raised); color: var(--fg); font: inherit; }
+.condition-values textarea { resize: vertical; }
+.condition-values > button { justify-self: start; }
 .condition-values ul, .condition-summary { margin: 0; padding: 0; list-style: none; }
 .condition-values li { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .condition-values li + li { margin-top: .25rem; }

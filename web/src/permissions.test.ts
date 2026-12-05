@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { conditionFields, checkManagementAccess, requestClaimOptions, requestPermissions, siteClaimValues } from './permissions.ts'
+import { conditionFields, checkManagementAccess, requestClaimOptions, requestPermissions, siteClaimValues, validClaimValue } from './permissions.ts'
 
 const subject = 'user:管理'
 const signal = new AbortController().signal
@@ -137,4 +137,23 @@ test('saved choices share only the selected field and keep values no longer visi
   assert.deepEqual(conditionFields(null), {})
   assert.deepEqual(siteClaimValues(rows, 'groups', ['shared']), ['local', 'new', 'old'])
   assert.deepEqual(siteClaimValues(rows, 'groups', []), ['local', 'new', 'old', 'shared'])
+})
+
+test('an administrator can use an exact identifier outside the available and saved choices', async () => {
+  const supplied = '审稿组/Réviseurs'
+  assert.equal(validClaimValue(supplied), true)
+  assert.equal(validClaimValue('组'.repeat(85) + 'a'), true)
+  for (const invalid of ['', ' group', 'group ', 'review\nmanager', '组'.repeat(86), '\ud800']) {
+    assert.equal(validClaimValue(invalid), false)
+  }
+  const change = { organizationId: 'org-a', revision: 2, action: 'review', roles: ['member'],
+    proxyCondition: { groups: [supplied] } }
+  const updated = await requestPermissions(subject, signal, change, async (_url, init) => {
+    const request = JSON.parse(String(init?.body))
+    assert.deepEqual(request.proxyCondition, { groups: [supplied] })
+    return Response.json({ ...policy, actions: [{ ...policy.actions[0],
+      supportsProxyCondition: true, proxyCondition: request.proxyCondition }] })
+  })
+  assert.deepEqual(siteClaimValues(updated.actions, 'groups', []), [supplied])
+  assert.deepEqual(siteClaimValues(updated.actions, 'roles', []), [])
 })
