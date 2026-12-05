@@ -30,8 +30,8 @@
   "action.discussion.moderate-comments": "管理组织话题下的评论",
   "accountChanged": "登录账号已变更。请核对账号并重新加载其权限。",
   "checkAccount": "核对账号",
-  "proxyCondition": "代理调用的签名身份条件",
-  "proxyHelp": "选择 Agent 必须匹配的身份字段。每个字段命中任一已选值即可，所有已选字段都须匹配。",
+  "proxyCondition": "Agent 附加条件",
+  "proxyHelp": "留空时，Agent 的组织角色获准且服务和资源检查通过即可访问。要缩小范围，可以添加条件组。完整满足任一组即可；组内每个字段都要匹配，同字段内任一值即可。",
   "noCondition": "无附加条件",
   "claim.roles": "NyxID 角色",
   "claim.groups": "NyxID 组",
@@ -54,7 +54,6 @@
   "rolePreview": "组织角色须为{roles}。同时检查目标资源权限。",
   "agentRolePreview": "Key 须有目标服务和操作权限，组织角色须为{roles}。同时检查目标资源权限。",
   "agentPreview.discussion.moderate-comments": "此操作需要浏览器会话。",
-  "requiresAll": "签名身份须同时匹配以下字段。",
   "denyAll": "所有组织角色均被拒绝。",
   "provideValue": "输入已知的{field}标识",
   "providedSource": "管理员提供",
@@ -62,5 +61,13 @@
   "useValue": "加入标识",
   "invalidValue": "请输入 1 至 256 个 UTF-8 字节，去掉首尾空白和控制字符。",
   "duplicateValue": "该值已选中。请清空输入框，或输入其他标识。",
-  "pendingValue": "请加入标识或清空输入框后再保存。"
+  "pendingValue": "请加入标识或清空输入框后再保存。",
+  "branchTitle": "条件组 {number} · 须匹配每个字段",
+  "addBranch": "添加条件组",
+  "addAlternative": "添加备选条件组",
+  "or": "或",
+  "removeBranch": "移除条件组",
+  "removeBranchNumber": "移除条件组 {number}",
+  "matchBranches": "签名身份须完整满足以下任一组。",
+  "incompleteBranch": "每组至少选择一个字段，并为每个已选字段添加值；也可移除未填完的条件组。"
 }
