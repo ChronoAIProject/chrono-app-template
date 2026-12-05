@@ -11,7 +11,7 @@ The application adopts published Copier versions through `template-answers.yml`.
 Start an integration branch from the latest application `dev` and substitute the exact stable tag selected for the update. Resolve managed files against the old release, the new release and the host. Keep the host’s repository binding, registered `check`, translations, and npm and Cargo dependency updates.
 
 ```sh
-uvx --from copier==9.19.1 copier update --defaults --vcs-ref v0.1.67 \
+uvx --from copier==9.19.1 copier update --defaults --vcs-ref v0.1.72 \
   --answers-file .chrono-harness/template-answers.yml
 mise run harness-setup
 ```

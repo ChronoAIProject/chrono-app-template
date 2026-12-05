@@ -1,4 +1,4 @@
-_commit: v0.1.67
+_commit: v0.1.72
 _src_path: gh:chrono-harness/chrono-harness-copier
 check_landed_dependencies: false
 dependabot_auto_merge: true
@@ -57,10 +57,13 @@ features:
 - verus
 generate_check: false
 github_templates: true
+language: zh-CN
 local_check_retention: false
 manage_roadmap: true
 native_check_keep_seconds: 0
-project_guide: 本地开发运行 `mise run app-dev`。修改 Rust 业务逻辑时，从生产函数的契约、证明根和测试计划开始，参见 [Rust 业务验证](.chrono-harness/USAGE.zh.md#rust-verus)。
+portable_guides: false
+project_guide: 本地开发运行 `mise run app-dev`。修改 Rust 业务逻辑时，从生产函数的契约、证明根和测试计划开始，参见 [Rust
+    业务验证](.chrono-harness/USAGE.zh.md#rust-verus)。
 publisher_workflow: Release
 release_plan: {}
 repository: "ChronoAIProject/chrono-app-template"
@@ -68,8 +71,4 @@ required_check: check
 roadmap_actions_lock: false
 strict_host_adapters: {}
 tool_install_channels: stable
-tool_versions:
-  chrono-harness: v0.1.31
-  chrono-judge-ci: v0.1.20
-  chrono-judge-filemap: v0.1.14
-  chrono-judge-registration: v0.1.22
+tool_versions: {}
