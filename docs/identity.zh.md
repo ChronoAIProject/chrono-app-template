@@ -125,6 +125,10 @@ Ordinary organization Key          Organization-owned General Service Account
 
 普通组织 Key 的主体是组织。常规服务账号的凭据记录归组织管理，NyxID 签发给本站的 `sub` 是服务账号自身的 ID。服务账号可在已授予的 OAuth scope 范围内申请访问令牌。代理访问需要 `proxy` scope 或其受支持的别名，以及可按实际所有者解析的服务连接。签名声明的 `roles[]` 和 `permissions[]` 来自直接分配给服务账号的角色。它的 `groups[]` 为空，要求组成员身份的路径无法命中。本站会核对该签名主体在目标组织中执行动作所需的组织角色。[NyxID 服务账号文档](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/docs/SERVICE_ACCOUNTS.md) · [分配角色](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/handlers/admin_service_accounts.rs#L314) · [签名主体](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/services/identity_service.rs#L64)
 
+NyxID 的管理接口返回记录的实际所有者 `owner_id`、服务账号 `id`、公开的 `client_id`、已配置的 `allowed_scopes`、`role_ids` 和启用状态。本站 `/api/v1/me` 只返回 `subject` 和 `serviceId`。在这条链路中，所有者 ID 由管理记录提供，调用主体由签名 `sub` 提供。[管理接口返回值](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/handlers/admin_service_accounts.rs#L235)
+
+监控和 CI 使用 `proxy`（也可用 `proxy:*`）通过常规代理 scope 检查。`llm:proxy` 用于 LLM 网关。`roles` 和 `groups` 控制 OAuth userinfo 返回的字段。`user-services:read` 与相应连接授权配合，用于读取非秘密的连接元数据。目录技能读写需要 NyxID 定义的专用目录授权。本站业务操作仍按本站自己的策略核验。[NyxID scope 说明](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/docs/SERVICE_ACCOUNTS.md#L489)
+
 | 场景 | 使用身份和结果 |
 | --- | --- |
 | 监测服务连接 | 已获准的服务账号可以调用 `GET /api/v1/me` 核对自己的主体和服务 ID。公开健康检查可直接访问健康接口。 |
