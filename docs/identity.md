@@ -43,6 +43,14 @@ Review the browser and Agent summaries before saving. Both channels require the 
 
 A publishing or moderation bot needs a service connection and a business permission. For a personal Key the signed subject identifies the account. For an ordinary organization-owned Key it identifies the organization that owns the Key. The person who approved the Key can have different permissions.
 
+| Concept | Owner | Where it takes effect |
+| --- | --- | --- |
+| Key owner, allowed services and operation scope | NyxID | The gateway decides whether this Key can reach the site |
+| The subject’s org role (`admin/member/viewer`) | NyxID | The site looks up the subject in the target org and compares the role to its own rule |
+| Global roles, groups and permissions | NyxID | Signed subject claims available for Agent checks |
+| Business actions, allowed org roles and additional Agent requirements | This site | The administrator saves per-action rules on the site |
+| Ownership, visibility, revisions and proof status | This site's business logic | Determines whether this request can act on this resource |
+
 **Permission relationships**
 
 ```text
