@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { deploymentTarget, imageSpecs, serviceUpdate } from './release.mjs';
 import { updateSpec } from './deploy.mjs';
+import { appIdentity, policy } from './policy.mjs';
 
 const exact = value => ({ type: 'exact', value });
 const closed = properties => ({ type: 'object', properties, required: Object.keys(properties).sort() });
@@ -10,16 +11,14 @@ const pinFields = value => Object.fromEntries(Object.entries(value).map(([key, i
 
 export function scopeInputs(options, baseline, listings) {
   const target = deploymentTarget(options);
-  if (listings.length !== 1 || listings[0].service_slug !== 'chrono-cd') {
+  if (!policy.scoped_service(listings.length, listings[0]?.service_slug === 'chrono-cd')) {
     throw new Error('部署 Key 必须只绑定 chrono-cd');
   }
   const view = Object.hasOwn(baseline, 'spec');
   let spec;
   const names = ['web', 'api'].map(kind => target.prefix + '-' + kind);
   if (view) {
-    if (baseline.name !== options.app || baseline.project !== options.project || !baseline.owner ||
-        !Number.isSafeInteger(baseline.generation) || baseline.generation < 1 ||
-        baseline.owner_type !== (options.org ? 'org' : 'person') || (options.org && baseline.owner !== options.org)) {
+    if (!appIdentity(baseline, options)) {
       throw new Error('线上应用的身份与配置不符');
     }
     const owned = {};
@@ -52,10 +51,11 @@ export function scopeInputs(options, baseline, listings) {
   const inputs = {};
   for (const [method, suffix] of [['GET', ''], ['PUT', ''], ['GET', '/status']]) {
     const candidates = listings[0].operations.filter(op => op.method === method && op.path === appPath + suffix);
-    if (candidates.length !== 1 || !candidates[0].endpoint_id || Object.hasOwn(inputs, candidates[0].endpoint_id)) {
+    const endpoint = candidates[0]?.endpoint_id;
+    if (!policy.scoped_operation(candidates.length, Boolean(endpoint), Object.hasOwn(inputs, endpoint))) {
       throw new Error('chrono-cd 服务目录缺少唯一的 ' + method + ' ' + appPath + suffix);
     }
-    inputs[candidates[0].endpoint_id] = method === 'PUT' ? { path, query, body: closed(fields) } : { path, query };
+    inputs[endpoint] = method === 'PUT' ? { path, query, body: closed(fields) } : { path, query };
   }
   return inputs;
 }
