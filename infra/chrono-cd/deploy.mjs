@@ -3,6 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { deploymentTarget, imageSpecs } from './release.mjs';
+import { appIdentity, integer, policy } from './policy.mjs';
 
 const proxy = 'https://api.nyxid.ai/api/v1/proxy/s/chrono-cd/';
 // Give the cluster one propagation window before the single status read. A slow rollout
@@ -21,10 +22,7 @@ function expectedServices(target, manifest) {
 }
 
 function checkIdentity(view, options) {
-  if (view?.name !== options.app || view.project !== options.project ||
-      view.owner_type !== (options.org ? 'org' : 'person') || !view.owner ||
-      (options.org && view.owner !== options.org) ||
-      !Number.isSafeInteger(view.generation) || view.generation < 1) {
+  if (!appIdentity(view, options)) {
     throw new Error('chrono-cd 返回的应用身份或 generation 不符合目标');
   }
 }
@@ -45,7 +43,7 @@ export function updateSpec(current, services) {
 }
 
 function verifyStatus(status, images) {
-  if (status?.phase !== 'ready' || status.route?.serving !== true) {
+  if (!policy.route_serving(status?.phase === 'ready', status?.route?.serving === true)) {
     throw new Error('部署尚未验证，集群状态 ' + (status?.phase ?? 'unknown') +
       '，route.serving=' + String(status?.route?.serving));
   }
@@ -53,13 +51,14 @@ function verifyStatus(status, images) {
     const service = status.services?.[name];
     const digest = image.split('@')[1];
     const readyPods = service?.pods?.filter(pod => pod.ready === true) ?? [];
-    if (service?.phase !== 'ready' || !Number.isSafeInteger(service.replicas) || service.replicas < 1 ||
-        !(service.ready >= service.replicas && service.updated >= service.replicas) ||
-        readyPods.length < service.replicas ||
-        !readyPods.every(pod => {
-          const running = pod.app_container?.image_id;
-          return running === digest || running?.endsWith('@' + digest) || running?.endsWith('://' + digest);
-        })) {
+    const allDigests = readyPods.every(pod => {
+      const running = pod.app_container?.image_id;
+      return policy.pod_digest(running === digest, Boolean(running?.endsWith('@' + digest)),
+        Boolean(running?.endsWith('://' + digest)));
+    });
+    if (!policy.service_replicas(service?.phase === 'ready', integer(service?.replicas),
+        service?.ready >= service?.replicas, service?.updated >= service?.replicas,
+        BigInt(readyPods.length), allDigests)) {
       throw new Error(name + ' 缺少本次镜像的就绪副本');
     }
   }
@@ -84,7 +83,7 @@ export async function deploy(options, manifest, {
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      if (allowMissing && response.status === 404 && error?.error === 'app_not_found') return null;
+      if (policy.missing(allowMissing, response.status, error?.error === 'app_not_found')) return null;
       const code = /^[a-z_]{1,64}$/.test(error?.error) ? ' ' + error.error : '';
       throw new Error('chrono-cd ' + method + ' ' + path + ' HTTP ' + response.status + code);
     }
@@ -97,16 +96,16 @@ export async function deploy(options, manifest, {
     checkIdentity(current, options);
     spec = updateSpec(current, services);
   }
-  const same = current && Object.entries(services).every(([name, { image, env }]) => {
+  const matches = current ? Object.entries(services).map(([name, { image, env }]) => {
     const live = current.spec.services[name];
     return live.image === image && (!env || live.env?.NYXID_ORG_ID === env.NYXID_ORG_ID);
-  });
+  }) : [false, false];
   let applied = current;
-  if (!same) {
+  if (policy.apply(Boolean(current), matches[0], matches[1])) {
     const generation = current?.generation ?? 0;
     applied = await call(target.paths.app, { method: 'PUT', body: spec, generation });
     checkIdentity(applied, options);
-    if (applied.generation !== generation + 1) throw new Error('PUT 响应的 generation 不符合本次更新');
+    if (!policy.next_generation(integer(generation), integer(applied.generation))) throw new Error('PUT 响应的 generation 不符合本次更新');
     report('chrono-cd 已接收 generation ' + applied.generation + '。60 秒后验收部署。');
     await pause(rolloutDelay);
   }
@@ -115,7 +114,7 @@ export async function deploy(options, manifest, {
   verifyStatus(status, services);
   const actual = await call(target.paths.app);
   checkIdentity(actual, options);
-  if (actual.generation !== applied.generation || actual.owner !== applied.owner) {
+  if (!policy.same_rollout(integer(applied.generation), integer(actual.generation), actual.owner === applied.owner)) {
     throw new Error('部署验收期间目标应用已更改');
   }
   for (const [name, { image, env }] of Object.entries(services)) {
@@ -123,7 +122,7 @@ export async function deploy(options, manifest, {
     if (env && live?.env?.NYXID_ORG_ID !== env.NYXID_ORG_ID) {
       throw new Error(name + ' 的 NYXID_ORG_ID 与部署组织不符');
     }
-    if (live?.image !== image || live.image_digest !== image.split('@')[1]) {
+    if (!policy.live_image(live?.image === image, live?.image_digest === image.split('@')[1])) {
       throw new Error(name + ' 的线上镜像引用或摘要与本次构建不符');
     }
   }
