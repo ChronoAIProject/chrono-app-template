@@ -151,9 +151,9 @@ pub fn document(config: &AppConfig) -> Value {
     for k in ["securitySchemes", "responses"] {
         spec["components"][k] = discussions["components"][k].take();
     }
-    spec["components"]["securitySchemes"]["NyxIDGrantAgentKey"] = json!({
-        "type": "http", "scheme": "bearer",
-        "description": "A general personal NyxID Agent Key authorized for the grant-management Catalog and explicitly listed for the action."
+    spec["components"]["securitySchemes"]["NyxIDGrantDelegation"] = json!({
+        "type": "apiKey", "in": "header", "name": "X-NyxID-Delegation-Token",
+        "description": "A short-lived account:read token injected by the designated NyxID service connection."
     });
     spec
 }

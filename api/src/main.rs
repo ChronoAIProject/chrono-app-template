@@ -49,7 +49,6 @@ struct Application {
     browser: Option<auth::Browser>,
     org_base: url::Url,
     organization_id: Option<String>,
-    agent_key_grant_service_id: Option<String>,
     actions: &'static [&'static permissions::Action],
     policy_cache: permissions::PolicyCache,
     http: reqwest::Client,
@@ -90,20 +89,8 @@ impl Application {
         {
             return Err("invalid NYXID_ORG_ID".into());
         }
-        let agent_key_grant_service_id = env.get("NYXID_AGENT_KEY_GRANT_SERVICE_ID").cloned();
-        if agent_key_grant_service_id
-            .as_deref()
-            .is_some_and(|service| {
-                !permissions::service_account_id(service)
-                    || organization_id
-                        .as_deref()
-                        .is_none_or(|org| !permissions::service_account_id(org))
-                    || browser.is_none()
-            })
-        {
-            return Err("NYXID_AGENT_KEY_GRANT_SERVICE_ID requires a Catalog service UUID, an organization UUID and NyxID OAuth configuration".into());
-        }
         let store = store::Store::new(env).await?;
+        let identity = identity::Verifier::new(env, &store.db, agent_service.as_ref())?;
         Ok(Arc::new(Self {
             config,
             spec,
@@ -111,10 +98,9 @@ impl Application {
             browser,
             org_base,
             organization_id,
-            agent_key_grant_service_id,
             actions: permissions::ACTIONS,
             policy_cache: Default::default(),
-            identity: identity::Verifier::new(env, &store.db, agent_service.as_ref())?,
+            identity,
             store,
         }))
     }
