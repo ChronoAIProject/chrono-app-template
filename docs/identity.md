@@ -119,7 +119,7 @@ Ordinary organization Key          Organization-owned General Service Account
        +------------> proxy route checks the subject’s current role in the target org
 ```
 
-For an ordinary Key, the organization is the subject. For a General Service Account, the organization owns the credential record and NyxID signs the service account's own ID. It can obtain a token with a subset of its allowed OAuth scopes. Proxy access needs the `proxy` scope or its supported alias and an accessible service connection resolved for the effective owner. In a signed assertion, `roles[]` and `permissions[]` come from roles assigned directly to the Service Account. A path requiring membership in `groups[]` cannot match its empty groups array. The app still checks the required organization role for the signed subject. [NyxID Service Accounts](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/docs/SERVICE_ACCOUNTS.md) · [Role assignment](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/handlers/admin_service_accounts.rs#L314) · [Signed identity](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/services/identity_service.rs#L64)
+For an ordinary Key, the organization is the subject. For a General Service Account, the organization owns the credential record and NyxID signs the service account's own ID. It can obtain a token with a subset of its allowed OAuth scopes. Proxy access needs the `proxy` scope or its supported alias and an accessible service connection resolved for the effective owner. In a signed assertion, `roles[]` and `permissions[]` come from roles assigned directly to the Service Account. A path requiring membership in `groups[]` cannot match its empty groups array. For proxy calls, the app checks the required organization role for the signed subject. [NyxID Service Accounts](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/docs/SERVICE_ACCOUNTS.md) · [Role assignment](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/handlers/admin_service_accounts.rs#L314) · [Signed identity](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/services/identity_service.rs#L64)
 
 The NyxID management response exposes the record's effective `owner_id`, Service Account `id`, public `client_id`, configured `allowed_scopes`, `role_ids` and active status. On the app, `/api/v1/me` returns only `subject` and `serviceId`. In this flow the management record supplies the owner ID and the signed `sub` identifies the caller. [Management response](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/handlers/admin_service_accounts.rs#L235)
 
@@ -133,9 +133,28 @@ For monitoring and CI, `proxy` (or `proxy:*`) allows the ordinary proxy scope ch
 
 ### Grant an organization service account an action
 
-A scheduled job or CI worker can act under its own NyxID General Service Account. Create the account under the deployment organization, then open **Organization permissions** as an administrator. Choose the action and copy its displayed **Required access token scope** into the account’s allowed scopes in NyxID. Add the service account ID to that action and save. The app verifies the active account’s organization when it adds the grant.
+For a scheduled job or CI worker, create a **General Service Account** under the organization that owns the deployment. Its `owner_id` identifies the organization. Its `id` identifies the worker and is the `sub` in its access token. As an organization administrator, open **Organization permissions**, choose an action that accepts service accounts, add the account’s `id` and save. The site checks that the account is active and belongs to this organization. Copy the action’s **Required access token scope** to the account’s allowed scopes in NyxID.
 
-The worker uses its client ID and secret to obtain a short-lived access token with the displayed scope. The template expects the General Service Account JWT audience (`aud`) to match the issuer from the deployment’s configured OIDC discovery document. At the registered route, the site checks the verified account subject against the current action policy. Additional claim conditions also apply. If a condition requires a role or a permission, the token needs the NyxID `roles` scope for UserInfo to return the current values. A General Service Account has an empty group list. Removing an account from this action takes effect on its next request, including a request with the same still-valid token. Other actions keep their own grants. [NyxID client credentials](https://github.com/ChronoAIProject/NyxID/blob/898fdf245d7d5b1f0bfb3ae9a00f2e659579133e/docs/SERVICE_ACCOUNTS.md#L173-L207)
+The worker uses its separate `client_id` and `client_secret` to call NyxID. Supply these as `NYXID_CLIENT_ID` and `NYXID_CLIENT_SECRET` from the worker’s secret store. Set `NYXID_ISSUER` to the trusted NyxID HTTPS origin configured for the deployment, `ACTION_SCOPE` to the displayed scope, and `ACTION_URL` to the action’s HTTPS URL on the application. The example calls a registered JSON POST operation. Prepare its documented body as `request.json` and include any headers required by that operation.
+
+```sh
+set -eu
+access_token=$(
+  printf '%s' "$NYXID_CLIENT_SECRET" |
+    curl --fail --silent --show-error --proto '=https' \
+      --data 'grant_type=client_credentials' \
+      --data-urlencode "client_id=$NYXID_CLIENT_ID" \
+      --data-urlencode 'client_secret@-' \
+      --data-urlencode "scope=$ACTION_SCOPE" "$NYXID_ISSUER/oauth/token" |
+    jq -er '.access_token | strings | select(length > 0)'
+)
+test -n "$access_token"
+printf 'Authorization: Bearer %s\n' "$access_token" |
+  curl --fail --silent --show-error --proto '=https' \
+    --header @- --json @request.json "$ACTION_URL"
+```
+
+NyxID issues the short-lived access token. The worker sends this Bearer token directly to the application. The site verifies the token and requires its issuer and audience to match the trusted OIDC issuer, checks the service account’s live identity and compares its `sub` with the current grant for that action. If the rule requires roles or permissions, include the NyxID `roles` scope so UserInfo can return their current values. A General Service Account has an empty group list. Remove its ID from the action, save, and repeat the request with the same still-valid token. The site refuses the next call with HTTP 403. [NyxID client credentials](https://github.com/ChronoAIProject/NyxID/blob/898fdf245d7d5b1f0bfb3ae9a00f2e659579133e/docs/SERVICE_ACCOUNTS.md#L173-L207)
 
 **Choosing a condition.** A single path is sufficient when an action requires group A or B and the same permission for both. Use two alternative paths when the roles that grant permissions are assigned independently of the groups. For instance, select `editors` with `draft.write` in the first path and `on-call` with `release.approve` in the second. Each field within a path must match. Any selected value of that field suffices. A caller in `editors` with only `release.approve` matches neither path. An empty condition leaves the role and resource checks in force. The browser uses its own session and the allowed organization roles.
 

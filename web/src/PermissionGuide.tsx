@@ -56,6 +56,7 @@ Service account token -> granted account ID ---+
                                     v
                                allow / deny`}</pre>
         <p>{copy.gateway}</p><p>{copy.checks}</p><p>{copy.identity}</p>
+        <a href={pageHref(locale, 'identity')}>{copy.serviceAccountGuide}</a>
       </section>
     </div>
     <section className="guide-alternatives">

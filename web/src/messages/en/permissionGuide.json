@@ -8,6 +8,7 @@
   "configureText": "An administrator selects the organization roles allowed for each action. Actions registered for service accounts also show the required token scope and the list of authorized account IDs.",
   "checks": "The site checks the caller against the current organization policy and checks the requested resource. Automated calls must also match any configured condition group.",
   "identity": "Browser and Agent Key calls use the current organization role. For a directly authorized service account, the site verifies the token and checks the account subject and current UserInfo claims. A missing required claim is denied.",
+  "serviceAccountGuide": "Call an action with service account credentials",
   "paths": "Two ways to qualify for an action",
   "pathsIntro": "Draft editing example. Groups identify work queues and separate job roles grant the permissions. Assume the Key, organization role and draft have passed their checks.",
   "pathsAccessible": "The editors group needs draft.write. The on-call group needs release.approve. An Agent may qualify through either pair.",
