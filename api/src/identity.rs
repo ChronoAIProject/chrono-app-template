@@ -112,10 +112,8 @@ pub struct Verifier {
     keys: Keys,
 }
 impl Verifier {
-    pub fn trusts_service(&self, service: &str) -> bool {
-        self.proxy
-            .as_ref()
-            .is_some_and(|proxy| proxy.services.contains_key(service))
+    pub fn configured(&self) -> bool {
+        self.proxy.is_some()
     }
 
     pub fn new(
