@@ -103,6 +103,14 @@ Deployment runner  -> update service images               -> chrono-cd service g
 
 公开索引可匿名运行。内部发帖使用创建组织话题的授权。删除组织话题中其他人的评论要求浏览器会话及评论管理权限。组织机器人按组织主体的声明判断。部署程序使用 chrono-cd 服务的授权更新镜像。
 
+### 哪个组织管理本站权限？
+
+组织部署通过 `NYXID_ORG_ID` 绑定本站的管理组织。权限页显示该组织 ID，以及登录用户在该组织的当前角色。本站按组织 ID 保存动作策略，用户的组织成员关系由 NyxID 维护。例如，一个人在本站所属组织是 viewer、在另一个组织是 admin，本站按 viewer 判定。
+
+Discuss 通过 `GET /api/v1/orgs` 列出登录用户的组织空间。组织话题记录所属组织 ID。读取内部话题时核对用户在话题所属组织的成员资格。管理本站动作权限时，则通过 `GET /api/v1/orgs/{id}/authorization` 核对用户在部署组织是否为 admin。
+
+服务账号有自己的所有者。给指定账号授权时，本站查询该账号的 NyxID 管理记录，核对所有者是否为部署组织。要自动接纳以后新建的服务账号，还需要从可信来源查询调用账号的所有者。动作 scope 只标识操作。
+
 ### 组织普通 Key 与服务账号
 
 CI 任务或监测程序需要独立凭据时，可在 **NyxID → 组织 → Service Accounts（服务账号）** 中创建。组织管理员可创建该组织的常规服务账号。为服务账号分配角色需要 NyxID 平台管理员。组织在 NyxID 管理账号与凭据，本站权限后台管理业务动作和资源访问。
@@ -137,11 +145,11 @@ NyxID 的管理接口返回记录的实际所有者 `owner_id`、服务账号 `i
 
 ### 配置业务动作
 
-「组织权限」为每项已登记动作分别保存网页登录角色、个人 Agent Key 代理角色和服务账号 ID。新动作的三类授权初始均为空。现有组织讨论规则保留原先已生效的网页和代理权限。每次保存都会递增共享的策略版本。模板中的 `discussion.create-thread` 可让已授权的服务账号为部署组织创建内部讨论，`discussion.moderate-comments` 可让已授权账号删除该组织讨论下的评论。
+「组织权限」为每项已登记动作分别保存网页登录角色、个人 Agent Key 代理角色和服务账号授权范围。新动作的三类授权初始均为空。现有组织讨论规则保留原先已生效的网页和代理权限。每次保存都会递增共享的策略版本。模板中的 `discussion.create-thread` 可让已授权的服务账号为部署组织创建内部讨论，`discussion.moderate-comments` 可让已授权账号删除该组织讨论下的评论。
 
 动作 scope 的格式为 `<permissionNamespace>:<动作 ID>`。在不同部署版本之间保持 `app.config.json` 的 `permissionNamespace` 不变。站点显示名可独立修改。模板使用 `chrono-studio`。
 
-为定时任务或 CI 创建 **General 服务账号**，所有者选部署所属的组织。账号的 `owner_id` 是组织 ID，`id` 是任务自己的身份，也是访问令牌中的 `sub`。组织管理员打开本站「组织权限」，选择目标动作，填入账号的 `id` 并保存。本站会核对账号是否启用且归该组织所有。将动作显示的「访问令牌所需的 scope」填入 NyxID 账号的允许 scope。
+为定时任务或 CI 创建 **General 服务账号**，所有者选部署所属的组织。账号的 `owner_id` 是组织 ID，`id` 是任务自己的身份，也是访问令牌中的 `sub`。组织管理员打开本站「组织权限」，选择目标动作的服务账号授权范围。选「指定账号」时填入获准账号的 ID，空名单拒绝全部服务账号。选「全部账号」后，本组织今后新建的服务账号取得该动作的 scope 后也适用。本站核验组织归属。切回「指定账号」可恢复已保存的名单。将动作显示的「访问令牌所需的 scope」填入 NyxID 账号的允许 scope。
 
 任务使用单独的 `client_id` 和 `client_secret` 向 NyxID 换票。从任务的密钥存储中注入 `NYXID_CLIENT_ID` 和 `NYXID_CLIENT_SECRET`。将 `NYXID_ISSUER` 设为部署信任的 NyxID HTTPS 源地址，`ACTION_SCOPE` 设为页面显示的 scope，`ACTION_URL` 设为应用为该动作登记的 HTTPS 完整地址。下面以接受 JSON 的 POST 动作为例，按接口文档准备 `request.json`，并补上该操作要求的请求头。
 
@@ -162,7 +170,7 @@ printf 'Authorization: Bearer %s\n' "$access_token" |
     --header @- --json @request.json "$ACTION_URL"
 ```
 
-NyxID 签发短期访问令牌，任务携带 Bearer 令牌直接请求应用。本站验证令牌，并要求签发方和受众与部署信任的 OIDC 签发方一致，核对服务账号的当前身份，并按该动作的最新授权名单检查 `sub`。若规则要求角色或权限，换票时还需申请 NyxID 的 `roles` scope，UserInfo 才会返回当前值。General 服务账号的组列表为空。从动作中移除账号 ID 并保存，用同一枚仍有效的令牌再次请求，本站会返回 HTTP 403。[NyxID 客户端凭据](https://github.com/ChronoAIProject/NyxID/blob/898fdf245d7d5b1f0bfb3ae9a00f2e659579133e/docs/SERVICE_ACCOUNTS.md#L173-L207)
+NyxID 签发短期访问令牌，任务携带 Bearer 令牌直接请求应用。本站验证令牌，并要求签发方和受众与部署信任的 OIDC 签发方一致，核对服务账号的当前身份，并按该动作保存的组织范围或指定名单判断权限。若规则要求角色或权限，换票时还需申请 NyxID 的 `roles` scope，UserInfo 才会返回当前值。General 服务账号的组列表为空。在「指定账号」模式下移除账号 ID 并保存，用同一枚仍有效的令牌再次请求，本站会返回 HTTP 403。[NyxID 客户端凭据](https://github.com/ChronoAIProject/NyxID/blob/898fdf245d7d5b1f0bfb3ae9a00f2e659579133e/docs/SERVICE_ACCOUNTS.md#L173-L207)
 
 #### 通过组织连接管理一项授权
 
@@ -185,7 +193,7 @@ body=$(jq -nc --argjson revision "$revision" --argjson allowed "$ALLOWED" '{revi
 proxy --request PUT --json "$body"
 ```
 
-GET 和 PUT 返回策略版本及该账号的当前授权状态。收到 HTTP 409 后，先读取当前授权，再决定是否重试。
+在指定账号模式下，GET 和 PUT 返回策略版本及该账号的当前授权状态。版本冲突时先读回再重试。在全部账号模式下，这两个接口返回 HTTP 409 和 `organization_service_account_mode`。要管理单个授权，在后台将该动作切回指定账号模式。
 
 **怎么选条件。** 如果编辑组和值班组都需要同一项权限，一条路径足够。如果组代表工作队列、另外分配的角色代表上岗资格，可以配置两条替代路径：第一条选 `editors` 和 `draft.write`，第二条选 `on-call` 和 `release.approve`。同一字段命中任一值，一条路径内的所有字段都要满足。只属于编辑组且只有值班批准权限时，两条路径均不满足。移除附加条件后仍检查角色和资源。网页使用浏览器会话和允许的组织角色。
 
