@@ -4,7 +4,7 @@ export type Locale = string
 export const { defaultLocale, locales } = registry
 export const developerTopics = ['quickstart', 'identity', 'architecture', 'deployment'] as const
 export type DeveloperTopic = typeof developerTopics[number]
-export const portalPages = ['overview', 'discussions', 'developers', 'studio', 'account', 'admin', ...developerTopics] as const
+export const portalPages = ['overview', 'discussions', 'developers', 'studio', 'account', 'admin', 'permission-guide', ...developerTopics] as const
 export type Page = typeof portalPages[number]
 
 export function isDeveloperTopic(value: string): value is DeveloperTopic {
@@ -45,6 +45,10 @@ export function resolveRoute(url: URL, saved: string | null, languages = registr
       path = oldPath
       hash = hash === '#settings' ? '#settings' : ''
     }
+  }
+  if (path === 'admin' && hash === '#permission-guide') {
+    path = 'permission-guide'
+    hash = ''
   }
   const page = pageAt(path)
   const suffix = '/' + (page ? path : '') + url.search + hash
