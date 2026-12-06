@@ -14,3 +14,8 @@
   .guide-paths, .guide-results > div { grid-template-columns: minmax(0, 1fr); }
   .guide-results > div { gap: .1rem; }
 }
+
+.guide-recipes { padding-block: 1.25rem; border-bottom: 1px solid var(--line); }
+.guide-recipes label { display: grid; gap: .35rem; max-width: 36rem; }
+.guide-recipes select { width: 100%; min-width: 0; padding: .5rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: .3rem; }
+.guide-recipes dd { white-space: pre-line; overflow-wrap: anywhere; }
