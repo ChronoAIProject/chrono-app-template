@@ -162,4 +162,8 @@ Keep useful artifacts. Place code, current specs, needed experiments/data, sourc
 
 Clean promptly and preserve work. Use the host’s registered lifecycle entry to protect consumption, join all owned/background jobs, verify completion/landing and hand off. Adopted and verified automatic recovery/cleanup paths should promptly expire and reclaim reproducible temporary output once retention conditions are met and consumers finish, including after interrupted sessions; do not rely only on remembering finish. Cache disposal never claims completion. Before deletion, check actual ownership, active use, required consumers and retention conditions; protect source, unretained unique work/commits and still-needed evidence. Keep original failure evidence until debugging/acceptance obligations finish, not forever by default. Ordinary TTL retention is allowed after eligibility and active-use checks are declared; age, directory names or idle time alone prove no arbitrary file disposable. Host context and the lifecycle owner define operations, compatible rollout and recovery limits.
 
+## Repository-specific instructions
+
+This repository’s harness treats NyxID as read-only by default. Even with write access or administrator credentials, change NyxID code, configuration, or service data only when the user explicitly authorizes that change and only within the authorized scope. This also applies to running scripts or workflows that write to NyxID.
+
 Use the production Rust contracts and the registered Verus operation when changing discussion pagination. [Rust business proofs](.chrono-harness/USAGE.md#rust-verus)

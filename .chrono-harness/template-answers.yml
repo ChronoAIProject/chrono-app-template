@@ -62,8 +62,10 @@ local_check_retention: false
 manage_roadmap: true
 native_check_keep_seconds: 0
 portable_guides: false
-project_guide: 本地开发运行 `mise run app-dev`。修改 Rust 业务逻辑时，从生产函数的契约、证明根和测试计划开始，参见 [Rust
-    业务验证](.chrono-harness/USAGE.zh.md#rust-verus)。
+project_guide: |-
+    本仓的 harness 默认以只读方式访问 NyxID。即使已有写权限或管理员凭据，也只有在用户显式授权具体改动后，才能在授权范围内修改 NyxID 的代码、配置或服务中的数据。运行会写入 NyxID 的脚本或工作流也遵循这条规则。
+
+    本地开发运行 `mise run app-dev`。修改 Rust 业务逻辑时，从生产函数的契约、证明根和测试计划开始，参见 [Rust 业务验证](.chrono-harness/USAGE.zh.md#rust-verus)。
 publisher_workflow: Release
 release_plan: {}
 repository: "ChronoAIProject/chrono-app-template"
