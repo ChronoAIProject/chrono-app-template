@@ -40,6 +40,7 @@ struct Provider {
     authorization_endpoint: Url,
     token_endpoint: Url,
     jwks_uri: Url,
+    introspection_endpoint: Option<String>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct User {
@@ -675,6 +676,33 @@ async fn verify_userinfo(a: &App, user: &User, token: &str) -> Result<Value> {
     Ok(profile)
 }
 
+async fn introspect(a: &App, browser: &Browser, provider: &Provider, token: &str) -> Result<Value> {
+    // Send credentials only to the origin that receives this OAuth client's secret.
+    let remote = provider
+        .introspection_endpoint
+        .as_deref()
+        .and_then(|value| endpoint(value, true).ok())
+        .filter(|url| url.origin() == provider.token_endpoint.origin())
+        .ok_or(ORG_DOWN)?;
+    let form = [
+        ("token", token),
+        ("token_type_hint", "access_token"),
+        ("client_id", browser.client.as_str()),
+        ("client_secret", browser.secret.as_str()),
+    ];
+    a.http
+        .post(remote)
+        .form(&form)
+        .send()
+        .await
+        .map_err(|_| ORG_DOWN)?
+        .error_for_status()
+        .map_err(|_| ORG_DOWN)?
+        .json()
+        .await
+        .map_err(|_| ORG_DOWN)
+}
+
 pub(crate) async fn grant_administrator<'a>(
     a: &'a App,
     h: &HeaderMap,
@@ -803,7 +831,7 @@ impl Actor {
         let browser = a.browser.as_ref().ok_or(LOGIN)?;
         let provider = browser.provider(&a.http).await?;
         let token = self.browser_grant(a).await?;
-        let data = introspect(a, browser, provider, &token, "access_token", None).await?;
+        let data = introspect(a, browser, provider, &token).await?;
         if data["active"] != true
             || data["sub"] != self.user.subject
             || data["iss"] != provider.issuer

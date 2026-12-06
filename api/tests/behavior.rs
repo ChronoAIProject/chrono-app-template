@@ -542,6 +542,9 @@ async fn proxy_contract(redis_url: Option<String>) {
                 authorization_endpoint: keys.url.join("authorize").unwrap(),
                 token_endpoint: keys.url.join("token").unwrap(),
                 jwks_uri: keys.url.join("keys").unwrap(),
+                introspection_endpoint: Some(
+                    keys.url.join("oauth/introspect").unwrap().to_string()
+                ),
             })
             .is_ok());
         state.identity.test_key_url(keys.url.join("keys").unwrap());
@@ -991,6 +994,7 @@ async fn oidc_login_pkce_org_roles_and_logout() {
             authorization_endpoint: Url::parse("https://identity.example/authorize").unwrap(),
             token_endpoint: srv.url.join("token").unwrap(),
             jwks_uri: srv.url.join("keys").unwrap(),
+            introspection_endpoint: None
         })
         .is_ok());
     let (_, reply, _) = call(
@@ -1533,6 +1537,7 @@ async fn organization_service_accounts_are_granted_per_registered_action() {
             authorization_endpoint: upstream.url.join("authorize").unwrap(),
             token_endpoint: upstream.url.join("token").unwrap(),
             jwks_uri: upstream.url.join("keys").unwrap(),
+            introspection_endpoint: None,
         })
         .ok()
         .unwrap();
@@ -1781,6 +1786,7 @@ async fn organization_proxy_admin_changes_only_one_verified_service_account_gran
             authorization_endpoint: upstream.url.join("authorize").unwrap(),
             token_endpoint: upstream.url.join("token").unwrap(),
             jwks_uri: upstream.url.join("keys").unwrap(),
+            introspection_endpoint: None,
         })
         .is_ok());
     let expires = now() + 600;
