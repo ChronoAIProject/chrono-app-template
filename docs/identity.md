@@ -158,15 +158,15 @@ NyxID issues the short-lived access token. The worker sends this Bearer token di
 
 #### Manage one grant through the organization connection
 
-Use the site's existing NyxID organization service connection. Its `id` selects the connection, including a custom connection. Enable signed JWT identity and the `account:read` delegation on the connection, then grant a personal administrator’s Agent Key access to it in NyxID. The site uses its existing proxy trust and organization settings and verifies the caller’s current personal administrator membership on each request.
+Use the site's existing NyxID organization service connection. Its `id` selects the connection, including a custom connection. Enable signed JWT identity and the `account:read` delegation on the connection, then grant a personal administrator’s Agent Key access to it in NyxID. The site verifies the assertion’s issuer, audience, trusted connection ID and one-time ID. It checks that the signed delegation names the same subject and carries `account:read`, then looks up the person’s current organization membership.
 
 Open **Organization permissions**, edit the action, enter the service account’s **NyxID service account ID** under **Service accounts eligible for this action** and save. The site checks that the account is active and belongs to this organization. **Service accounts allowed for this action** shows the current grant. The browser policy API uses `verifiedServiceAccountSubjects` for candidate registration. The service account uses its own OAuth access token when it runs the business action.
 
-Set `NYXID_API_ORIGIN` to the NyxID proxy origin, `CONNECTION_ID` to the existing connection ID, `ACTION_ID` to the registered action, and `ACCOUNT_ID` to the service account ID. Provide the administrator’s personal Key as `NYXID_AGENT_KEY` from secret storage. Set `ALLOWED` to `true` to grant or restore access and `false` to revoke it.
+Set `NYXID_API_ORIGIN` to the NyxID proxy origin, `CONNECTION_SLUG` and `CONNECTION_ID` to the existing connection’s slug and ID, `ACTION_ID` to the registered action, and `ACCOUNT_ID` to the service account ID. Provide the administrator’s personal Key as `NYXID_AGENT_KEY` from secret storage. Set `ALLOWED` to `true` to grant or restore access and `false` to revoke it.
 
 ```sh
 set -eu
-url="$NYXID_API_ORIGIN/api/v1/proxy/$CONNECTION_ID/api/v1/admin/permissions/actions/$ACTION_ID/service-accounts/$ACCOUNT_ID"
+url="$NYXID_API_ORIGIN/api/v1/proxy/s/$CONNECTION_SLUG/api/v1/admin/permissions/actions/$ACTION_ID/service-accounts/$ACCOUNT_ID?_nyxid_via=$CONNECTION_ID"
 proxy() {
   printf 'Authorization: Bearer %s\n' "$NYXID_AGENT_KEY" |
     curl --fail --silent --show-error --proto '=https' --header @- "$@" "$url"
