@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { configFile, isAppConfig, storedDraft } from './config.ts'
 import type { AppConfig } from './config.ts'
 
-const base: AppConfig = { name: 'Fixture', layout: 'workspace', theme: 'nyx' }
-const draft: AppConfig = { name: 'Studio', layout: 'gallery', theme: 'cma' }
+const base: AppConfig = { name: 'Fixture', permissionNamespace: 'fixture', layout: 'workspace', theme: 'nyx' }
+const draft: AppConfig = { name: 'Studio', permissionNamespace: 'fixture', layout: 'gallery', theme: 'cma' }
 
 test('all supported layout and palette pairs survive export', () => {
   for (const layout of ['workspace', 'gallery', 'focus', 'corporate', 'observatory'] as const) {

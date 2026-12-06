@@ -68,6 +68,8 @@ impl AgentService {
 pub struct AppConfig {
     #[schema(min_length = 1, max_length = 80)]
     name: String,
+    #[serde(rename = "permissionNamespace")]
+    pub permission_namespace: String,
     #[schema(inline)]
     layout: Layout,
     #[schema(inline)]
@@ -91,6 +93,15 @@ impl AppConfig {
             return Err("invalid app.config.json name".into());
         }
         config.name = config.name.trim().into();
+        let namespace = config.permission_namespace.as_bytes();
+        if !matches!(namespace.first(), Some(b'a'..=b'z'))
+            || namespace.len() > 64
+            || !namespace
+                .iter()
+                .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'-'))
+        {
+            return Err("invalid app.config.json permissionNamespace".into());
+        }
         let enabled = env
             .get("NYX_ASSISTANT_ENABLED")
             .map(|v| v.parse())

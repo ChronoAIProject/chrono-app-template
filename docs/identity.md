@@ -94,7 +94,7 @@ The site checks the current role for the target organization. NyxID's organizati
 ```text
 Public indexer     -> read published material             -> public route
 Discussion bot     -> create internal thread              -> create-thread rule
-Moderator          -> delete another person's org comment -> browser + moderation rule
+Moderator          -> delete another person's org comment -> browser role, Agent Key role or service account grant
 Organization bot   -> use service as the owning org       -> check org's own claims
 Deployment runner  -> update service images               -> chrono-cd service grant
 ```
@@ -131,9 +131,13 @@ For monitoring and CI, `proxy` (or `proxy:*`) allows the ordinary proxy scope ch
 | Give each CI job its own credentials | Each Service Account has its own ID and secret. The organization can disable one account or rotate its secret. Rotation revokes the issued tokens for that account. |
 | Read protected drafts | In an isolated Lean4Human deployment with delegation enabled, the ordinary organization Key read drafts (200). The General Service Account reached `/api/v1/me` (200, Service Account ID) and received `401 organization_sign_in_required` on the same draft read. This historical deployment exercised the proxy route. |
 
-### Grant an organization service account an action
+### Configure a business action
 
-For a scheduled job or CI worker, create a **General Service Account** under the organization that owns the deployment. Its `owner_id` identifies the organization. Its `id` identifies the worker and is the `sub` in its access token. As an organization administrator, open **Organization permissions**, choose an action that accepts service accounts, add the account’s `id` and save. The site checks that the account is active and belongs to this organization. Copy the action’s **Required access token scope** to the account’s allowed scopes in NyxID.
+The organization permissions editor stores browser roles, personal Agent Key proxy roles, and service account IDs for each registered action. New actions start with empty access lists. The existing organization discussion rules preserve their previous browser and proxy access. Each saved change increments the shared policy revision. On this template, `discussion.create-thread` lets an authorized service account create internal discussions for the deployment organization. `discussion.moderate-comments` lets an authorized account delete comments on that organization’s discussions.
+
+The scope uses `<permissionNamespace>:<action-id>`. Keep the `permissionNamespace` in `app.config.json` stable across deployments. Changing the displayed site name leaves scopes intact. The template uses `chrono-studio`.
+
+For a scheduled job or CI worker, create a **General Service Account** under the organization that owns the deployment. Its `owner_id` identifies the organization. Its `id` identifies the worker and is the `sub` in its access token. As an organization administrator, open **Organization permissions**, choose the action, add the account’s `id` and save. The site checks that the account is active and belongs to this organization. Copy the action’s **Required access token scope** to the account’s allowed scopes in NyxID.
 
 The worker uses its separate `client_id` and `client_secret` to call NyxID. Supply these as `NYXID_CLIENT_ID` and `NYXID_CLIENT_SECRET` from the worker’s secret store. Set `NYXID_ISSUER` to the trusted NyxID HTTPS origin configured for the deployment, `ACTION_SCOPE` to the displayed scope, and `ACTION_URL` to the action’s HTTPS URL on the application. The example calls a registered JSON POST operation. Prepare its documented body as `request.json` and include any headers required by that operation.
 

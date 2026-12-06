@@ -96,7 +96,7 @@ Agent -> NyxID checks Key, service and applicable operation      |
 ```text
 Public indexer     -> read published material             -> public route
 Discussion bot     -> create internal thread              -> create-thread rule
-Moderator          -> delete another person's org comment -> browser + moderation rule
+Moderator          -> delete another person's org comment -> browser role, Agent Key role or service account grant
 Organization bot   -> use service as the owning org       -> check org's own claims
 Deployment runner  -> update service images               -> chrono-cd service grant
 ```
@@ -135,9 +135,13 @@ NyxID 的管理接口返回记录的实际所有者 `owner_id`、服务账号 `i
 | 分别给 CI 任务发放凭据 | 每个服务账号有自己的 ID 和密钥。组织可停用某个账号或轮换其密钥。轮换会撤销该账号已签发的令牌。 |
 | 读取受保护的草稿 | 在启用委托的 Lean4Human 隔离部署中，普通组织 Key 读取草稿返回 200。常规服务账号访问 `/api/v1/me` 返回 200 和自己的 ID，读取同一草稿接口得到 `401 organization_sign_in_required`。这项隔离环境验收使用代理入口。 |
 
-### 为组织服务账号授予动作
+### 配置业务动作
 
-为定时任务或 CI 创建 **General 服务账号**，所有者选部署所属的组织。账号的 `owner_id` 是组织 ID，`id` 是任务自己的身份，也是访问令牌中的 `sub`。组织管理员打开本站「组织权限」，选择支持服务账号的动作，填入账号的 `id` 并保存。本站会核对账号是否启用且归该组织所有。将动作显示的「访问令牌所需的 scope」填入 NyxID 账号的允许 scope。
+「组织权限」为每项已登记动作分别保存网页登录角色、个人 Agent Key 代理角色和服务账号 ID。新动作的三类授权初始均为空。现有组织讨论规则保留原先已生效的网页和代理权限。每次保存都会递增共享的策略版本。模板中的 `discussion.create-thread` 可让已授权的服务账号为部署组织创建内部讨论，`discussion.moderate-comments` 可让已授权账号删除该组织讨论下的评论。
+
+动作 scope 的格式为 `<permissionNamespace>:<动作 ID>`。在不同部署版本之间保持 `app.config.json` 的 `permissionNamespace` 不变。站点显示名可独立修改。模板使用 `chrono-studio`。
+
+为定时任务或 CI 创建 **General 服务账号**，所有者选部署所属的组织。账号的 `owner_id` 是组织 ID，`id` 是任务自己的身份，也是访问令牌中的 `sub`。组织管理员打开本站「组织权限」，选择目标动作，填入账号的 `id` 并保存。本站会核对账号是否启用且归该组织所有。将动作显示的「访问令牌所需的 scope」填入 NyxID 账号的允许 scope。
 
 任务使用单独的 `client_id` 和 `client_secret` 向 NyxID 换票。从任务的密钥存储中注入 `NYXID_CLIENT_ID` 和 `NYXID_CLIENT_SECRET`。将 `NYXID_ISSUER` 设为部署信任的 NyxID HTTPS 源地址，`ACTION_SCOPE` 设为页面显示的 scope，`ACTION_URL` 设为应用为该动作登记的 HTTPS 完整地址。下面以接受 JSON 的 POST 动作为例，按接口文档准备 `request.json`，并补上该操作要求的请求头。
 

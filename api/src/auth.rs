@@ -587,14 +587,17 @@ pub async fn action_actor(
     method: &Method,
     action: Option<&permissions::Action>,
 ) -> Result<Option<Actor>> {
-    if let Some(scope) = action.and_then(|entry| entry.service_account_scope) {
+    let registered = action.filter(|action| a.actions.iter().any(|entry| entry.id == action.id));
+    if let Some(action) = registered {
         if h.contains_key("authorization")
             && !h.contains_key("x-nyxid-identity-token")
             && !h.contains_key(DELEGATION_HEADER)
         {
             expected(a, h, None, true)?;
             let token = forwarded_bearer(h)?.ok_or(BAD)?;
-            return service_account_actor(a, token, scope).await.map(Some);
+            return service_account_actor(a, token, &action.scope(a))
+                .await
+                .map(Some);
         }
     }
     let write = method != Method::GET;
@@ -606,7 +609,7 @@ pub async fn action_actor(
             return Err(BAD);
         }
         let c = a.identity.verify(&a.http, h).await?;
-        if method == Method::DELETE {
+        if method == Method::DELETE && registered.is_none() {
             return Err(ApiError(StatusCode::FORBIDDEN, "browser_write_required"));
         }
         let token = if let Some(value) = one(h, DELEGATION_HEADER)? {
@@ -771,6 +774,14 @@ pub(crate) async fn grant_administrator<'a>(
 }
 
 impl Actor {
+    pub fn organization_principal<'a>(&'a self, role: &'a str) -> permissions::Principal<'a> {
+        match self.kind {
+            "browser" => permissions::Principal::OrganizationRole(role),
+            "proxy" => permissions::Principal::AgentRole(role),
+            _ => permissions::Principal::ServiceAccount(&self.user.subject),
+        }
+    }
+
     pub(crate) async fn verify_service_account_owner(
         &self,
         a: &App,
