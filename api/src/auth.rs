@@ -713,22 +713,85 @@ async fn introspect(
         .map_err(|_| ORG_DOWN)
 }
 
-/// A service-bound General Agent Key acting as a current personal organization administrator.
-pub(crate) struct GrantAdministrator {
-    pub issuer: String,
-    pub key_id: String,
+pub(crate) enum GrantCredential {
+    AgentKey(String),
+    ProxySubject(String),
 }
 
-pub(crate) async fn agent_key_grant_admin(
+pub(crate) struct GrantAdministrator {
+    pub issuer: String,
+    pub credential: GrantCredential,
+}
+
+pub(crate) async fn grant_administrator(
     a: &App,
     h: &HeaderMap,
     org: &str,
 ) -> Result<GrantAdministrator> {
-    let service = a.agent_key_grant_service_id.as_deref().ok_or(MISSING)?;
-    let browser = a.browser.as_ref().ok_or(ORG_DOWN)?;
     if h.contains_key("x-nyxid-identity-token") || h.contains_key(DELEGATION_HEADER) {
+        grant_proxy_admin(a, h, org).await
+    } else {
+        agent_key_grant_admin(a, h, org).await
+    }
+}
+
+async fn grant_proxy_admin(a: &App, h: &HeaderMap, org: &str) -> Result<GrantAdministrator> {
+    let service = a.proxy_grant_service_id.as_deref().ok_or(MISSING)?;
+    let browser = a.browser.as_ref().ok_or(ORG_DOWN)?;
+    if h.contains_key("authorization") {
         return Err(BAD);
     }
+    expected(a, h, None, true)?;
+    let delegation = valid_token(one(h, DELEGATION_HEADER)?.ok_or(BAD)?)?;
+    let assertion = a.identity.verify(&a.http, h).await?;
+    if assertion["nyx_service_id"] != service {
+        return Err(DENIED);
+    }
+    let subject = assertion["sub"]
+        .as_str()
+        .filter(|id| permissions::service_account_id(id))
+        .ok_or(DENIED)?;
+    let provider = browser.provider(&a.http).await?;
+    if a.org_base.origin() != provider.token_endpoint.origin()
+        || assertion["iss"] != provider.issuer
+    {
+        return Err(ORG_DOWN);
+    }
+    let claims = browser
+        .keys
+        .claims(
+            &a.http,
+            &provider.jwks_uri,
+            &provider.issuer,
+            &provider.issuer,
+            delegation,
+            false,
+        )
+        .await?;
+    if claims["sub"] != subject
+        || claims["token_type"] != "access"
+        || claims["delegated"] != true
+        || claims["scope"] != "account:read"
+        || claims["delegation_origin"] != "service"
+        || claims["exp"].as_u64().is_none_or(|exp| exp <= now())
+    {
+        return Err(DENIED);
+    }
+    let profile = read_org(a, "/api/v1/users/me", delegation, true).await?;
+    if profile["id"] != subject || profile["user_type"] != "person" || profile["is_active"] != true
+    {
+        return Err(DENIED);
+    }
+    require_personal_admin_membership(a, org, subject, delegation).await?;
+    Ok(GrantAdministrator {
+        issuer: provider.issuer.clone(),
+        credential: GrantCredential::ProxySubject(subject.into()),
+    })
+}
+
+async fn agent_key_grant_admin(a: &App, h: &HeaderMap, org: &str) -> Result<GrantAdministrator> {
+    let service = a.agent_key_grant_service_id.as_deref().ok_or(MISSING)?;
+    let browser = a.browser.as_ref().ok_or(ORG_DOWN)?;
     expected(a, h, None, true)?;
     let key = forwarded_bearer(h)?.ok_or(LOGIN)?;
     let provider = browser.provider(&a.http).await?;
@@ -758,12 +821,25 @@ pub(crate) async fn agent_key_grant_admin(
     {
         return Err(DENIED);
     }
+    require_personal_admin_membership(a, org, subject, key).await?;
+    Ok(GrantAdministrator {
+        issuer: provider.issuer.clone(),
+        credential: GrantCredential::AgentKey(key_id.into()),
+    })
+}
+
+async fn require_personal_admin_membership(
+    a: &App,
+    org: &str,
+    subject: &str,
+    token: &str,
+) -> Result<()> {
     // Direct organization access projects as admin at the organization endpoint.
     // A membership for this exact subject proves personal membership instead.
     let membership = read_org(
         a,
         &format!("/api/v1/orgs/{org}/members/{subject}/authorization"),
-        key,
+        token,
         true,
     )
     .await?;
@@ -773,10 +849,7 @@ pub(crate) async fn agent_key_grant_admin(
     {
         return Err(DENIED);
     }
-    Ok(GrantAdministrator {
-        issuer: provider.issuer.clone(),
-        key_id: key_id.into(),
-    })
+    Ok(())
 }
 
 pub(crate) async fn verify_grant_target(

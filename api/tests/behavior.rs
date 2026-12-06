@@ -1686,12 +1686,14 @@ async fn personal_agent_key_changes_only_one_verified_service_account_grant() {
     };
     const ORG: &str = "1094cd5a-824b-4bd2-a412-7dec27837752";
     const CATALOG: &str = "32ec56f2-41c7-4de4-9477-f5439e11b39a";
+    const CUSTOM: &str = "687d98de-1795-4d59-a009-3250863ebedb";
     const PERSON: &str = "c22978dc-3e07-4261-9f09-37de3752d92a";
     const KEY: &str = "ad429e7a-8477-49ca-8505-5b90b9ed4256";
     const TARGET: &str = "2e8fd33f-d76d-46ef-86bb-fe79b7b598c5";
     const FOREIGN: &str = "0705a6af-3cc5-44c4-8f39-3b334e590c1f";
     const ISSUER: &str = "https://issuer.example";
     let owner_role = Arc::new(Mutex::new("admin"));
+    let owner_type = Arc::new(Mutex::new("person"));
     let target_active = Arc::new(Mutex::new(true));
     let upstream = MockServer::start(Router::new()
         .route("/keys", get(jwks))
@@ -1735,6 +1737,16 @@ async fn personal_agent_key_changes_only_one_verified_service_account_grant() {
             assert_eq!(headers["authorization"], "Bearer browser-token");
             Json(json!({"id": ORG, "your_role": "admin"}))
         }))
+        .route("/api/v1/users/me", get({
+            let owner_type = owner_type.clone();
+            move |headers: HeaderMap| {
+                let kind = *owner_type.lock().unwrap();
+                async move {
+                    assert!(headers["authorization"].to_str().unwrap().starts_with("Bearer ey"));
+                    Json(json!({"id":PERSON,"user_type":kind,"is_active":true}))
+                }
+            }
+        }))
         .route("/api/v1/orgs/{org}/members/{subject}/authorization", get({
             let owner_role = owner_role.clone();
             move |Path((org, subject)): Path<(String, String)>, headers: HeaderMap| {
@@ -1743,6 +1755,8 @@ async fn personal_agent_key_changes_only_one_verified_service_account_grant() {
                     assert_eq!(org, ORG);
                     match (subject.as_str(), headers["authorization"].to_str().unwrap()) {
                         (PERSON, "Bearer allowed" | "Bearer different-key") =>
+                            Json(json!({"user_id": PERSON, "role": role, "revoked_at": null})).into_response(),
+                        (PERSON, delegated) if delegated.starts_with("Bearer ey") =>
                             Json(json!({"user_id": PERSON, "role": role, "revoked_at": null})).into_response(),
                         (ORG, "Bearer org-key") => StatusCode::NOT_FOUND.into_response(),
                         _ => panic!("unexpected member authorization request"),
@@ -1788,10 +1802,22 @@ async fn personal_agent_key_changes_only_one_verified_service_account_grant() {
     .await;
 
     env.insert("NYXID_AGENT_KEY_GRANT_SERVICE_ID".into(), CATALOG.into());
+    env.insert("NYXID_PROXY_GRANT_SERVICE_ID".into(), CUSTOM.into());
+    env.insert("NYXID_SERVICE_ID".into(), CUSTOM.into());
+    env.insert("NYXID_ADDITIONAL_SERVICE_IDS".into(), CATALOG.into());
+    env.insert("NYXID_JWT_ISSUER".into(), ISSUER.into());
+    env.insert("NYXID_JWT_AUDIENCE".into(), ORIGIN.into());
+    env.insert(
+        "NYXID_JWKS_URL".into(),
+        "https://issuer.example/keys".into(),
+    );
     let mut app = Application::new(defaults(), &env).await.unwrap();
     let state = Arc::get_mut(&mut app).unwrap();
     state.actions = &[&ACTION, &OTHER_ACTION];
     state.org_base = upstream.url.clone();
+    state
+        .identity
+        .test_key_url(upstream.url.join("keys").unwrap());
     let config = app.browser.as_ref().unwrap();
     config
         .provider
@@ -1983,5 +2009,106 @@ async fn personal_agent_key_changes_only_one_verified_service_account_grant() {
         403,
     )
     .await;
+    let mut proof_count = 0;
+    let mut proxy =
+        |service: &str, scope: &str, subject: &str| {
+            proof_count += 1;
+            let mut headers = HeaderMap::new();
+            headers.insert("x-nyxid-identity-token", signed(&json!({
+            "iss":ISSUER,"aud":ORIGIN,"sub":subject,"exp":now()+60,"iat":now(),
+            "jti":format!("service-account-grant-test-{proof_count}"),"nyx_service_id":service,
+        })).parse().unwrap());
+            headers.insert("x-nyxid-delegation-token", signed(&json!({
+            "iss":ISSUER,"aud":ISSUER,"sub":PERSON,"exp":now()+60,"iat":now(),
+            "token_type":"access","delegated":true,"delegation_origin":"service","scope":scope,
+        })).parse().unwrap());
+            headers
+        };
+    let exact_proxy = proxy(CUSTOM, "account:read", PERSON);
+    expect(&app, M::GET, &path, &exact_proxy, Value::Null, 403).await;
+    let policy = expect(
+        &app,
+        M::PUT,
+        browser_policy,
+        &admin,
+        json!({
+            "organizationId":ORG,"subject":PERSON,"revision":4,"action":ACTION.id,
+            "roles":["admin"],"proxyGrantManagers":[PERSON],
+        }),
+        200,
+    )
+    .await;
+    assert_eq!(policy["actions"][0]["proxyGrantManagers"], json!([PERSON]));
+    let mut missing_delegation = proxy(CUSTOM, "account:read", PERSON);
+    missing_delegation.remove("x-nyxid-delegation-token");
+    expect(&app, M::GET, &path, &missing_delegation, Value::Null, 401).await;
+    for rejected in [
+        proxy(CATALOG, "account:read", PERSON),
+        proxy(CUSTOM, "account:read proxy", PERSON),
+        proxy(CUSTOM, "account:read", ORG),
+    ] {
+        expect(&app, M::GET, &path, &rejected, Value::Null, 403).await;
+    }
+    *owner_type.lock().unwrap() = "org";
+    expect(
+        &app,
+        M::GET,
+        &path,
+        &proxy(CUSTOM, "account:read", PERSON),
+        Value::Null,
+        403,
+    )
+    .await;
+    *owner_type.lock().unwrap() = "person";
+    *owner_role.lock().unwrap() = "member";
+    expect(
+        &app,
+        M::GET,
+        &path,
+        &proxy(CUSTOM, "account:read", PERSON),
+        Value::Null,
+        403,
+    )
+    .await;
+    *owner_role.lock().unwrap() = "admin";
+    let readable = proxy(CUSTOM, "account:read", PERSON);
+    assert_eq!(
+        expect(&app, M::GET, &path, &readable, Value::Null, 200).await,
+        json!({"revision":5,"allowed":true})
+    );
+    expect(&app, M::GET, &path, &readable, Value::Null, 401).await;
+    assert_eq!(
+        expect(
+            &app,
+            M::PUT,
+            &path,
+            &proxy(CUSTOM, "account:read", PERSON),
+            json!({"revision":5,"allowed":false}),
+            200
+        )
+        .await,
+        json!({"revision":6,"allowed":false})
+    );
+    expect(
+        &app,
+        M::PUT,
+        &path,
+        &proxy(CUSTOM, "account:read", PERSON),
+        json!({"revision":6,"allowed":true}),
+        403,
+    )
+    .await;
+    assert_eq!(
+        expect(
+            &app,
+            M::GET,
+            &path,
+            &headers_for("allowed"),
+            Value::Null,
+            200
+        )
+        .await,
+        json!({"revision":6,"allowed":false})
+    );
     app.store.db.drop().await.unwrap();
 }
