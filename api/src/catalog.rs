@@ -120,7 +120,7 @@ async fn me(State(a): State<App>, h: HeaderMap) -> Result<Json<Identity>> {
     }))
 }
 #[derive(OpenApi)]
-#[openapi(paths(health,app_config,me, permissions::read, permissions::update, permissions::options),components(schemas(Health,AppConfig,Identity,permissions::OrganizationPermissions,permissions::ActionPermissions,permissions::Edit,permissions::ClaimOptions)),servers((url="/")))]
+#[openapi(paths(health,app_config,me, permissions::read, permissions::update, permissions::options, permissions::read_service_account_grant, permissions::update_service_account_grant),components(schemas(Health,AppConfig,Identity,permissions::OrganizationPermissions,permissions::ActionPermissions,permissions::Edit,permissions::ClaimOptions,permissions::ServiceAccountGrant,permissions::ServiceAccountGrantUpdate)),servers((url="/")))]
 struct Catalog;
 pub fn document(config: &AppConfig) -> Value {
     let mut spec = serde_json::to_value(Catalog::openapi()).unwrap();
@@ -143,6 +143,10 @@ pub fn document(config: &AppConfig) -> Value {
     for k in ["securitySchemes", "responses"] {
         spec["components"][k] = discussions["components"][k].take();
     }
+    spec["components"]["securitySchemes"]["NyxIDGrantAgentKey"] = json!({
+        "type": "http", "scheme": "bearer",
+        "description": "A general personal NyxID Agent Key authorized for the grant-management Catalog and explicitly listed for the action."
+    });
     spec
 }
 
