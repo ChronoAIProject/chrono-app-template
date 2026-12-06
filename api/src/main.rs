@@ -47,6 +47,7 @@ struct Application {
     browser: Option<auth::Browser>,
     org_base: url::Url,
     organization_id: Option<String>,
+    actions: &'static [&'static permissions::Action],
     policy_cache: permissions::PolicyCache,
     http: reqwest::Client,
 }
@@ -94,6 +95,7 @@ impl Application {
             browser,
             org_base,
             organization_id,
+            actions: permissions::ACTIONS,
             policy_cache: Default::default(),
             identity: identity::Verifier::new(env, &store.db, agent_service.as_ref())?,
             store,

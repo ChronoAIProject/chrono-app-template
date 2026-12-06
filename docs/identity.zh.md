@@ -120,7 +120,7 @@ Ordinary organization Key          Organization-owned General Service Account
   signed sub = org ID                signed sub = service account ID
   org roles, groups, permissions     direct roles -> permissions, groups = []
        |                                   |
-       +------------> app looks up role for this subject in target org
+       +------------> proxy route checks the subject’s current role in the target org
 ```
 
 普通组织 Key 的主体是组织。常规服务账号的凭据记录归组织管理，NyxID 签发给本站的 `sub` 是服务账号自身的 ID。服务账号可在已授予的 OAuth scope 范围内申请访问令牌。代理访问需要 `proxy` scope 或其受支持的别名，以及可按实际所有者解析的服务连接。签名声明的 `roles[]` 和 `permissions[]` 来自直接分配给服务账号的角色。它的 `groups[]` 为空，要求组成员身份的路径无法命中。本站会核对该签名主体在目标组织中执行动作所需的组织角色。[NyxID 服务账号文档](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/docs/SERVICE_ACCOUNTS.md) · [分配角色](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/handlers/admin_service_accounts.rs#L314) · [签名主体](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/services/identity_service.rs#L64)
@@ -133,7 +133,13 @@ NyxID 的管理接口返回记录的实际所有者 `owner_id`、服务账号 `i
 | --- | --- |
 | 监测服务连接 | 已获准的服务账号可以调用 `GET /api/v1/me` 核对自己的主体和服务 ID。公开健康检查可直接访问健康接口。 |
 | 分别给 CI 任务发放凭据 | 每个服务账号有自己的 ID 和密钥。组织可停用某个账号或轮换其密钥。轮换会撤销该账号已签发的令牌。 |
-| 读取受保护的草稿 | 在启用委托的 Lean4Human 隔离部署中，普通组织 Key 读取草稿返回 200。常规服务账号访问 `/api/v1/me` 返回 200 和自己的 ID，读取同一草稿接口得到 `401 organization_sign_in_required`。发布操作同样要求可核验的目标组织角色和此项业务授权。 |
+| 读取受保护的草稿 | 在启用委托的 Lean4Human 隔离部署中，普通组织 Key 读取草稿返回 200。常规服务账号访问 `/api/v1/me` 返回 200 和自己的 ID，读取同一草稿接口得到 `401 organization_sign_in_required`。这项隔离环境验收使用代理入口。 |
+
+### 为组织服务账号授予动作
+
+定时任务或 CI 可以使用独立的 NyxID General Service Account。先在部署组织下创建账号，再以组织管理员身份打开本站的「组织权限」。选择所需动作，将页面显示的「访问令牌所需的 scope」填入 NyxID 账号的允许 scope。在该动作内添加服务账号 ID 并保存。添加授权时，本站会核对账号是否启用且归部署组织所有。
+
+任务使用自己的客户端 ID 和密钥换取带有所示 scope 的短期访问令牌。模板要求 General 服务账号 JWT 的受众（`aud`）与部署配置的 OIDC 发现文档中的签发方一致。请求对应的路由时，本站核对已验证的账号主体和该动作的当前策略。若动作附加了角色或权限条件，令牌还需带有 NyxID 的 `roles` scope，UserInfo 才会返回相应的当前值。General 服务账号的组列表为空。移除账号并保存后，即便继续使用原先仍有效的令牌，下一次请求也会被拒绝。其他动作各自保留其授权。[NyxID 客户端凭据](https://github.com/ChronoAIProject/NyxID/blob/898fdf245d7d5b1f0bfb3ae9a00f2e659579133e/docs/SERVICE_ACCOUNTS.md#L173-L207)
 
 **怎么选条件。** 如果编辑组和值班组都需要同一项权限，一条路径足够。如果组代表工作队列、另外分配的角色代表上岗资格，可以配置两条替代路径：第一条选 `editors` 和 `draft.write`，第二条选 `on-call` 和 `release.approve`。同一字段命中任一值，一条路径内的所有字段都要满足。只属于编辑组且只有值班批准权限时，两条路径均不满足。移除附加条件后仍检查角色和资源。网页使用浏览器会话和允许的组织角色。
 
