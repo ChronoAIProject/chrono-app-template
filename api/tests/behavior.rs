@@ -1825,6 +1825,8 @@ async fn organization_service_accounts_are_granted_per_registered_action() {
     .await;
     let created = expect(&app, M::POST, thread_path, &viewer(), create("local"), 201).await;
     assert_eq!(created["thread"]["permissions"]["changeVisibility"], false);
+    assert_eq!(created["thread"]["permissions"]["edit"], false);
+    assert_eq!(created["thread"]["permissions"]["comment"], false);
     let mut public = create("local");
     public["visibility"] = json!("public");
     expect(&app, M::POST, thread_path, &viewer(), public, 403).await;
