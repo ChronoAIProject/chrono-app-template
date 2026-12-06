@@ -1,3 +1,4 @@
+import { localeSource, permissionBookmark, restoreBookmark } from './browserPolicy.ts'
 import registry from '../../locales.json' with { type: 'json' }
 
 export type Locale = string
@@ -35,18 +36,20 @@ export function resolveRoute(url: URL, saved: string | null, languages = registr
   const explicit = languages.locales.find(item => item.code === segments[0])
   if (explicit) segments.shift()
   const remembered = languages.locales.find(item => item.code === saved)
-  const locale = explicit?.code ?? remembered?.code ?? languages.defaultLocale
+  const source = localeSource(Boolean(explicit), Boolean(remembered))
+  const locale = source === 'url' ? explicit!.code : source === 'saved' ? remembered!.code : languages.defaultLocale
   let path = segments.join('/').replace(/\/$/, '')
   let hash = url.hash
   if (!path && hash) {
     // Previously published bookmarks stored the route in the fragment on the locale home.
     const oldPath = hash === '#identity' ? 'developers/identity' : hash === '#settings' ? 'studio' : hash.slice(1)
-    if (pageAt(oldPath) && new URL('/' + oldPath, url).pathname === '/' + oldPath) {
+    const known = Boolean(pageAt(oldPath))
+    if (restoreBookmark(true, known, known && new URL('/' + oldPath, url).pathname === '/' + oldPath)) {
       path = oldPath
       hash = hash === '#settings' ? '#settings' : ''
     }
   }
-  if (path === 'admin' && hash === '#permission-guide') {
+  if (permissionBookmark(path === 'admin', hash === '#permission-guide')) {
     path = 'permission-guide'
     hash = ''
   }
