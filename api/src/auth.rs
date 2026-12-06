@@ -336,11 +336,13 @@ async fn exchange(
         .as_str()
         .filter(|s| !s.is_empty() && s.len() <= 255)
         .ok_or(BAD)?;
-    if c["nonce"] != nonce
-        || c["iat"].as_u64().is_none_or(|v| v > now() + 5)
-        || c.get("azp").is_some_and(|v| v != &b.client)
-        || (c["aud"].as_array().is_some_and(|l| l.len() > 1) && c["azp"] != b.client)
-    {
+    if !access_policy::login_claims(
+        c["nonce"] == nonce,
+        c["iat"].as_u64(),
+        now(),
+        c.get("azp").map(|v| v == &b.client),
+        c["aud"].as_array().is_some_and(|aud| aud.len() > 1),
+    ) {
         return Err(BAD);
     }
     if c.get("at_hash").is_some_and(|v| {
@@ -350,7 +352,7 @@ async fn exchange(
         return Err(BAD);
     }
     let now = now();
-    let until = c["exp"].as_u64().ok_or(BAD)?.min(now + 3600);
+    let until = access_policy::session_end(c["exp"].as_u64().ok_or(BAD)?, now);
     if until <= now {
         return Err(BAD);
     }
@@ -415,25 +417,25 @@ fn expected(a: &App, h: &HeaderMap, subject: Option<&str>, proxy: bool) -> Resul
     let Some(value) = one(h, "x-chrono-expected-subject")? else {
         return Ok(());
     };
-    let matches = if value.is_empty() {
-        subject.is_none() && !proxy
-    } else {
-        a.browser.as_ref().is_some_and(Browser::hosted)
-            && !proxy
-            && subject.is_some_and(|s| {
-                let encoded = s
-                    .bytes()
-                    .map(|c| {
-                        if c.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&c) {
-                            (c as char).to_string()
-                        } else {
-                            format!("%{c:02X}")
-                        }
-                    })
-                    .collect::<String>();
-                value == encoded
-            })
-    };
+    let matches = access_policy::expected_account(
+        value.is_empty(),
+        subject.is_some(),
+        subject.is_some_and(|s| {
+            let encoded = s
+                .bytes()
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&c) {
+                        (c as char).to_string()
+                    } else {
+                        format!("%{c:02X}")
+                    }
+                })
+                .collect::<String>();
+            value == encoded
+        }),
+        proxy,
+        a.browser.as_ref().is_some_and(Browser::hosted),
+    );
     if matches {
         Ok(())
     } else {
@@ -529,12 +531,12 @@ async fn service_account_actor(a: &App, token: &str, required_scope: &str) -> Re
             false,
         )
         .await?;
-    if claims["sa"] != true
-        || claims["token_type"] != "access"
-        || claims["exp"]
-            .as_u64()
-            .is_none_or(|expires| expires <= now())
-    {
+    if !access_policy::service_token(
+        claims["sa"] == true,
+        claims["token_type"] == "access",
+        claims["exp"].as_u64(),
+        now(),
+    ) {
         return Err(BAD);
     }
     let subject = claims["sub"]
