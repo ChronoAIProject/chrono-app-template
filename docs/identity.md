@@ -99,6 +99,14 @@ Organization bot   -> use service as the owning org       -> check org's own cla
 Deployment runner  -> update service images               -> chrono-cd service grant
 ```
 
+### Which organization controls site permissions?
+
+An organization deployment sets `NYXID_ORG_ID` to the organization that manages the site. The permissions page shows this ID and the signed-in user's current role in that organization. The site stores the action policy under the organization ID. NyxID maintains the user's memberships. A user who is a viewer in the site's organization and an administrator in another organization has the viewer role here.
+
+Discuss uses `GET /api/v1/orgs` to show a signed-in user's organization spaces. An organization thread stores the owner's organization ID. Reading an internal thread checks membership in its owning organization. Managing the site's action policy checks the user's admin role in the deployment organization through `GET /api/v1/orgs/{id}/authorization`.
+
+A service account has an owner. Adding an individual account to an action checks its NyxID management record against the deployment organization. In organization mode the site checks the exact action scope and the verified service account subject. It reads the optional `organization_id` from that subject’s UserInfo response on the trusted provider origin and requires it to equal `NYXID_ORG_ID`. A missing or different organization ID denies the action. For example, an account in another organization can obtain the same scope and still receives HTTP 403.
+
 ### Organization Key or Service Account?
 
 Choose the owner and the machine identity in **NyxID → Organizations → Service Accounts** when a CI job or monitor needs its own credentials. An organization administrator can create a General Service Account under that organization. Assigning roles to it requires a NyxID platform administrator. The owning organization manages the account and its credentials. The site's permission editor manages actions and resource access.
@@ -133,11 +141,11 @@ For monitoring and CI, `proxy` (or `proxy:*`) allows the ordinary proxy scope ch
 
 ### Configure a business action
 
-The organization permissions editor stores browser roles, personal Agent Key proxy roles, and service account IDs for each registered action. New actions start with empty access lists. The existing organization discussion rules preserve their previous browser and proxy access. Each saved change increments the shared policy revision. On this template, `discussion.create-thread` lets an authorized service account create internal discussions for the deployment organization. `discussion.moderate-comments` lets an authorized account delete comments on that organization’s discussions.
+The organization permissions editor stores browser roles, personal Agent Key proxy roles, and service account access for each registered action. New actions start with empty access lists. The existing organization discussion rules preserve their previous browser and proxy access. Each saved change increments the shared policy revision. On this template, `discussion.create-thread` lets an authorized service account create internal discussions for the deployment organization. `discussion.moderate-comments` lets an authorized account delete comments on that organization’s discussions.
 
 The scope uses `<permissionNamespace>:<action-id>`. Keep the `permissionNamespace` in `app.config.json` stable across deployments. Changing the displayed site name leaves scopes intact. The template uses `chrono-studio`.
 
-For a scheduled job or CI worker, create a **General Service Account** under the organization that owns the deployment. Its `owner_id` identifies the organization. Its `id` identifies the worker and is the `sub` in its access token. As an organization administrator, open **Organization permissions**, choose the action, add the account’s `id` and save. The site checks that the account is active and belongs to this organization. Copy the action’s **Required access token scope** to the account’s allowed scopes in NyxID.
+For a scheduled job or CI worker, create a **General Service Account** under the organization that owns the deployment. Its `owner_id` identifies the organization. Its `id` identifies the worker and is the `sub` in its access token. As an organization administrator, open **Organization permissions**, choose the action and its service account access. Choose selected accounts to grant access to specific IDs. An empty selection denies all service accounts. Choose all accounts to include every active service account in the deployment organization with this action’s scope, including future accounts. The site verifies organization ownership. Switching back to selected accounts uses the saved IDs. Copy the action’s **Required access token scope** to the account’s allowed scopes in NyxID.
 
 The worker uses its separate `client_id` and `client_secret` to call NyxID. Supply these as `NYXID_CLIENT_ID` and `NYXID_CLIENT_SECRET` from the worker’s secret store. Set `NYXID_ISSUER` to the trusted NyxID HTTPS origin configured for the deployment, `ACTION_SCOPE` to the displayed scope, and `ACTION_URL` to the action’s HTTPS URL on the application. The example calls a registered JSON POST operation. Prepare its documented body as `request.json` and include any headers required by that operation.
 
@@ -158,7 +166,7 @@ printf 'Authorization: Bearer %s\n' "$access_token" |
     --header @- --json @request.json "$ACTION_URL"
 ```
 
-NyxID issues the short-lived access token. The worker sends this Bearer token directly to the application. The site verifies the token and requires its issuer and audience to match the trusted OIDC issuer, checks the service account’s live identity and compares its `sub` with the current grant for that action. If the rule requires roles or permissions, include the NyxID `roles` scope so UserInfo can return their current values. A General Service Account has an empty group list. Remove its ID from the action, save, and repeat the request with the same still-valid token. The site refuses the next call with HTTP 403. [NyxID client credentials](https://github.com/ChronoAIProject/NyxID/blob/898fdf245d7d5b1f0bfb3ae9a00f2e659579133e/docs/SERVICE_ACCOUNTS.md#L173-L207)
+NyxID issues the short-lived access token. The worker sends this Bearer token directly to the application. The site verifies the token and requires its issuer and audience to match the trusted OIDC issuer, checks the service account’s live identity and applies the action’s selected-account or organization-wide rule. If the rule requires roles or permissions, include the NyxID `roles` scope so UserInfo can return their current values. A General Service Account has an empty group list. In selected-account mode, remove its ID from the action, save, and repeat the request with the same still-valid token. The site refuses the next call with HTTP 403. [NyxID client credentials](https://github.com/ChronoAIProject/NyxID/blob/898fdf245d7d5b1f0bfb3ae9a00f2e659579133e/docs/SERVICE_ACCOUNTS.md#L173-L207)
 
 #### Manage one grant through the organization connection
 
@@ -181,7 +189,7 @@ body=$(jq -nc --argjson revision "$revision" --argjson allowed "$ALLOWED" '{revi
 proxy --request PUT --json "$body"
 ```
 
-GET and PUT return the policy revision and whether the account is granted the action. After HTTP 409, read the current grant before deciding whether to retry.
+In selected mode, GET and PUT return the policy revision and whether the account has an individual grant. If the revision is stale, read the current grant before retrying. In organization mode, both operations return HTTP 409 with `organization_service_account_mode`. Change the action to selected mode in the editor to manage individual grants.
 
 **Choosing a condition.** A single path is sufficient when an action requires group A or B and the same permission for both. Use two alternative paths when the roles that grant permissions are assigned independently of the groups. For instance, select `editors` with `draft.write` in the first path and `on-call` with `release.approve` in the second. Each field within a path must match. Any selected value of that field suffices. A caller in `editors` with only `release.approve` matches neither path. An empty condition leaves the role and resource checks in force. The browser uses its own session and the allowed organization roles.
 
