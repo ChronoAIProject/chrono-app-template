@@ -34,3 +34,15 @@ export function permissionView(error: boolean, session: boolean, leaving: boolea
 export function savePermission(valid: boolean, changed: boolean, saving: boolean) {
   return valid && changed && !saving
 }
+
+export function validAppearance(name: boolean, layout: boolean, theme: boolean, assistant: boolean, service: boolean) {
+  return name && layout && theme && assistant && service
+}
+
+export function validService(provided: boolean, id: boolean, slug: boolean) {
+  return !provided || (id && slug)
+}
+
+export function restoreAppearance(valid: boolean, name: boolean, layout: boolean, theme: boolean) {
+  return valid && name && layout && theme
+}
