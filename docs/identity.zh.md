@@ -123,7 +123,7 @@ Ordinary organization Key          Organization-owned General Service Account
        +------------> proxy route checks the subject’s current role in the target org
 ```
 
-普通组织 Key 的主体是组织。常规服务账号的凭据记录归组织管理，NyxID 签发给本站的 `sub` 是服务账号自身的 ID。服务账号可在已授予的 OAuth scope 范围内申请访问令牌。代理访问需要 `proxy` scope 或其受支持的别名，以及可按实际所有者解析的服务连接。签名声明的 `roles[]` 和 `permissions[]` 来自直接分配给服务账号的角色。它的 `groups[]` 为空，要求组成员身份的路径无法命中。本站会核对该签名主体在目标组织中执行动作所需的组织角色。[NyxID 服务账号文档](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/docs/SERVICE_ACCOUNTS.md) · [分配角色](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/handlers/admin_service_accounts.rs#L314) · [签名主体](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/services/identity_service.rs#L64)
+普通组织 Key 的主体是组织。常规服务账号的凭据记录归组织管理，NyxID 签发给本站的 `sub` 是服务账号自身的 ID。服务账号可在已授予的 OAuth scope 范围内申请访问令牌。代理访问需要 `proxy` scope 或其受支持的别名，以及可按实际所有者解析的服务连接。签名声明的 `roles[]` 和 `permissions[]` 来自直接分配给服务账号的角色。它的 `groups[]` 为空，要求组成员身份的路径无法命中。通过代理调用时，本站会核对签名主体在目标组织中执行动作所需的组织角色。[NyxID 服务账号文档](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/docs/SERVICE_ACCOUNTS.md) · [分配角色](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/handlers/admin_service_accounts.rs#L314) · [签名主体](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/services/identity_service.rs#L64)
 
 NyxID 的管理接口返回记录的实际所有者 `owner_id`、服务账号 `id`、公开的 `client_id`、已配置的 `allowed_scopes`、`role_ids` 和启用状态。本站 `/api/v1/me` 只返回 `subject` 和 `serviceId`。在这条链路中，所有者 ID 由管理记录提供，调用主体由签名 `sub` 提供。[管理接口返回值](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/backend/src/handlers/admin_service_accounts.rs#L235)
 
@@ -137,9 +137,28 @@ NyxID 的管理接口返回记录的实际所有者 `owner_id`、服务账号 `i
 
 ### 为组织服务账号授予动作
 
-定时任务或 CI 可以使用独立的 NyxID General Service Account。先在部署组织下创建账号，再以组织管理员身份打开本站的「组织权限」。选择所需动作，将页面显示的「访问令牌所需的 scope」填入 NyxID 账号的允许 scope。在该动作内添加服务账号 ID 并保存。添加授权时，本站会核对账号是否启用且归部署组织所有。
+为定时任务或 CI 创建 **General 服务账号**，所有者选部署所属的组织。账号的 `owner_id` 是组织 ID，`id` 是任务自己的身份，也是访问令牌中的 `sub`。组织管理员打开本站「组织权限」，选择支持服务账号的动作，填入账号的 `id` 并保存。本站会核对账号是否启用且归该组织所有。将动作显示的「访问令牌所需的 scope」填入 NyxID 账号的允许 scope。
 
-任务使用自己的客户端 ID 和密钥换取带有所示 scope 的短期访问令牌。模板要求 General 服务账号 JWT 的受众（`aud`）与部署配置的 OIDC 发现文档中的签发方一致。请求对应的路由时，本站核对已验证的账号主体和该动作的当前策略。若动作附加了角色或权限条件，令牌还需带有 NyxID 的 `roles` scope，UserInfo 才会返回相应的当前值。General 服务账号的组列表为空。移除账号并保存后，即便继续使用原先仍有效的令牌，下一次请求也会被拒绝。其他动作各自保留其授权。[NyxID 客户端凭据](https://github.com/ChronoAIProject/NyxID/blob/898fdf245d7d5b1f0bfb3ae9a00f2e659579133e/docs/SERVICE_ACCOUNTS.md#L173-L207)
+任务使用单独的 `client_id` 和 `client_secret` 向 NyxID 换票。从任务的密钥存储中注入 `NYXID_CLIENT_ID` 和 `NYXID_CLIENT_SECRET`。将 `NYXID_ISSUER` 设为部署信任的 NyxID HTTPS 源地址，`ACTION_SCOPE` 设为页面显示的 scope，`ACTION_URL` 设为应用为该动作登记的 HTTPS 完整地址。下面以接受 JSON 的 POST 动作为例，按接口文档准备 `request.json`，并补上该操作要求的请求头。
+
+```sh
+set -eu
+access_token=$(
+  printf '%s' "$NYXID_CLIENT_SECRET" |
+    curl --fail --silent --show-error --proto '=https' \
+      --data 'grant_type=client_credentials' \
+      --data-urlencode "client_id=$NYXID_CLIENT_ID" \
+      --data-urlencode 'client_secret@-' \
+      --data-urlencode "scope=$ACTION_SCOPE" "$NYXID_ISSUER/oauth/token" |
+    jq -er '.access_token | strings | select(length > 0)'
+)
+test -n "$access_token"
+printf 'Authorization: Bearer %s\n' "$access_token" |
+  curl --fail --silent --show-error --proto '=https' \
+    --header @- --json @request.json "$ACTION_URL"
+```
+
+NyxID 签发短期访问令牌，任务携带 Bearer 令牌直接请求应用。本站验证令牌，并要求签发方和受众与部署信任的 OIDC 签发方一致，核对服务账号的当前身份，并按该动作的最新授权名单检查 `sub`。若规则要求角色或权限，换票时还需申请 NyxID 的 `roles` scope，UserInfo 才会返回当前值。General 服务账号的组列表为空。从动作中移除账号 ID 并保存，用同一枚仍有效的令牌再次请求，本站会返回 HTTP 403。[NyxID 客户端凭据](https://github.com/ChronoAIProject/NyxID/blob/898fdf245d7d5b1f0bfb3ae9a00f2e659579133e/docs/SERVICE_ACCOUNTS.md#L173-L207)
 
 **怎么选条件。** 如果编辑组和值班组都需要同一项权限，一条路径足够。如果组代表工作队列、另外分配的角色代表上岗资格，可以配置两条替代路径：第一条选 `editors` 和 `draft.write`，第二条选 `on-call` 和 `release.approve`。同一字段命中任一值，一条路径内的所有字段都要满足。只属于编辑组且只有值班批准权限时，两条路径均不满足。移除附加条件后仍检查角色和资源。网页使用浏览器会话和允许的组织角色。
 

@@ -8,6 +8,7 @@
   "configureText": "组织管理员为每个动作选择获准的组织角色。支持服务账号的动作还会显示令牌所需的 scope 和已授权的账号 ID。",
   "checks": "本站根据当前组织策略核验调用方，并检查目标资源。自动化调用还需满足已配置的声明条件组。",
   "identity": "网页和 Agent Key 请求按当前组织角色判定。对于获得直接授权的服务账号，本站校验令牌，并核对账号主体和 UserInfo 中的当前声明。缺少所需声明时拒绝请求。",
+  "serviceAccountGuide": "用服务账号的客户端凭据调用应用动作",
   "paths": "同一操作的两种准入条件",
   "pathsIntro": "以编辑草稿为例。假设组只标识工作队列，权限由单独的岗位角色授予，并且 Key、组织角色和草稿资源已通过检查。",
   "pathsAccessible": "编辑组 editors 需要 draft.write；值班组 on-call 需要 release.approve。Agent 满足其中一对即可。",
