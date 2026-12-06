@@ -164,6 +164,8 @@ NyxID 签发短期访问令牌，任务携带 Bearer 令牌直接请求应用。
 
 将 API 的 `NYXID_AGENT_KEY_GRANT_SERVICE_ID` 设为专用资源服务器的 NyxID Catalog UUID，并在该 Catalog 服务的 `introspection_client_ids` 登记本站保密 OAuth 客户端。该服务采用 NyxID 资源服务器支持的无认证模式。个人 General Agent Key 须具备有效连接的服务级 `proxy` 权限。本站每次请求都核对父 Key ID，以及所有者当前的组织管理员身份。[NyxID 的 Agent Key 内省](https://github.com/ChronoAIProject/NyxID/blob/1a692583259ae572fa1c88edba532747dd27fffc/docs/AGENT_ISOLATION.md#service-bound-agent-key-introspection)
 
+NyxID 连接记录中的 `id` 用于选择普通代理请求走哪条连接，已有的自定义连接也使用这个 ID。基于目录条目建立的连接还有 `catalog_service_id`，它指向目录登记，并作为资源服务器内省时的受众。服务账号执行业务动作时携带 OAuth 访问令牌直接调用应用，应用用令牌的 `sub` 识别服务账号。
+
 以组织管理员身份打开「组织权限」，编辑目标动作。在「允许 Agent Key 授权的服务账号」中登记账号 ID，在「可管理这些授权的 Agent Key」中添加本人的个人父 Key ID 并保存。本站在登记时核对账号归属。实际已授权账号可在「已获此动作授权的服务账号」查看。登记后，本人的 Key 可以首次授予、撤销和再次授予。要收回管理权，在同一动作移除该 Key ID 并保存。浏览器策略 API 中对应字段为 `verifiedServiceAccountSubjects` 和 `agentKeyGrantManagers`。
 
 将个人 Agent Key 作为 Authorization Bearer 凭据直接发送到本站的 `/api/v1/admin/permissions/actions/{action}/service-accounts/{subject}`，其中 `subject` 是服务账号 ID。GET 返回 `revision` 与 `allowed`。PUT 仅接受这两个字段，使用刚读到的版本。授予时填写 `allowed: true`，并在 `X-Chrono-Service-Account-Token` 请求头传入目标账号为该动作申请的有效访问令牌原文。撤销时填写 `allowed: false`。版本冲突返回 HTTP 409，重新读取当前授权后再决定是否修改。
