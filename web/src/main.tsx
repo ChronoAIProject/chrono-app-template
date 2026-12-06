@@ -9,6 +9,7 @@ import { LanguageSwitcher } from './LanguageSwitcher'
 import { AccountMenu } from './AccountMenu'
 import { Studio } from './Studio'
 import { Account } from './AccountPage'
+import { PermissionGuide } from './PermissionGuide'
 import { PermissionsPage } from './PermissionsPage'
 import { useBrowserAccount } from './useBrowserAccount'
 import { requestSession } from './account'
@@ -59,9 +60,8 @@ function Application() {
   const atService = page === 'account' && location.hash === '#registration-heading'
   const topic = isDeveloperTopic(page) ? page : undefined
   const section = topic ? 'developers' : page
-  const title = topic ? messages(locale, 'developers')[topic] : page === 'account' ? messages(locale, 'account').title : page === 'admin' ? messages(locale, 'permissions').title : t[page]
-  const anchorHeading = atService ? 'registration-heading'
-    : page === 'admin' && location.hash === '#permission-guide' ? 'permission-guide' : null
+  const title = topic ? messages(locale, 'developers')[topic] : page === 'account' ? messages(locale, 'account').title : page === 'admin' ? messages(locale, 'permissions').title : page === 'permission-guide' ? messages(locale, 'permissionGuide').title : t[page]
+  const anchorHeading = atService ? 'registration-heading' : null
   const destination = anchorHeading ?? page
   const previousDestination = useRef(destination)
   const links = resourceLinks(locale)
@@ -100,8 +100,8 @@ function Application() {
       heading?.scrollIntoView({ block: 'start' })
     } else if (previousDestination.current !== destination && page === 'account' && !location.hash) {
       document.getElementById('account-heading')?.focus({ preventScroll: true })
-    } else if (previousDestination.current !== destination && page === 'admin') {
-      document.getElementById('permissions-heading')?.focus({ preventScroll: true })
+    } else if (previousDestination.current !== destination && (page === 'admin' || page === 'permission-guide')) {
+      document.getElementById(page === 'admin' ? 'permissions-heading' : 'permission-guide')?.focus({ preventScroll: true })
     } else if (previousDestination.current !== destination && section === 'developers') {
       document.querySelector<HTMLElement>('main.developer-center')?.focus({ preventScroll: true })
     }
@@ -218,7 +218,8 @@ function Application() {
     {page === 'discussions' ? <Discussions key={account.lastConfirmedSubject} locale={locale} pathname={location.pathname}
       sessionNotice={account.leaving ? 'signingOut' : account.session ? '' : account.error || 'checking'} />
       : section === 'developers' ? <DeveloperCenter locale={locale} topic={topic} onLanguage={selectLanguage} />
-      : page === 'admin' ? <PermissionsPage locale={locale} account={account} guideFirst={anchorHeading === 'permission-guide'} />
+      : page === 'permission-guide' ? <PermissionGuide locale={locale} />
+      : page === 'admin' ? <PermissionsPage locale={locale} account={account} />
       : page === 'account' ? <Account config={base} locale={locale} account={account}
           serviceChat={serviceChat} changeChat={() => setServiceChatOwner(serviceChat ? null : subject)} />
       : error !== null ? <main className="shell state-panel" role="alert"><CircleAlert size={25} /><h1>{t.unavailable}</h1>

@@ -114,7 +114,7 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
         {prompt && <CliPrompt key={prompt} prompt={prompt} copy={copy} />}
         <div className="account-links account-references">
           <a href={links.openapi} target="_blank" rel="noreferrer"><Braces size={16} /> {copy.openapi} <ArrowUpRight size={14} /></a>
-          <a href={pageHref(locale, 'admin') + '#permission-guide'}><ShieldCheck size={16} /> {messages(locale, 'permissionGuide').title}</a>
+          <a href={pageHref(locale, 'permission-guide')}><ShieldCheck size={16} /> {messages(locale, 'permissionGuide').title}</a>
           <a href={pageHref(locale, 'identity')}><BookOpen size={16} /> {copy.guide}</a>
         </div>
       </section>
