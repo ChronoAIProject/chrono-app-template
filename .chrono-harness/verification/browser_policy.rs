@@ -83,6 +83,24 @@ fn save_permission(valid: bool, changed: bool, saving: bool) -> (result: bool)
     !saving && changed && valid
 }
 
+fn valid_appearance(name: bool, layout: bool, theme: bool, assistant: bool, service: bool) -> (result: bool)
+    ensures result == (name && layout && theme && assistant && service),
+{
+    name && layout && theme && assistant && service
+}
+
+fn valid_service(provided: bool, id: bool, slug: bool) -> (result: bool)
+    ensures result == (!provided || (id && slug)),
+{
+    !provided || (id && slug)
+}
+
+fn restore_appearance(valid: bool, name: bool, layout: bool, theme: bool) -> (result: bool)
+    ensures result == (valid && name && layout && theme),
+{
+    valid && name && layout && theme
+}
+
 }
 
 #[verifier::external]
@@ -124,5 +142,17 @@ fn main() {
     for mask in 0..(1 << 3) {
         let result = save_permission(bit(mask, 0), bit(mask, 1), bit(mask, 2));
         println!("savePermission {mask} {result:?}");
+    }
+    for mask in 0..(1 << 5) {
+        let result = valid_appearance(bit(mask, 0), bit(mask, 1), bit(mask, 2), bit(mask, 3), bit(mask, 4));
+        println!("validAppearance {mask} {result:?}");
+    }
+    for mask in 0..(1 << 3) {
+        let result = valid_service(bit(mask, 0), bit(mask, 1), bit(mask, 2));
+        println!("validService {mask} {result:?}");
+    }
+    for mask in 0..(1 << 4) {
+        let result = restore_appearance(bit(mask, 0), bit(mask, 1), bit(mask, 2), bit(mask, 3));
+        println!("restoreAppearance {mask} {result:?}");
     }
 }

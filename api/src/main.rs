@@ -1,6 +1,7 @@
 mod access_policy;
 mod auth;
 mod catalog;
+mod config_policy;
 mod discussions;
 mod identity;
 mod permissions;
