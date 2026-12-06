@@ -45,24 +45,16 @@ Org-owned Service Account
         <p>{copy.set}</p>
       </section>
       <section><h2>{copy.invoke}</h2>
-        <pre aria-hidden="true">{`Key / OAuth access token
-   |
-   v
- NyxID -- deny scope --> stop
-   |
-   v
- signed identity    session
-          |            |
-          +-----+------+
-                v
-               App
-                |
-                +-- org role
-                +-- claims *
-                \`-- resource
-                       |
-                       v
-                  allow / deny`}</pre>
+        <pre aria-hidden="true">{`Web session / Agent Key -> current org role --+
+                                               |
+Service account token -> granted account ID ---+
+                                               v
+                         organization + action policy
+                            + automated claim conditions
+                            + resource checks
+                                    |
+                                    v
+                               allow / deny`}</pre>
         <p>{copy.gateway}</p><p>{copy.checks}</p><p>{copy.identity}</p>
       </section>
     </div>

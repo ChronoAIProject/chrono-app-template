@@ -509,13 +509,92 @@ pub struct Actor {
     pub user: User,
     pub kind: &'static str,
     #[serde(skip)]
-    pub(crate) proxy_claims: Option<Value>,
+    pub(crate) permission_claims: Option<Value>,
     #[serde(skip)]
     token: Option<ProxyCredential>,
     #[serde(skip)]
     grant: Option<String>,
 }
+async fn service_account_actor(a: &App, h: &HeaderMap, required_scope: &str) -> Result<Actor> {
+    let browser = a.browser.as_ref().ok_or(BAD)?;
+    let token = forwarded_bearer(h)?.ok_or(BAD)?;
+    let provider = browser.provider(&a.http).await?;
+    let claims = browser
+        .keys
+        .claims(
+            &a.http,
+            &provider.jwks_uri,
+            &provider.issuer,
+            &provider.issuer,
+            token,
+            false,
+        )
+        .await?;
+    if claims["sa"] != true
+        || claims["token_type"] != "access"
+        || claims["exp"]
+            .as_u64()
+            .is_none_or(|expires| expires <= now())
+    {
+        return Err(BAD);
+    }
+    let subject = claims["sub"]
+        .as_str()
+        .filter(|subject| permissions::service_account_id(subject))
+        .ok_or(BAD)?;
+    if !claims["scope"].as_str().is_some_and(|scope| {
+        scope
+            .split_ascii_whitespace()
+            .any(|name| name == required_scope)
+    }) {
+        return Err(DENIED);
+    }
+    let user = User {
+        subject: subject.into(),
+        name: None,
+    };
+    let profile = verify_userinfo(a, &user, token).await?;
+    Ok(Actor {
+        user,
+        kind: "service_account",
+        permission_claims: Some(profile),
+        token: None,
+        grant: None,
+    })
+}
+
+fn forwarded_bearer(h: &HeaderMap) -> Result<Option<&str>> {
+    one(h, "authorization")?
+        .map(|value| {
+            let (_, token) = value
+                .split_once(' ')
+                .filter(|(kind, _)| kind.eq_ignore_ascii_case("bearer"))
+                .ok_or(BAD)?;
+            valid_token(token)
+        })
+        .transpose()
+}
+
 pub async fn actor(a: &App, h: &HeaderMap, method: &Method) -> Result<Option<Actor>> {
+    action_actor(a, h, method, None).await
+}
+
+/// Direct service credentials are accepted only by routes that pass their registered action.
+pub async fn action_actor(
+    a: &App,
+    h: &HeaderMap,
+    method: &Method,
+    action: Option<&permissions::Action>,
+) -> Result<Option<Actor>> {
+    if let Some(scope) = action.and_then(|entry| entry.service_account_scope) {
+        if h.contains_key("authorization")
+            && !h.contains_key("x-nyxid-identity-token")
+            && !h.contains_key(DELEGATION_HEADER)
+        {
+            expected(a, h, None, true)?;
+            return service_account_actor(a, h, scope).await.map(Some);
+        }
+    }
     let write = method != Method::GET;
     let actor = if h.contains_key("x-nyxid-identity-token")
         || h.contains_key("authorization")
@@ -531,15 +610,7 @@ pub async fn actor(a: &App, h: &HeaderMap, method: &Method) -> Result<Option<Act
         let token = if let Some(value) = one(h, DELEGATION_HEADER)? {
             Some(ProxyCredential::Delegated(valid_token(value)?.to_owned()))
         } else {
-            one(h, "authorization")?
-                .map(|value| {
-                    let (kind, token) = value.split_once(' ').ok_or(BAD)?;
-                    if !kind.eq_ignore_ascii_case("bearer") {
-                        return Err(BAD);
-                    }
-                    Ok(ProxyCredential::Bearer(valid_token(token)?.to_owned()))
-                })
-                .transpose()?
+            forwarded_bearer(h)?.map(|value| ProxyCredential::Bearer(value.to_owned()))
         };
         Some(Actor {
             user: User {
@@ -547,7 +618,7 @@ pub async fn actor(a: &App, h: &HeaderMap, method: &Method) -> Result<Option<Act
                 name: c["name"].as_str().map(|s| s.chars().take(120).collect()),
             },
             kind: "proxy",
-            proxy_claims: Some(c),
+            permission_claims: Some(c),
             token,
             grant: None,
         })
@@ -562,7 +633,7 @@ pub async fn actor(a: &App, h: &HeaderMap, method: &Method) -> Result<Option<Act
         Some(Actor {
             user: s.user,
             kind: "browser",
-            proxy_claims: None,
+            permission_claims: None,
             token: None,
             grant: s.grant,
         })
@@ -595,7 +666,35 @@ async fn read_org(a: &App, path: &str, token: &str, membership: bool) -> Result<
         _ => Err(ORG_DOWN),
     }
 }
+async fn verify_userinfo(a: &App, user: &User, token: &str) -> Result<Value> {
+    let profile = read_org(a, "/oauth/userinfo", token, false).await?;
+    if profile["sub"] != user.subject {
+        return Err(BAD);
+    }
+    Ok(profile)
+}
+
 impl Actor {
+    pub(crate) async fn verify_service_account_owner(
+        &self,
+        a: &App,
+        org: &str,
+        subject: &str,
+    ) -> Result<bool> {
+        let token = self.verified_token(a).await?;
+        let account = read_org(
+            a,
+            &format!("/api/v1/admin/service-accounts/{subject}"),
+            &token,
+            true,
+        )
+        .await?;
+        Ok(account["id"] == subject
+            && account["owner_id"] == org
+            && account["purpose"] == "general"
+            && account["is_active"] == true)
+    }
+
     async fn browser_grant(&self, a: &App) -> Result<String> {
         let id = self.grant.as_ref().ok_or(ORG_LOGIN)?;
         let sub = &self.user.subject;
@@ -672,10 +771,7 @@ impl Actor {
         } else {
             self.browser_grant(a).await?
         };
-        let profile = read_org(a, "/oauth/userinfo", &token, false).await?;
-        if profile["sub"] != self.user.subject {
-            return Err(BAD);
-        }
+        verify_userinfo(a, &self.user, &token).await?;
         Ok(token)
     }
     pub async fn organizations(&self, a: &App) -> Result<Vec<Value>> {
