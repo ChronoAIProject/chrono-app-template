@@ -617,6 +617,9 @@ pub async fn action_actor(
         } else {
             forwarded_bearer(h)?.map(|value| ProxyCredential::Bearer(value.to_owned()))
         };
+        if method == Method::DELETE && token.is_none() {
+            return Err(DENIED);
+        }
         Some(Actor {
             user: User {
                 subject: c["sub"].as_str().unwrap().into(),
