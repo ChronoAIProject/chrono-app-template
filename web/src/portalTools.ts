@@ -1,3 +1,4 @@
+import { accountView } from './browserPolicy.ts'
 import type { AssistantHost, Json, ToolResult, z as schemas } from '@chronoai/nyx-assistant-sdk'
 import { layouts, themes } from './config.ts'
 import type { AppConfig, Layout, Theme } from './config.ts'
@@ -69,8 +70,9 @@ export function registerPortalTools(host: AssistantHost, z: typeof schemas, port
         const subject = owner()
         const state = await portal().account(signal, subject ?? undefined)
         signal.throwIfAborted()
-        if (subject && (owner() !== subject || state.user?.subject !== subject)) return denied()
-        return success({ enabled: state.enabled, signedIn: Boolean(state.user), user: subject ? state.user : null })
+        const view = accountView(Boolean(subject), owner() === subject, state.user?.subject === subject)
+        if (view === 'denied') return denied()
+        return success({ enabled: state.enabled, signedIn: Boolean(state.user), user: view === 'personal' ? state.user : null })
       } }),
     host.registerTool({ name: 'account_action', description: 'Show NyxID sign-in for the visitor to continue, or sign the matching browser account out on request.',
       parameters: z.object({ action: z.enum(['sign_in', 'sign_out']) }), execute: async ({ action }, signal) => {

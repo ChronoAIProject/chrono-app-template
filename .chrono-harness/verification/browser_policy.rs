@@ -1,0 +1,128 @@
+use vstd::prelude::*;
+
+verus! {
+
+#[derive(Debug)]
+enum LocaleSource { Url, Saved, Fallback }
+
+fn locale_source(explicit: bool, saved: bool) -> (result: LocaleSource)
+    ensures
+        (result is Url) == (explicit),
+        (result is Saved) == (!explicit && saved),
+        (result is Fallback) == (!explicit && !saved),
+{
+    use LocaleSource::*;
+    if explicit { Url } else if saved { Saved } else { Fallback }
+}
+
+fn restore_bookmark(eligible: bool, known: bool, canonical: bool) -> (result: bool)
+    ensures
+        result == (eligible && known && canonical),
+{
+    eligible && known && canonical
+}
+
+fn permission_bookmark(admin: bool, guide: bool) -> (result: bool)
+    ensures
+        result == (admin && guide),
+{
+    admin && guide
+}
+
+#[derive(Debug)]
+enum ServiceSetup { None, Catalog, Connection }
+
+fn service_setup(service: bool, subject: bool, catalog: bool) -> (result: ServiceSetup)
+    ensures
+        (result is None) == (!service || !subject),
+        (result is Catalog) == (service && subject && catalog),
+        (result is Connection) == (service && subject && !catalog),
+{
+    use ServiceSetup::*;
+    if service && subject { if catalog { Catalog } else { Connection } } else { None }
+}
+
+fn personal_owner(subject: bool, host: bool, personal: bool, matches: bool) -> (result: bool)
+    ensures
+        result == (subject && host && personal && matches),
+{
+    host && personal && matches && subject
+}
+
+#[derive(Debug)]
+enum AccountView { Redacted, Personal, Denied }
+
+fn account_view(owner: bool, current: bool, browser: bool) -> (result: AccountView)
+    ensures
+        (result is Redacted) == (!owner),
+        (result is Personal) == (owner && current && browser),
+        (result is Denied) == (owner && (!current || !browser)),
+{
+    use AccountView::*;
+    if !owner { Redacted } else if current && browser { Personal } else { Denied }
+}
+
+#[derive(Debug)]
+enum PermissionView { Error, Waiting, Editor, Signin }
+
+fn permission_view(error: bool, session: bool, leaving: bool, subject: bool) -> (result: PermissionView)
+    ensures
+        (result is Error) == (error),
+        (result is Waiting) == (!error && (!session || leaving)),
+        (result is Editor) == (!error && session && !leaving && subject),
+        (result is Signin) == (!error && session && !leaving && !subject),
+{
+    use PermissionView::*;
+    if error { Error } else if !session || leaving { Waiting } else if subject { Editor } else { Signin }
+}
+
+fn save_permission(valid: bool, changed: bool, saving: bool) -> (result: bool)
+    ensures
+        result == (valid && changed && !saving),
+{
+    !saving && changed && valid
+}
+
+}
+
+#[verifier::external]
+fn bit(mask: usize, position: u32) -> bool {
+    mask & (1 << position) != 0
+}
+
+// The verification driver checks the identity and completeness of these finite domains.
+#[verifier::external]
+fn main() {
+    for mask in 0..(1 << 2) {
+        let result = locale_source(bit(mask, 0), bit(mask, 1));
+        println!("localeSource {mask} {result:?}");
+    }
+    for mask in 0..(1 << 3) {
+        let result = restore_bookmark(bit(mask, 0), bit(mask, 1), bit(mask, 2));
+        println!("restoreBookmark {mask} {result:?}");
+    }
+    for mask in 0..(1 << 2) {
+        let result = permission_bookmark(bit(mask, 0), bit(mask, 1));
+        println!("permissionBookmark {mask} {result:?}");
+    }
+    for mask in 0..(1 << 3) {
+        let result = service_setup(bit(mask, 0), bit(mask, 1), bit(mask, 2));
+        println!("serviceSetup {mask} {result:?}");
+    }
+    for mask in 0..(1 << 4) {
+        let result = personal_owner(bit(mask, 0), bit(mask, 1), bit(mask, 2), bit(mask, 3));
+        println!("personalOwner {mask} {result:?}");
+    }
+    for mask in 0..(1 << 3) {
+        let result = account_view(bit(mask, 0), bit(mask, 1), bit(mask, 2));
+        println!("accountView {mask} {result:?}");
+    }
+    for mask in 0..(1 << 4) {
+        let result = permission_view(bit(mask, 0), bit(mask, 1), bit(mask, 2), bit(mask, 3));
+        println!("permissionView {mask} {result:?}");
+    }
+    for mask in 0..(1 << 3) {
+        let result = save_permission(bit(mask, 0), bit(mask, 1), bit(mask, 2));
+        println!("savePermission {mask} {result:?}");
+    }
+}
