@@ -167,3 +167,5 @@ Clean promptly and preserve work. Use the host’s registered lifecycle entry to
 This repository’s harness treats NyxID as read-only by default. Even with write access or administrator credentials, change NyxID code, configuration, or service data only when the user explicitly authorizes that change and only within the authorized scope. This also applies to running scripts or workflows that write to NyxID.
 
 Use the production Rust contracts and the registered Verus operation when changing discussion pagination. [Rust business proofs](.chrono-harness/USAGE.md#rust-verus)
+
+Build the web UI with React, TypeScript and Vite. Summer assembles shared services, Axum handles HTTP, Tokio runs asynchronous work and MongoDB stores and queries data. Use a Kameo actor when commands need a single writer. For work due even with no visitors, schedule it in the service process with a plugin such as summer-job. Follow the project skill for integration points, scheduler startup and unattended acceptance. [Application frameworks skill](.agents/skills/app-frameworks/SKILL.md)
