@@ -74,7 +74,7 @@
         "Thread lists, details and comments enforce the stored owner and audience. Signed NyxID proxy subjects can create threads, reply and edit within the same ownership, organization role and audience rules. Organization management uses the current role after verifying the delegated account or the forwarded bearer subject. Deletion requires a same-origin signed-in browser.",
         "Unpublished replies remain confidential during concurrent publication and posting. Publishing an existing restricted thread requires deleting its comments first. The API rejects a reply or edit submitted with the previous audience.",
         "A standalone MongoDB persists threads across API restarts. One thread and its bounded comments share a document so a single write can check the audience and update the content together. CI exercises role changes, visibility races and pagination against MongoDB, and reads the public feed through the built API image.",
-        "Thread and comment pages retain the first 20 ordered rows and return the last visible ID as nextCursor exactly when another row exists. Verus checks the prefix and cursor index in the production pagination function."
+        "Thread and comment pages retain the first 20 ordered rows and return the last visible ID as nextCursor exactly when another row exists. List handlers choose their own page size. Verus checks that the shared production function preserves the ordered prefix and gives its last index when the page is nonempty and more rows exist. A zero page size yields an empty page and no cursor."
       ],
       "evidence": [
         "https://github.com/ChronoAIProject/chrono-app-template/issues/16"

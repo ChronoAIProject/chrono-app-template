@@ -4,6 +4,7 @@ mod catalog;
 mod config_policy;
 mod discussions;
 mod identity;
+mod pagination;
 mod permissions;
 mod replay;
 mod store;

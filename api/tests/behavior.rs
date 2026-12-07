@@ -13,6 +13,21 @@ use mongodb::bson::oid::ObjectId;
 use std::sync::{LazyLock, Mutex};
 use tower::ServiceExt;
 
+#[test]
+fn pagination_preserves_the_prefix_and_selects_its_continuation() {
+    let check = |input: &[u8], limit, expected: &[u8], cursor| {
+        let mut rows = input.to_vec();
+        assert_eq!(crate::pagination::retain_page(&mut rows, limit), cursor);
+        assert_eq!(rows, expected);
+    };
+    check(&[], 2, &[], None);
+    check(&[7, 3], 0, &[], None);
+    check(&[7], 2, &[7], None);
+    check(&[7, 3], 2, &[7, 3], None);
+    check(&[7, 3, 9], 2, &[7, 3], Some(1));
+    check(&[7, 3], 1, &[7], Some(0));
+}
+
 const ORIGIN: &str = "https://portal.example";
 static SIGNER: LazyLock<jsonwebtoken::EncodingKey> = LazyLock::new(|| {
     let key = KeyPair::generate(KeySize::Rsa2048).unwrap();
