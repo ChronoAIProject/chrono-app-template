@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { resolveRoute } from './locale'
-import { requestSession } from './account'
+import { requestSession, updateBrowserAccount } from './account'
 import type { BrowserSession } from './account'
 import { checkManagementAccess } from './permissions'
 
 export function useBrowserAccount(checkPermissions: boolean) {
-  const [session, setSession] = useState<BrowserSession | null>(null)
+  const [{ session, displayIdentity, lastConfirmedSubject }, updateAccount] = useReducer(updateBrowserAccount, { session: null })
   const [checkingSession, setCheckingSession] = useState(false)
   const [adminSession, setAdminSession] = useState<BrowserSession | null>(null)
-  const [lastConfirmedSubject, setLastConfirmedSubject] = useState<string>()
   const [error, setError] = useState('')
   const [leaving, setLeaving] = useState(false)
   const current = useRef<AbortController | null>(null)
@@ -24,12 +23,11 @@ export function useBrowserAccount(checkPermissions: boolean) {
     try {
       const next = await requestSession('session', request.signal)
       if (!request.signal.aborted) {
-        setSession(next)
-        setLastConfirmedSubject(next.user?.subject)
+        updateAccount(next)
         setError('')
       }
     } catch {
-      if (!request.signal.aborted) { setSession(null); setError('sessionError') }
+      if (!request.signal.aborted) { updateAccount('unavailable'); setError('sessionError') }
     } finally {
       if (!request.signal.aborted) setCheckingSession(false)
     }
@@ -50,7 +48,10 @@ export function useBrowserAccount(checkPermissions: boolean) {
     void refresh()
     try { channel.current = new BroadcastChannel('chrono-app:account') } catch { /* Focus also rechecks the session. */ }
     if (channel.current) {
-      channel.current.onmessage = refresh
+      channel.current.onmessage = () => {
+        updateAccount('changed')
+        void refresh()
+      }
       // OAuth returns to a new document. Other open tabs may hold the previous account.
       if (resolveRoute(new URL(location.href), null).page === 'account') channel.current.postMessage('refresh')
     }
@@ -58,12 +59,14 @@ export function useBrowserAccount(checkPermissions: boolean) {
     const restored = (event: PageTransitionEvent) => { if (event.persisted) void refresh() }
     document.addEventListener('visibilitychange', visible)
     window.addEventListener('pageshow', restored)
+    window.addEventListener('online', refresh)
     return () => {
       current.current?.abort()
       channel.current?.close()
       channel.current = null
       document.removeEventListener('visibilitychange', visible)
       window.removeEventListener('pageshow', restored)
+      window.removeEventListener('online', refresh)
     }
   }, [refresh])
 
@@ -74,13 +77,12 @@ export function useBrowserAccount(checkPermissions: boolean) {
     current.current?.abort()
     try {
       const next = await requestSession('logout', signal, fetch, expectedSubject)
-      setSession(next)
-      setLastConfirmedSubject(next.user?.subject)
+      updateAccount(next)
       setError('')
-      channel.current?.postMessage('refresh')
+      try { channel.current?.postMessage('refresh') } catch { /* Other tabs also recheck on return. */ }
       return next
     } catch (cause) {
-      setSession(null)
+      updateAccount('changed')
       setError('logoutError')
       throw cause
     } finally {
@@ -91,7 +93,8 @@ export function useBrowserAccount(checkPermissions: boolean) {
   }
 
   const canManagePermissions = accessSession !== null && adminSession === accessSession
-  return { session, lastConfirmedSubject, error, canManagePermissions, refresh, logout, leaving }
+  const notice = error === 'sessionError' && displayIdentity ? 'lastSessionError' : error
+  return { session, displayIdentity, lastConfirmedSubject, error: notice, canManagePermissions, refresh, logout, leaving }
 }
 
 export type BrowserAccount = ReturnType<typeof useBrowserAccount>

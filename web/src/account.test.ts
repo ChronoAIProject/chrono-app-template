@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { authNotice, cliServicePrompt, requestSession, signInHref } from './account.ts'
+import { updateBrowserAccount, authNotice, cliServicePrompt, requestSession, signInHref } from './account.ts'
 
 import en from './messages/en/account.json' with { type: 'json' }
 import zh from './messages/zh/account.json' with { type: 'json' }
@@ -12,6 +12,33 @@ test('the sign-in entry uses the same-origin OAuth endpoint in the selected loca
   for (const locale of ['en', 'zh', 'pt-BR']) {
     assert.equal(signInHref(locale), '/api/auth/nyxid/login?lang=' + locale)
   }
+})
+
+test('a failed session read retains only the display identity until the next confirmed response', async () => {
+  let state = updateBrowserAccount({ session: null }, signedIn)
+  const unavailable = async () => new Response(null, { status: 503 })
+  await assert.rejects(requestSession('session', undefined, unavailable), /503/)
+  state = updateBrowserAccount(state, 'unavailable')
+  assert.equal(state.session, null)
+  assert.equal(state.displayIdentity, 'Ada')
+  assert.equal(updateBrowserAccount(state, 'unavailable').displayIdentity, 'Ada')
+  assert.deepEqual(updateBrowserAccount(state, signedIn).session, signedIn)
+
+  const switched = updateBrowserAccount(state, 'changed')
+  assert.equal(switched.session, null)
+  assert.equal(switched.displayIdentity, undefined)
+  assert.equal(updateBrowserAccount(switched, 'unavailable').displayIdentity, undefined)
+  assert.equal(switched.lastConfirmedSubject, 'person-1')
+  const bob = { enabled: true, user: { subject: 'person-2', name: null } }
+  const next = updateBrowserAccount(switched, bob)
+  assert.equal(next.lastConfirmedSubject, 'person-2')
+  assert.equal(next.displayIdentity, 'person-2')
+  assert.deepEqual(next.session, bob)
+
+  const guest = updateBrowserAccount(next, signedOut)
+  assert.deepEqual(guest.session, signedOut)
+  assert.equal(guest.displayIdentity, undefined)
+  assert.equal(guest.lastConfirmedSubject, undefined)
 })
 
 test('the session endpoint supplies the account when sign-in is enabled', async () => {
