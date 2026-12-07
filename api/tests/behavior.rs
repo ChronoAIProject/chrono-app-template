@@ -405,6 +405,33 @@ async fn startup_and_public_routes() {
 }
 
 #[tokio::test]
+async fn alias_login_begins_at_the_callback_origin() {
+    let app = Application::new(defaults(), &settings()).await.unwrap();
+    let mut headers = HeaderMap::new();
+    headers.insert("host", "alias.example".parse().unwrap());
+    for (query, language) in [
+        ("", "en"),
+        ("?lang=zh", "zh"),
+        ("?lang=unknown&extra=discard", "en"),
+    ] {
+        let (status, reply, _) = call(
+            &app,
+            M::GET,
+            &format!("/api/auth/nyxid/login{query}"),
+            headers.clone(),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::FOUND);
+        assert_eq!(
+            reply[LOCATION],
+            format!("{ORIGIN}/api/auth/nyxid/authorize?lang={language}")
+        );
+        assert!(!reply.contains_key(SET_COOKIE));
+    }
+}
+
+#[tokio::test]
 async fn session_purpose_authority_expiry_and_write_origin() {
     let a = Application::new(defaults(), &settings()).await.unwrap();
     let b = a.browser.as_ref().unwrap();
@@ -1033,11 +1060,25 @@ async fn oidc_login_pkce_org_roles_and_logout() {
             introspection_endpoint: None
         })
         .is_ok());
+    let mut ingress = HeaderMap::new();
+    ingress.insert("host", "api.internal".parse().unwrap());
+    let (_, start, _) = call(
+        &a,
+        M::GET,
+        "/api/auth/nyxid/login?lang=zh&other=ignored",
+        ingress.clone(),
+        Value::Null,
+    )
+    .await;
+    assert!(!start.contains_key(SET_COOKIE));
+    let authorize = Url::parse(start[LOCATION].to_str().unwrap()).unwrap();
+    assert_eq!(authorize.origin().ascii_serialization(), ORIGIN);
+    assert_eq!(authorize.query(), Some("lang=zh"));
     let (_, reply, _) = call(
         &a,
         M::GET,
-        "/api/auth/nyxid/login?lang=zh",
-        HeaderMap::new(),
+        &authorize[url::Position::BeforePath..],
+        ingress,
         Value::Null,
     )
     .await;
@@ -1069,6 +1110,11 @@ async fn oidc_login_pkce_org_roles_and_logout() {
         session.split(';').next().unwrap().parse().unwrap(),
     );
     h.insert("origin", ORIGIN.parse().unwrap());
+    assert_eq!(
+        expect(&a, M::GET, "/api/auth/nyxid/session", &h, Value::Null, 200).await["user"]
+            ["subject"],
+        "alice"
+    );
     let db = a.store.grants().await.unwrap();
     let rec = db
         .find_one(doc! {"subject":"alice"})

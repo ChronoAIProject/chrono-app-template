@@ -62,18 +62,21 @@ fn random<const N: usize>() -> [u8; N] {
 fn secret() -> String {
     B64.encode(random::<32>())
 }
-fn account(lang: Option<&str>, status: Option<&str>) -> String {
+fn account_locale(lang: Option<&str>) -> String {
     let registry: Value =
         serde_json::from_str(include_str!("../../locales.json")).expect("locale registry");
-    let lang = lang
-        .filter(|l| {
-            registry["locales"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|v| v["code"] == *l)
-        })
-        .unwrap_or(registry["defaultLocale"].as_str().unwrap());
+    lang.filter(|l| {
+        registry["locales"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["code"] == *l)
+    })
+    .unwrap_or(registry["defaultLocale"].as_str().unwrap())
+    .to_owned()
+}
+fn account(lang: Option<&str>, status: Option<&str>) -> String {
+    let lang = account_locale(lang);
     format!(
         "/{lang}/account{}",
         status.map(|s| format!("?auth={s}")).unwrap_or_default()
@@ -238,7 +241,19 @@ fn valid_state(s: &str) -> bool {
         && s.bytes()
             .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
 }
-pub async fn login(
+pub(crate) const AUTHORIZE_PATH: &str = "/api/auth/nyxid/authorize";
+
+pub async fn login(State(a): State<App>, Query(q): Query<HashMap<String, String>>) -> Response {
+    let lang = q.get("lang").map(String::as_str);
+    let Some(b) = &a.browser else {
+        return redirect(&account(lang, Some("unavailable")));
+    };
+    // Establish the callback origin before issuing its host-only flow cookie.
+    let lang = account_locale(lang);
+    redirect(&format!("{}{AUTHORIZE_PATH}?lang={lang}", b.origin))
+}
+
+pub async fn authorize(
     State(a): State<App>,
     h: HeaderMap,
     Query(q): Query<HashMap<String, String>>,

@@ -112,6 +112,7 @@ impl Application {
 async fn router(app: App) -> std::result::Result<Router, Box<dyn Error>> {
     let routes = catalog::routes()
         .route("/api/auth/nyxid/login", get(auth::login))
+        .route(auth::AUTHORIZE_PATH, get(auth::authorize))
         .route("/api/auth/nyxid/callback", get(auth::callback))
         .route("/api/auth/nyxid/session", get(auth::session))
         .route("/api/auth/nyxid/logout", post(auth::logout))
