@@ -195,3 +195,5 @@ Issue 正文说清问题或期望结果，PR 正文说清改动及其影响。�
 本仓的 harness 默认以只读方式访问 NyxID。即使已有写权限或管理员凭据，也只有在用户显式授权具体改动后，才能在授权范围内修改 NyxID 的代码、配置或服务中的数据。运行会写入 NyxID 的脚本或工作流也遵循这条规则。
 
 本地开发运行 `mise run app-dev`。修改 Rust 业务逻辑时，从生产函数的契约、证明根和测试计划开始，参见 [Rust 业务验证](.chrono-harness/USAGE.zh.md#rust-verus)。
+
+接入应用功能时，React、TypeScript 和 Vite 负责网页，Summer 装配共享组件，Axum 提供 HTTP，Tokio 运行异步服务，MongoDB 保存和查询数据。需要串行处理命令时使用 Kameo actor。无人访问也须按时执行的工作由服务端定时任务触发，可按需接入 summer-job。选型、接入位置和定时任务的启动与验收见 [应用框架 skill](.agents/skills/app-frameworks/SKILL.md)。
