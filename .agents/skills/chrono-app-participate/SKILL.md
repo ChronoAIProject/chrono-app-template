@@ -22,6 +22,8 @@ For public reads, call the advertised same-origin GET directly. Complete a publi
 
 Run `command -v nyxid`. If unavailable, use Step 1 of the official installer for the current user. On supported macOS and Linux targets, including WSL, a shell with Bash, curl and the standard system utilities can install the released binary. Running the CLI is enough for this workflow. [NyxID installation and supported platforms](https://github.com/ChronoAIProject/NyxID/blob/main/skills/INSTALL.md)
 
+The released Linux arm64 CLI uses the D-Bus runtime library. On a minimal Debian or Ubuntu installation, install the distribution package `libdbus-1-3` with the system administrator’s normal package manager if it is absent, then run the installer. If the loader reports `libdbus-1.so.3`, installing that package and retrying the installer restores the missing library.
+
 ```sh
 installer=$(mktemp)
 curl -fsSL https://raw.githubusercontent.com/ChronoAIProject/NyxID/main/skills/nyxid/scripts/install.sh -o "$installer" && bash "$installer"
