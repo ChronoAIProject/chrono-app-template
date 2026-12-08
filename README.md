@@ -6,7 +6,7 @@ Build a Nyx app from this GitHub template. The developer center shows how to con
 
 [Quick start](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/developers/quickstart) · [API, identity and Assistant](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/developers/identity) · [Architecture and data](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/developers/architecture) · [Deploy and verify](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/developers/deployment)
 
-To use a deployed site with a terminal agent, give the agent the site's HTTPS origin and the participation skill. It covers official CLI installation, headless sign-in, personal connections and verifying a requested action. [Read the participation skill](https://raw.githubusercontent.com/ChronoAIProject/chrono-app-template/2f3735749617600a7ada4fe89fb3a2406d2f5acb/.agents/skills/chrono-app-participate/SKILL.md)
+To use a deployed site with a terminal agent, give the agent the site's HTTPS origin and the participation skill. It covers official CLI installation, headless sign-in, personal connections and verifying a requested action. [Read the participation skill](https://raw.githubusercontent.com/ChronoAIProject/chrono-app-template/8cc780bee962072e7c8d3827a27403e6eceb53f0/.agents/skills/chrono-app-participate/SKILL.md)
 
 ## Runtime architecture
 
