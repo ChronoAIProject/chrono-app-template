@@ -22,13 +22,14 @@ ring = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 summer = "0.7.2"
-summer-web = { version = "0.7.3", default-features = false }
+summer-web = { version = "0.7.3", default-features = false, features = ["ws"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time"] }
 url = { version = "2", features = ["serde"] }
 utoipa = { package = "meteroid-utoipa", version = "6.0", features = ["axum_extras"] }
 casbin = { version = "2.20.0", default-features = false, features = ["runtime-tokio"] }
 
 [dev-dependencies]
+tokio-tungstenite = "0.29"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 tower = { version = "0.5", features = ["util"] }
 aws-lc-rs = "1"

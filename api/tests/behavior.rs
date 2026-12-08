@@ -2281,3 +2281,42 @@ async fn request_latency_groups_only_safe_route_and_method_values() {
     .with_subscriber(subscriber)
     .await;
 }
+
+#[tokio::test]
+async fn architecture_tabs_receive_connection_snapshots() {
+    use futures_util::StreamExt;
+    use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
+
+    type ClientSocket = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
+    async fn count(client: &mut ClientSocket, expected: usize) {
+        let frame = tokio::time::timeout(Duration::from_secs(3), client.next())
+            .await
+            .expect("timed out waiting for snapshot")
+            .unwrap()
+            .unwrap();
+        let snapshot: Value = serde_json::from_str(frame.to_text().unwrap()).unwrap();
+        assert_eq!(snapshot, json!({"connections": expected}));
+    }
+
+    let app = Application::new(defaults(), &Settings::new())
+        .await
+        .unwrap();
+    let server = MockServer::start(router(app).await.unwrap()).await;
+    let url = format!(
+        "ws://{}/api/v1/live/connections",
+        server.url.socket_addrs(|| None).unwrap()[0]
+    );
+    let (mut first, _) = connect_async(&url).await.unwrap();
+    count(&mut first, 1).await;
+    let (mut second, _) = connect_async(&url).await.unwrap();
+    count(&mut second, 2).await;
+    count(&mut first, 2).await;
+    second.close(None).await.unwrap();
+    count(&mut first, 1).await;
+    let (mut reconnected, _) = connect_async(&url).await.unwrap();
+    count(&mut reconnected, 2).await;
+    count(&mut first, 2).await;
+    drop(reconnected);
+    count(&mut first, 1).await;
+    first.close(None).await.unwrap();
+}

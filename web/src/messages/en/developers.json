@@ -20,5 +20,10 @@
   "deployDocs": "chrono-cd setup",
   "unavailable": "This guide is missing from the current build.",
   "readSource": "Read the Markdown on GitHub",
-  "liveConfig": "View running configuration"
+  "liveConfig": "View running configuration",
+  "connectionsTitle": "Live WebSocket example",
+  "connectionsHint": "Open this guide in a second tab. Tabs connected to the same API instance share a live count.",
+  "connectionsCount": "Connected tabs on this instance · {count}",
+  "connectionsConnecting": "Connecting…",
+  "connectionsReconnecting": "Connection lost. Reconnecting…"
 }
