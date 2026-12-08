@@ -37,6 +37,8 @@ Browser
 
 这条路径也适用于计算完成后要更新已打开页面的公开榜单或进度汇总。把 actor 最近一次成功的结果作为首帧，只在发布新结果时通知读者。需要逐条交付或审计的事件应从带游标的持久记录恢复；含个人字段的结果应按订阅者鉴权和筛选。副本各自维护的状态应在界面标明范围。
 
+派生站点在 `web/src/main.tsx` 编排自己的导航与产品页。在应用根组件调用一次 `useAccountShell(page, locale, config)`，将返回的 `menu` 放入页头，在页面区域渲染 `content ?? hostPage`。共享模块持有浏览器账号会话，为 `account`、`admin` 和 `permission-guide` 提供标题与内容。宿主可继续使用同一会话渲染 `account/agent-activity` 等自己的子页面。
+
 ### 扩展 API
 
 API 读取 `APP_CONFIG_PATH`（默认 `../app.config.json`）和部署环境，构建共享的 `Application`。Rust 入口将该实例登记到 summer-rs，通过 `WebPlugin` 装配 Axum 路由。公开接口 `GET /api/app` 用 `Component<App>` 取得共享配置。将新业务路由挂入现有路由树即可复用数据库和身份校验器。需要管理员分配授权的操作，同时登记到 `permissions::ACTIONS`。[服务装配](../api/src/main.rs) · [公开配置接口](../api/src/catalog.rs) · [组织操作](../api/src/permissions.rs)
