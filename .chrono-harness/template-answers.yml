@@ -1,4 +1,4 @@
-_commit: v0.1.72
+_commit: v0.1.73
 _src_path: gh:chrono-harness/chrono-harness-copier
 check_landed_dependencies: false
 dependabot_auto_merge: true
@@ -74,5 +74,5 @@ repository: "ChronoAIProject/chrono-app-template"
 required_check: check
 roadmap_actions_lock: false
 strict_host_adapters: {}
-tool_install_channels: stable
+tool_install_channels: pinned
 tool_versions: {}
