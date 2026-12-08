@@ -6,12 +6,8 @@ import '@fontsource-variable/mona-sans/wght.css'
 import '@fontsource-variable/geist/wght.css'
 import { AppPage } from './AppPage'
 import { LanguageSwitcher } from './LanguageSwitcher'
-import { AccountMenu } from './AccountMenu'
 import { Studio } from './Studio'
-import { Account } from './AccountPage'
-import { PermissionGuide } from './PermissionGuide'
-import { PermissionsPage } from './PermissionsPage'
-import { useBrowserAccount } from './useBrowserAccount'
+import { useAccountShell } from './useAccountShell'
 import { requestSession } from './account'
 import type { Device, Portal } from './portalTools'
 import { Assistant } from './Assistant'
@@ -57,23 +53,15 @@ function Application() {
   const [error, setError] = useState<ConfigError | null>(null)
   const [attempt, setAttempt] = useState(0)
   const t = messages(locale, 'shell')
-  const atService = page === 'account' && location.hash === '#registration-heading'
+  const shell = useAccountShell(page, locale, base)
+  const { account, subject, serviceChat } = shell
   const topic = isDeveloperTopic(page) ? page : undefined
   const section = topic ? 'developers' : page
-  const title = topic ? messages(locale, 'developers')[topic] : page === 'account' ? messages(locale, 'account').title : page === 'admin' ? messages(locale, 'permissions').title : page === 'permission-guide' ? messages(locale, 'permissionGuide').title : t[page]
-  const anchorHeading = atService ? 'registration-heading' : null
-  const destination = anchorHeading ?? page
-  const previousDestination = useRef(destination)
+  const title = shell.title ?? (topic ? messages(locale, 'developers')[topic] : t[page])
+  const previousPage = useRef(page)
   const links = resourceLinks(locale)
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
-  const account = useBrowserAccount(accountMenuOpen || page === 'account')
   const [device, setDevice] = useState<Device>('desktop')
   const [notice, setNotice] = useState('')
-  const [serviceChatOwner, setServiceChatOwner] = useState<string | null>(null)
-  const subject = account.session?.user?.subject ?? null
-  const serviceChat = Boolean(account.session?.hostedNyxID && subject && subject === serviceChatOwner && base?.agentService)
-  useEffect(() => { setServiceChatOwner(null) }, [subject])
-
   useEffect(() => {
     function changed() {
       setRoute(readRoute())
@@ -94,19 +82,11 @@ function Application() {
   }, [title, t.portal, base?.name])
 
   useEffect(() => {
-    if (anchorHeading) {
-      const heading = document.getElementById(anchorHeading)
-      heading?.focus({ preventScroll: true })
-      heading?.scrollIntoView({ block: 'start' })
-    } else if (previousDestination.current !== destination && page === 'account' && !location.hash) {
-      document.getElementById('account-heading')?.focus({ preventScroll: true })
-    } else if (previousDestination.current !== destination && (page === 'admin' || page === 'permission-guide')) {
-      document.getElementById(page === 'admin' ? 'permissions-heading' : 'permission-guide')?.focus({ preventScroll: true })
-    } else if (previousDestination.current !== destination && section === 'developers') {
+    if (previousPage.current !== page && section === 'developers') {
       document.querySelector<HTMLElement>('main.developer-center')?.focus({ preventScroll: true })
     }
-    previousDestination.current = destination
-  }, [page, section, destination, anchorHeading, locale])
+    previousPage.current = page
+  }, [page, section, locale])
 
   useEffect(() => {
     const request = new AbortController()
@@ -211,23 +191,18 @@ function Application() {
       <div className="portal-tools">
         <a className="docs-link" href={links.docs} aria-label={t.docs} target="_blank" rel="noreferrer"><BookOpen size={15} /><span>{t.docs}</span><ArrowUpRight size={13} /></a>
         <LanguageSwitcher locale={locale} label={t.language} onSelect={selectLanguage} />
-        <AccountMenu account={account} label={t.account} locale={locale} atCenter={page === 'account' && !atService}
-          atService={atService} atAdmin={page === 'admin'} onOpenChange={setAccountMenuOpen} />
+        {shell.menu}
       </div>
     </div></header>
-    {page === 'discussions' ? <Discussions key={account.lastConfirmedSubject} locale={locale} pathname={location.pathname}
+    {shell.content ?? (page === 'discussions' ? <Discussions key={account.lastConfirmedSubject} locale={locale} pathname={location.pathname}
       sessionNotice={account.leaving ? 'signingOut' : account.session ? '' : account.error || 'checking'} />
       : section === 'developers' ? <DeveloperCenter locale={locale} topic={topic} onLanguage={selectLanguage} />
-      : page === 'permission-guide' ? <PermissionGuide locale={locale} />
-      : page === 'admin' ? <PermissionsPage locale={locale} account={account} />
-      : page === 'account' ? <Account config={base} locale={locale} account={account}
-          serviceChat={serviceChat} changeChat={() => setServiceChatOwner(serviceChat ? null : subject)} />
       : error !== null ? <main className="shell state-panel" role="alert"><CircleAlert size={25} /><h1>{t.unavailable}</h1>
         <p>{typeof error === 'number' ? t.http.replace('{status}', String(error)) : t[error]}</p>
         <button className="primary-button" onClick={() => { setError(null); setAttempt(attempt + 1) }}>{t.retry}</button></main>
       : !base || !draft ? <main className="shell state-panel" role="status">{t.loading}</main>
       : page === 'studio' ? <Studio locale={locale} draft={draft} update={select} reset={reset} device={device} setDevice={setDevice} notice={notice} download={download} />
-      : <main className="shell overview"><div className="page-heading"><h2>{t.overview}</h2><span className="connected"><i />{t.connected}</span></div><AppPage config={base} locale={locale} /></main>}
+      : <main className="shell overview"><div className="page-heading"><h2>{t.overview}</h2><span className="connected"><i />{t.connected}</span></div><AppPage config={base} locale={locale} /></main>)}
     <footer className="footer"><span>{t.template}</span><a href={links.source} target="_blank" rel="noreferrer">{t.source} <ArrowUpRight size={12} /></a></footer>
     {portal && (account.session || account.error) && <Assistant portal={portal}
       key={JSON.stringify([subject, serviceChat])} subject={subject} service={serviceChat ? base?.agentService : undefined} />}

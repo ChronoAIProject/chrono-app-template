@@ -37,6 +37,8 @@ The browser upgrades a same-origin request to `/api/v1/live/connections` (WSS ov
 
 This pattern also fits public rankings or progress totals when an open page needs each new calculation. Send the latest successful result on connection and notify readers when the actor publishes a replacement. Events that require individual delivery or audit need durable storage and a resume cursor. Authorize and filter personalized results for each subscriber. Label the scope of any per-replica state.
 
+Derived sites compose their own navigation and product pages in `web/src/main.tsx`. Call `useAccountShell(page, locale, config)` once at the application root. Place its `menu` in the header and render `content ?? hostPage` in the page outlet. The shell provides the browser account session, title and content for `account`, `admin` and `permission-guide`. A host may add account subpages like `account/agent-activity` and render them with the same session.
+
 ### Extending the API
 
 The API reads `APP_CONFIG_PATH` (default `../app.config.json`) and the deployment environment into one shared `Application`. The Rust entry point registers that instance with summer-rs and mounts its Axum routes with `WebPlugin`. The public `GET /api/app` handler reads the shared settings through `Component<App>`. Add a business route to the existing router to use the same database and identity verifier. Register its organization action in `permissions::ACTIONS` when the application needs an administrator-managed grant. [Service assembly](../api/src/main.rs) · [Public configuration handler](../api/src/catalog.rs) · [Organization actions](../api/src/permissions.rs)

@@ -26,6 +26,6 @@ export default defineConfig({
   }],
   server: {
     fs: { allow: [root('./'), root('../locales.json'), root('../docs/')] },
-    proxy: { '/api': { target: 'http://127.0.0.1:3001', ws: true } },
+    proxy: { '/api': { target: `http://127.0.0.1:${process.env.PORT ?? '3001'}`, ws: true } },
   },
 })
