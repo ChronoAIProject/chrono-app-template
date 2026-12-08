@@ -22,3 +22,27 @@ Open the `url` from the create or update response. Run the Summary’s status co
 ## Deploy on merge
 
 After the first deployment, configure `CD_PROJECT`, `CD_APP` and, for an organization app, `CD_ORG` to match the existing destination. Set `CHRONO_CD_API_KEY` in the GitHub `production` environment. When release inputs change on the default branch, Actions publishes and verifies both images. Open **Deployments → production → View deployment** or find the verified URL, generation and revision in the run’s **Summary**. [Branch rules and scoped credential setup](../infra/chrono-cd/README.md#enable-continuous-deployment)
+
+## Compare route latency over a time window
+
+The API uses a monotonic clock to measure milliseconds from entry into Axum middleware until the handler produces a response. Nginx measures seconds through the end of a web request, including time spent sending data to a slow client. The API groups requests by route template and uses `unmatched` for unknown paths. The web groups are `page`, `asset` and `api`. Successful probes produce no samples at the default log level.
+
+In a signed-in NyxID CLI, set the deployed `CD_PROJECT` and `CD_APP`, plus `CD_ORG` for an organization. Set `API_SERVICE` and `WEB_SERVICE` from the service list in the status response. Set `START` and `END` to UTC timestamps bounding the same window, for example `2026-12-08T17:00:00Z` and `2026-12-08T19:00:00Z`. Historical logs are retained for 90 days. Each query can cover up to 31 days.
+
+```sh
+base="api/v1/projects/$CD_PROJECT/apps/$CD_APP"
+scope=${CD_ORG:+org_id=$CD_ORG}
+nyxid proxy request chrono-cd "$base/status?$scope" --output json | jq '.services | keys'
+
+latency() {
+  service=$1 prefix=$2 unit=$3
+  q=$(jq -nr --arg p "$prefix" --arg f "${prefix}duration_${unit}" '
+    "* | unpack_json | filter \($p)event:=\"http_request\" AND \($f):* | stats by (\($p)route, \($p)status) count() as samples, sum(\($f)) as total, avg(\($f)) as mean, quantile(0.50, \($f)) as p50, quantile(0.95, \($f)) as p95, max(\($f)) as max | sort by (total desc)" | @uri')
+  nyxid proxy request chrono-cd "$base/telemetry/logs?service=$service&start=$START&end=$END&limit=10000&query=$q&$scope" --output json |
+    jq --arg unit "$unit" '{start,end,unit:$unit,truncated,groups:.lines}'
+}
+latency "$API_SERVICE" fields. ms
+latency "$WEB_SERVICE" '' s
+```
+
+Each row combines samples across replicas for one route and response status. Rows are ordered by cumulative time (`total`). Read the sample count (`samples`), average (`mean`), median (`p50`), tail latency (`p95`) and maximum together. Keep service, units, window length and status fixed when comparing periods. An empty result has no matching samples. If `truncated` is true, narrow the window or filter by route to retrieve the missing groups.

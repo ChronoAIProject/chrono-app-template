@@ -2204,3 +2204,80 @@ async fn organization_proxy_admin_changes_only_one_verified_service_account_gran
     );
     app.store.db.drop().await.unwrap();
 }
+
+#[tokio::test]
+async fn request_latency_groups_only_safe_route_and_method_values() {
+    use std::io::{self, Write};
+    use summer::tracing::instrument::WithSubscriber;
+
+    #[derive(Clone, Default)]
+    struct Capture(Arc<Mutex<Vec<u8>>>);
+
+    impl Write for Capture {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().write(buf)
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let service = router(
+        Application::new(defaults(), &Settings::new())
+            .await
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    let output = Capture::default();
+    let writer = output.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .json()
+        .with_writer(move || writer.clone())
+        .finish();
+    async {
+        for (method, path, route, logged_method, status) in [
+            ("GET", "/api/app?private-query", "/api/app", "GET", 200),
+            (
+                "GET",
+                "/api/v1/threads/private-id",
+                "/api/v1/threads/{thread}",
+                "GET",
+                401,
+            ),
+            ("PRIVATE", "/private-path", "unmatched", "OTHER", 404),
+            ("GET", "/api/healthz", "/api/healthz", "GET", 200),
+        ] {
+            output.0.lock().unwrap().clear();
+            let request = Request::builder()
+                .method(method)
+                .uri(path)
+                .header("authorization", "private-token")
+                .body(Body::empty())
+                .unwrap();
+            let response = service.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status().as_u16(), status);
+            let raw = String::from_utf8(output.0.lock().unwrap().clone()).unwrap();
+            assert!(!raw.to_lowercase().contains("private"), "{raw}");
+            let events: Vec<Value> = raw
+                .lines()
+                .map(|line| serde_json::from_str::<Value>(line).unwrap())
+                .filter(|v| v["fields"]["event"] == "http_request")
+                .collect();
+            if route == "/api/healthz" {
+                assert!(events.is_empty(), "{raw}");
+            } else {
+                assert_eq!(events.len(), 1, "{raw}");
+                let fields = &events[0]["fields"];
+                assert_eq!(fields["route"], route);
+                assert_eq!(fields["method"], logged_method);
+                assert_eq!(fields["status"], status);
+                assert!(fields["duration_ms"]
+                    .as_f64()
+                    .is_some_and(|duration| duration >= 0.0));
+            }
+        }
+    }
+    .with_subscriber(subscriber)
+    .await;
+}

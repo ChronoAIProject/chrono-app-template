@@ -22,3 +22,27 @@
 ## 合并后自动部署
 
 首次部署完成后，设置 `CD_PROJECT`、`CD_APP`，组织应用再设置 `CD_ORG`，与已有部署目标保持一致。在 GitHub 的 `production` 环境设置 `CHRONO_CD_API_KEY`。默认分支的发布输入有改动时，Actions 会发布并验证两个镜像。通过 **Deployments → production → View deployment** 打开站点，或在该次运行的 **Summary** 查看已验证的网站 URL、generation 和 revision。[分支规则和部署凭据配置](../infra/chrono-cd/README.zh.md#启用自动部署)
+
+## 按时间窗口比较路由耗时
+
+API 使用单调时钟记录从进入 Axum 中间件到处理器生成响应的毫秒数。Nginx 在请求结束时记录网页请求的秒数，其中可能包含向慢客户端发送数据的时间。API 按路由模板归组，未知路径记作 `unmatched`。网页按 `page`、`asset` 和 `api` 归组。成功探针在默认日志级别下不产生样本。
+
+在已登录的 NyxID CLI 环境中，设置部署的 `CD_PROJECT`、`CD_APP`，组织应用还要设置 `CD_ORG`。从状态返回的服务列表设置 `API_SERVICE` 和 `WEB_SERVICE`。将 `START` 和 `END` 设为相同窗口的 UTC 时间，例如 `2026-12-08T17:00:00Z` 及 `2026-12-08T19:00:00Z`。历史日志保留 90 天，单次查询可跨最多 31 天。
+
+```sh
+base="api/v1/projects/$CD_PROJECT/apps/$CD_APP"
+scope=${CD_ORG:+org_id=$CD_ORG}
+nyxid proxy request chrono-cd "$base/status?$scope" --output json | jq '.services | keys'
+
+latency() {
+  service=$1 prefix=$2 unit=$3
+  q=$(jq -nr --arg p "$prefix" --arg f "${prefix}duration_${unit}" '
+    "* | unpack_json | filter \($p)event:=\"http_request\" AND \($f):* | stats by (\($p)route, \($p)status) count() as samples, sum(\($f)) as total, avg(\($f)) as mean, quantile(0.50, \($f)) as p50, quantile(0.95, \($f)) as p95, max(\($f)) as max | sort by (total desc)" | @uri')
+  nyxid proxy request chrono-cd "$base/telemetry/logs?service=$service&start=$START&end=$END&limit=10000&query=$q&$scope" --output json |
+    jq --arg unit "$unit" '{start,end,unit:$unit,truncated,groups:.lines}'
+}
+latency "$API_SERVICE" fields. ms
+latency "$WEB_SERVICE" '' s
+```
+
+每行统计同一路由、同一状态的所有副本。按累计耗时 `total` 降序查看最耗时间的路由，结合样本数 `samples`、均值 `mean`、中位数 `p50`、尾延迟 `p95` 和最大值判断波动。跨窗口比较时固定服务、单位、窗口长度和状态码。空组表示没有匹配样本；`truncated: true` 表示返回了部分组，可缩小时间窗口或增加路由过滤。
