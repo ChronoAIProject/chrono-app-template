@@ -6,6 +6,7 @@ mod discussions;
 mod identity;
 mod pagination;
 mod permissions;
+mod presence;
 mod replay;
 mod store;
 
@@ -62,6 +63,7 @@ struct Application {
     organization_id: Option<String>,
     actions: &'static [&'static permissions::Action],
     policy_cache: permissions::PolicyCache,
+    presence: kameo::actor::ActorRef<presence::Presence>,
     http: reqwest::Client,
 }
 impl Application {
@@ -111,6 +113,7 @@ impl Application {
             organization_id,
             actions: permissions::ACTIONS,
             policy_cache: Default::default(),
+            presence: presence::Presence::start(),
             identity,
             store,
         }))
@@ -149,6 +152,7 @@ async fn router(app: App) -> std::result::Result<Router, Box<dyn Error>> {
         .route("/api/auth/nyxid/session", get(auth::session))
         .route("/api/auth/nyxid/logout", post(auth::logout))
         .route("/api/auth/nyxid/service", post(auth::service_setup::start))
+        .route("/api/v1/live/connections", get(presence::upgrade))
         .merge(discussions::routes())
         .merge(permissions::routes())
         .fallback(|| async { MISSING })

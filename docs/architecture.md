@@ -29,6 +29,14 @@ Browser
 
 Browser requests to `/` load the web interface. Requests to `/api` reach the Rust service on the same HTTPS origin. The API uses NyxID for sign-in and organization roles and MongoDB for OAuth grants and discussions. Each voice call has its own microphone track and WebRTC connection. Hanging up releases both in the browser. [Deployment routing](../infra/chrono-cd/README.md#services) · [Identity and Assistant guide](identity.md)
 
+### Watch one actor from two tabs
+
+Run `mise run app-dev` and open `/en/developers/architecture` in two tabs. On a single API replica the second tab brings the count to 2 in both tabs. Close it and the first tab receives 1. One person can hold several example connections.
+
+The browser upgrades a same-origin request to `/api/v1/live/connections` (WSS over HTTPS). The template enables the `ws` feature of `summer-web` on its existing Axum router. After each upgrade, a Kameo actor creates a Tokio `watch` subscription, counts active subscriptions and publishes a complete snapshot such as `{"connections":2}`. Each socket sends its own frames, handles heartbeats and releases its subscription on exit. Reconnection gets the current snapshot and a slow reader can skip intermediate counts. Vite forwards upgrades locally and the deployed ingress routes `/api` directly to the API. [Server](../api/src/presence.rs) · [Browser example](../web/src/LiveConnections.tsx)
+
+This pattern also fits public rankings or progress totals when an open page needs each new calculation. Send the latest successful result on connection and notify readers when the actor publishes a replacement. Events that require individual delivery or audit need durable storage and a resume cursor. Authorize and filter personalized results for each subscriber. Label the scope of any per-replica state.
+
 ### Extending the API
 
 The API reads `APP_CONFIG_PATH` (default `../app.config.json`) and the deployment environment into one shared `Application`. The Rust entry point registers that instance with summer-rs and mounts its Axum routes with `WebPlugin`. The public `GET /api/app` handler reads the shared settings through `Component<App>`. Add a business route to the existing router to use the same database and identity verifier. Register its organization action in `permissions::ACTIONS` when the application needs an administrator-managed grant. [Service assembly](../api/src/main.rs) · [Public configuration handler](../api/src/catalog.rs) · [Organization actions](../api/src/permissions.rs)

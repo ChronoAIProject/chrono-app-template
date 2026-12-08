@@ -20,5 +20,10 @@
   "deployDocs": "配置 chrono-cd",
   "unavailable": "当前构建缺少此指南。",
   "readSource": "在 GitHub 阅读 Markdown",
-  "liveConfig": "查看运行配置"
+  "liveConfig": "查看运行配置",
+  "connectionsTitle": "WebSocket 实时示例",
+  "connectionsHint": "在第二个标签页打开本指南。连到同一 API 副本的标签页会同时看到连接数变化。",
+  "connectionsCount": "当前副本的已连接标签页数 · {count}",
+  "connectionsConnecting": "正在连接…",
+  "connectionsReconnecting": "连接已中断，正在重连…"
 }

@@ -3,6 +3,7 @@ import type { MouseEvent } from 'react'
 import { defaultLocale, developerTopics, docPath, locales, localized, isPortalPath, pageHref } from './locale'
 import type { DeveloperTopic, Locale } from './locale'
 import { docsUrl, messages, resourceLinks } from './messages'
+import { LiveConnections } from './LiveConnections'
 import './developers.css'
 
 const guides = import.meta.glob<string>([
@@ -111,6 +112,7 @@ export function DeveloperCenter({ locale, topic, onLanguage }: { locale: Locale;
       <div className="developer-actions">
         {articleActions[topic].map((id, index) => <Action key={id} {...links[id]} primary={index === 0} />)}
       </div>
+      {topic === 'architecture' && <LiveConnections locale={locale} />}
       {content ? <article key={topic + '/' + locale} lang={editions[locale] ? locale : defaultLocale} onClick={switchGuideLanguage}
         dangerouslySetInnerHTML={{ __html: content }} />
         : <section className="developer-missing">

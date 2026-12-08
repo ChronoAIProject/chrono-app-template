@@ -29,6 +29,14 @@ Browser
 
 浏览器访问 `/` 加载网页，访问同一 HTTPS 源下的 `/api` 则由 Rust 服务处理。API 通过 NyxID 处理登录和组织角色，在 MongoDB 中保存 OAuth 授权和讨论。每通电话使用自己的麦克风轨道和 WebRTC 连接，挂断时在浏览器中释放两者。[部署路由](../infra/chrono-cd/README.zh.md#服务) · [身份与助手指南](identity.zh.md)
 
+### 在两个标签页观察同一个 actor
+
+用 `mise run app-dev` 启动模板，在两个标签页打开 `/zh/developers/architecture`。第二页连入时，两页都显示 2 个示例连接；关闭第二页，第一页收到 1。页面连到同一 API 副本时能观察到这一组数值。每个标签页都占用一个连接，一人可以打开多页。
+
+浏览器向同源 `/api/v1/live/connections` 发起 WebSocket 握手，HTTPS 站点使用 WSS。模板开启 `summer-web` 的 `ws` 功能，由现有 Axum 路由处理升级。每次成功升级后，Kameo actor 创建一个 Tokio `watch` 订阅，按订阅数发布完整快照，例如 `{"connections":2}`。连接任务独立发送首帧和更新、处理心跳并在退出时归还订阅。重连直接获取当前快照，慢读者只需处理最新值。开发代理转发升级请求，部署时由现有 `/api` 入口直达服务。[服务端实现](../api/src/presence.rs) · [网页示例](../web/src/LiveConnections.tsx)
+
+这条路径也适用于计算完成后要更新已打开页面的公开榜单或进度汇总。把 actor 最近一次成功的结果作为首帧，只在发布新结果时通知读者。需要逐条交付或审计的事件应从带游标的持久记录恢复；含个人字段的结果应按订阅者鉴权和筛选。副本各自维护的状态应在界面标明范围。
+
 ### 扩展 API
 
 API 读取 `APP_CONFIG_PATH`（默认 `../app.config.json`）和部署环境，构建共享的 `Application`。Rust 入口将该实例登记到 summer-rs，通过 `WebPlugin` 装配 Axum 路由。公开接口 `GET /api/app` 用 `Component<App>` 取得共享配置。将新业务路由挂入现有路由树即可复用数据库和身份校验器。需要管理员分配授权的操作，同时登记到 `permissions::ACTIONS`。[服务装配](../api/src/main.rs) · [公开配置接口](../api/src/catalog.rs) · [组织操作](../api/src/permissions.rs)
