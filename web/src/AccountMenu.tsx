@@ -8,9 +8,9 @@ import type { Locale } from './locale'
 import { messages, resourceLinks } from './messages'
 import type { BrowserAccount } from './useBrowserAccount'
 
-export function AccountMenu({ account, label, locale, atCenter, atService, atAdmin, showService = true, onOpenChange }: {
+export function AccountMenu({ account, label, locale, page, atService, showService = true, onOpenChange }: {
   account: BrowserAccount; label: string; locale: Locale
-  atCenter: boolean; atService: boolean; atAdmin: boolean; showService?: boolean
+  page: string; atService: boolean; showService?: boolean
   onOpenChange: (open: boolean) => void
 }) {
   const copy = messages(locale, 'account')
@@ -64,7 +64,7 @@ export function AccountMenu({ account, label, locale, atCenter, atService, atAdm
     <span className="account-trigger-label">{identity ? <bdi translate="no">{identity}</bdi> : label}</span>
   </>}>
     <p className="account-menu-status" role="status">{status}</p>
-    <a href={href} aria-current={atCenter ? 'page' : undefined}>
+    <a href={href} aria-current={page === 'account' && !atService ? 'page' : undefined}>
       <Fingerprint size={20} aria-hidden="true" />
       <span><strong>{copy.title}</strong><small>{copy.centerHint}</small></span>
     </a>
@@ -72,7 +72,7 @@ export function AccountMenu({ account, label, locale, atCenter, atService, atAdm
       <Network size={20} aria-hidden="true" />
       <span><strong>{copy.registration}</strong><small>{copy.serviceHint}</small></span>
     </a>}
-    {account.canManagePermissions && <a href={pageHref(locale, 'admin')} aria-current={atAdmin ? 'page' : undefined}>
+    {account.canManagePermissions && <a href={pageHref(locale, 'admin')} aria-current={page === 'admin' ? 'page' : undefined}>
       <ShieldCheck size={20} aria-hidden="true" />
       <span><strong>{messages(locale, 'permissions').title}</strong><small>{copy.permissionsHint}</small></span>
     </a>}
