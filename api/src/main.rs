@@ -10,14 +10,21 @@ mod replay;
 mod store;
 
 use axum::{
-    extract::State,
+    extract::{MatchedPath, Request, State},
     http::{HeaderMap, StatusCode},
+    middleware::Next,
     response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
 use serde_json::{json, Value};
-use std::{collections::HashMap, env, error::Error, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    env,
+    error::Error,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use summer::plugin::MutableComponentRegistry;
 use summer_web::WebConfigurator;
@@ -109,6 +116,31 @@ impl Application {
         }))
     }
 }
+async fn request_latency(request: Request, next: Next) -> Response {
+    let start = Instant::now();
+    // Keep user-provided method tokens and unmatched paths out of the group keys.
+    let method = request.method().clone();
+    let method = match method.as_str() {
+        known @ ("GET" | "HEAD" | "POST" | "PUT" | "DELETE" | "PATCH" | "OPTIONS" | "CONNECT"
+        | "TRACE") => known,
+        _ => "OTHER",
+    };
+    let matched = request.extensions().get::<MatchedPath>().cloned();
+    let route = matched.as_ref().map_or("unmatched", MatchedPath::as_str);
+    let response = next.run(request).await;
+    let status = response.status();
+    if route != "/api/healthz" || !status.is_success() {
+        summer::tracing::info!(
+            event = "http_request",
+            method,
+            route,
+            status = status.as_u16(),
+            duration_ms = start.elapsed().as_secs_f64() * 1000.0
+        );
+    }
+    response
+}
+
 async fn router(app: App) -> std::result::Result<Router, Box<dyn Error>> {
     let routes = catalog::routes()
         .route("/api/auth/nyxid/login", get(auth::login))
@@ -133,9 +165,10 @@ async fn router(app: App) -> std::result::Result<Router, Box<dyn Error>> {
                 r
             },
         ))
+        .layer(axum::middleware::from_fn(request_latency))
         .with_state(app.clone());
     let runtime = summer::App::new()
-        .use_config_str("")
+        .use_config_str("[logger]\nformat = \"json\"\ntime_style = \"system\"")
         .add_component(app)
         .add_router(routes)
         .add_plugin(summer_web::WebPlugin)

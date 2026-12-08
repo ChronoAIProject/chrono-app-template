@@ -474,6 +474,7 @@ dependencies = [
  "summer-web",
  "tokio",
  "tower",
+ "tracing-subscriber",
  "url",
 ]
 
