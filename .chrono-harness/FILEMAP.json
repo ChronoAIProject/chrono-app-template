@@ -29,7 +29,6 @@
     {"path": ".chrono-harness/verification/browser_policy.rs", "owner": "web", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:web-tests"}]},
     {"path": ".chrono-harness/verification/browser_policy.sh", "owner": "web", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:web-tests"}]},
     {"path": ".chrono-harness/verification/requirements.txt", "owner": "rust-proof-policy", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:rust-proof-policy-tests"}]},
-    {"path": ".chrono-harness/verification/rust-boundaries.json", "owner": "rust-proof-policy", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:rust-proof-policy-tests"}]},
     {"path": ".chrono-harness/verification/rust_source.py", "owner": "rust-proof-policy", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:rust-proof-policy-tests"}]},
     {"path": ".chrono-harness/verification/test_rust_source.py", "owner": "rust-proof-policy-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:rust-proof-policy-tests"}]},
     {"path": ".chrono-harness/verification/rust_projects.py", "owner": "rust-proof-policy", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:rust-proof-policy-tests"}]},

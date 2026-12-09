@@ -29,6 +29,7 @@ struct Source {
 
 const UNAVAILABLE: ApiError = ApiError(StatusCode::SERVICE_UNAVAILABLE, "service_unavailable");
 
+// verus-boundary 9a95447c95811b7c8c1be95dcf2ef3d7ebc978193728f5dcadaa004209ba4841 Passes the configured service/slug and hosted browser to setup_binding, checks the HTTP Origin and applies setup_subject to the sealed session before retrieving a token and redirecting.
 pub async fn start(
     State(app): State<App>,
     headers: HeaderMap,
@@ -70,6 +71,7 @@ pub async fn start(
     })
 }
 
+// verus-boundary 15806b175b00500ffee97512c57768ad6ba6dd52ec75f1052b1835aab02aa35a Executes the provider HTTP request and uses org_reply to decode JSON or return the corresponding sign-in/service error.
 async fn provider_json<T: serde::de::DeserializeOwned>(
     request: reqwest::RequestBuilder,
 ) -> Result<T> {
@@ -81,6 +83,7 @@ async fn provider_json<T: serde::de::DeserializeOwned>(
     }
 }
 
+// verus-boundary 63e1453fa4ed6ddfa79b52ada46a8b6dccfd4c2340e788166cd4c36872c96d2a Interprets the live key inventory with inventory_key and connection, verifies catalog_destination and hosted_link, and builds the user-facing setup redirect.
 async fn destination(
     app: &App,
     token: &str,

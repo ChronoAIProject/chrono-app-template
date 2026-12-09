@@ -24,11 +24,10 @@ class RustProjectsTest(unittest.TestCase):
         self.projects = {"projects": [self.project], "scripts": []}
         self.files = {"files": [self.file], "execution_plans": {"test:api-tests": {"operations": ["prove.api"]}}}
 
-        self.boundaries = {"adapters": {}}
         self.sources = {}
 
     def missing(self):
-        return list(missing_proofs(self.projects, self.files, self.boundaries,
+        return list(missing_proofs(self.projects, self.files,
                                    lambda path: self.sources.get(path, b"")))
 
     def assert_missing(self, text):
@@ -158,27 +157,25 @@ class RustProjectsTest(unittest.TestCase):
                 self.assert_missing(f"prove.api: {option} restricts production verification")
                 argv.pop()
 
-    def test_external_boundary_is_scoped_to_function_source_and_explanation(self):
+    def test_registered_root_rejects_a_removed_contract(self):
         path = self.file["path"]
-        self.sources[path] = b"async fn send() { socket().await; }"
-        [function] = inspect_source(path, self.sources[path])
-        self.boundaries["adapters"][path] = {"send": {"fingerprint": function.fingerprint, "reason": ""}}
-        self.assert_missing("explain the external boundary")
-        self.boundaries["adapters"][path]["send"]["reason"] = "awaits the network socket"
+        body = b"fn allows(n: usize) -> bool { n < 8 }"
+        self.sources[path] = b"#[cfg_attr(verus_keep_ghost, verus_spec(ok => ensures ok == (n < 8)))] " + body
         self.assertEqual(self.missing(), [])
-        self.sources[path] = b"async fn send() { if allowed() { socket().await; } }"
-        self.assert_missing("missing a production Verus ensures contract")
+        self.sources[path] = body
+        self.assert_missing("allows: missing a production Verus ensures contract")
 
-    def test_unknown_adapter_path_and_symbol_are_rejected(self):
-        entry = {"fingerprint": "0" * 64, "reason": "an external call"}
-        self.boundaries["adapters"]["absent.rs"] = {"send": entry}
-        self.assert_missing("absent.rs: adapter entries must refer to a registered")
-        self.boundaries["adapters"][self.file["path"]] = {"absent": entry}
-        self.assert_missing("remove unused adapter entry absent")
-
-    def test_only_external_boundaries_are_accepted(self):
-        self.boundaries["snapshot"] = {self.file["path"]: {"allows": "0" * 64}}
-        self.assert_missing("expected only the external adapters registry")
+    def test_registered_source_reads_current_inline_boundary(self):
+        path = self.file["path"]
+        body = b"async fn send() { socket().await; }"
+        [function] = inspect_source(path, body)
+        marker = f"// verus-boundary {function.fingerprint} Awaits the network socket.\n".encode()
+        self.sources[path] = marker + body
+        self.assertEqual(self.missing(), [])
+        self.sources[path] = marker + b"async fn send() { if allowed() { socket().await; } }"
+        self.assert_missing("boundary fingerprint no longer matches")
+        self.sources[path] = body
+        self.assert_missing("send: missing a production Verus ensures contract")
 
     @patch("rust_projects.subprocess.run")
     @patch("rust_projects.read")

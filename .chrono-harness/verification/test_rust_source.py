@@ -12,10 +12,10 @@ class RustSourceTests(unittest.TestCase):
     def test_reports_new_function_in_registered_root(self):
         source = CONTRACT + RULE + b"\nfn new_decision() -> bool { true }"
         digest = inspect_source(PATH, source)[1].fingerprint
-        self.assertEqual(check_source(PATH, source, True, {}), [
+        self.assertEqual(check_source(PATH, source, True), [
             f"{PATH}:2: new_decision: missing a production Verus ensures contract (source sha256: {digest})"
         ])
-        self.assertIn("next: register", check_source(PATH, CONTRACT + RULE, False, {})[0])
+        self.assertIn("next: register", check_source(PATH, CONTRACT + RULE, False)[0])
 
     def test_contract_belongs_to_its_function_and_ghost_configuration(self):
         for attr in (
@@ -58,7 +58,7 @@ class RustSourceTests(unittest.TestCase):
         funcs = inspect_source(PATH, source)
         self.assertEqual([(f.name, f.line, f.has_contract) for f in funcs],
                          [("rules::allowed", 5, True), ("rules::other", 7, False)])
-        self.assertEqual(len(check_source(PATH, source, True, {})), 1)
+        self.assertEqual(len(check_source(PATH, source, True)), 1)
 
     def test_native_ensures_is_attached_to_the_executable_function(self):
         source = b"""verus! {
@@ -68,16 +68,49 @@ class RustSourceTests(unittest.TestCase):
             fn assumed(x:u8) -> (r:u8) ensures r == x, {unimplemented!()}
         }"""
         self.assertEqual([f.has_contract for f in inspect_source(PATH, source)], [True, False, False])
-        self.assertIn("yes: register", check_source(PATH, source, False, {})[0])
+        self.assertIn("yes: register", check_source(PATH, source, False)[0])
+
+    def boundary(self, source=RULE):
+        digest = inspect_source(PATH, source)[0].fingerprint.encode()
+        return b"// verus-boundary " + digest + b" Formats the HTTP response.\n"
 
     def test_fingerprint_exempts_only_original_syntax(self):
-        func = inspect_source(PATH, RULE)[0]
-        exemptions = {func.name: func.fingerprint}
-        self.assertEqual(check_source(PATH, b"/* doc */\n" + RULE.replace(b"n + 1", b"n/*why*/+1"), False, exemptions), [])
-        for change in [RULE.replace(b"1", b"2"), b"#[inline]" + RULE, RULE.replace(b"next", b"skip")]:
+        marker = self.boundary()
+        doc = b"/* doc */\n"
+        self.assertEqual(check_source(PATH, doc + marker + RULE.replace(b"n + 1", b"n/*why*/+1"), False), [])
+        for change in [RULE.replace(b"1", b"2"), b"#[inline]\n" + RULE, RULE.replace(b"next", b"skip")]:
             with self.subTest(change=change):
-                self.assertTrue(check_source(PATH, change, False, exemptions))
-        self.assertTrue(check_source(PATH, CONTRACT + RULE, False, exemptions))
+                self.assertIn("boundary fingerprint no longer matches", check_source(PATH, marker + change, False)[0])
+        self.assertIn("already has a Verus contract", check_source(PATH, marker + CONTRACT + RULE, True)[0])
+
+    def test_only_the_adjacent_function_receives_the_boundary(self):
+        decl = b"#[inline]\n" + RULE
+        marker = self.boundary(decl)
+        self.assertEqual(check_source(PATH, b"impl App {\n" + marker + decl + b"\n}", False), [])
+        self.assertEqual(check_source(PATH, marker + b"/// API adapter.\n" + decl, False), [])
+        after_attr = b"#[inline]\n" + marker + RULE
+        self.assertEqual(check_source(PATH, after_attr, False), [])
+        for target in (b"mod app { " + decl + b"}", b"impl App { " + decl + b"}",
+                       b"\n" + decl, b"// other comment\n" + decl, b"", b"#[test]\n" + RULE):
+            with self.subTest(target=target):
+                self.assertTrue(check_source(PATH, marker + target, False))
+        self.assertTrue(check_source(PATH, b"const N:u8=2; " + marker + RULE, False))
+        # The Verus parser groups outer attributes with declarations.
+        native = b"verus! {\n" + marker + decl + b"\n}"
+        native_digest = inspect_source(PATH, b"verus! {\n" + decl + b"\n}")[0].fingerprint.encode()
+        native = native.replace(marker.split()[2], native_digest)
+        self.assertEqual(check_source(PATH, native, False), [])
+
+    def test_malformed_duplicate_and_spoofed_boundaries(self):
+        digest = inspect_source(PATH, RULE)[0].fingerprint.encode()
+        marker = self.boundary()
+        for broken in [marker + marker, marker.replace(digest, digest.upper()), marker.replace(digest, b"abc"),
+                       b"// verus-boundary " + digest + b"   \n", marker.replace(b"// ", b"//"),
+                       b'#[doc = "verus-boundary ' + digest + b' reason"]\n',
+                       b'// other verus-boundary ' + digest + b' reason\n',
+                       b'/* verus-boundary ' + digest + b' reason */\n']:
+            with self.subTest(broken=broken):
+                self.assertTrue(check_source(PATH, broken + RULE, False))
 
     def test_string_and_macro_contents_do_not_create_contracts_or_functions(self):
         source = b'fn text() -> String { format!(r#"fn abc() {{ /* x */ }}"#) }'
@@ -93,7 +126,7 @@ class RustSourceTests(unittest.TestCase):
                        b"mod inner { declare_rules! {} }",
                        b"macro_rules! new_rules { () => { fn check() {} } } new_rules!();"]:
             with self.subTest(source=source):
-                self.assertIn(PATH, check_source(PATH, source, False, {})[0])
+                self.assertIn(PATH, check_source(PATH, source, False)[0])
 
     def test_conditionally_excluded_production_function_is_not_evidence(self):
         for source in (b"#[cfg(windows)]" + CONTRACT + RULE,

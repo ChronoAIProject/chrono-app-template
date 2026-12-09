@@ -75,7 +75,7 @@ uvx --from copier==9.19.1 copier update --defaults --vcs-ref :current: --answers
 
 看到 `missing a production Verus ensures contract` 时，从诊断中的文件、行号和函数名找到判断。可以在生产函数上使用 `#[cfg_attr(verus_keep_ghost, verus_spec(...))]`，也可以在 `verus! { ... }` 中直接写 `ensures`。看到 `register the production source` 时，核对该函数所在源码、证明根、Verus 操作及测试计划之间的登记关系。
 
-只负责外部调用或表示转换的适配函数，在 `adapters` 中按源码路径和限定函数名登记，`reason` 写明外部操作或转换后调用的已验证判断，将该函数诊断中 `source sha256` 后的 64 位摘要填入 `fingerprint`。用行为测试覆盖转换及调用。例如 `api/src/discussions.rs` 的 `visibility` 将 HTTP 字符串转换为枚举，再由已验证的 `valid_thread_visibility` 判定。修改边界函数后，先核对仍由谁作决定，再更新登记。[边界登记](verification/rust-boundaries.json)
+在仅负责外部调用、协议转换或框架转发的函数声明旁，写一行 `// verus-boundary <sha256> <理由>`。摘要取自该函数的 CI 诊断；理由写明具体外部操作或所调用的已验证判断。例如 `Store::threads` 的注释说明它通过 MongoDB 驱动创建讨论索引。函数发生实质修改后，核对其中的业务判断与行为测试，再更新注释中的摘要。
 
 列表处理函数把已排序的记录和页长传给 `api/src/pagination.rs`。`verify.pagination` 证明函数按页长保留输入前缀，仅在前缀非空且还有记录时返回末项下标。页长为零时返回空页和空游标。讨论区话题和评论传入页长 20，从返回的下标取得记录 ID。MongoDB 查询顺序和 HTTP 响应由 API 行为测试验收。
 

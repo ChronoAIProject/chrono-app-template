@@ -8,9 +8,11 @@ use tokio::sync::Mutex;
 use url::Url;
 pub const BAD: ApiError = ApiError(StatusCode::UNAUTHORIZED, "invalid_identity");
 pub const DOWN: ApiError = ApiError(StatusCode::SERVICE_UNAVAILABLE, "identity_unavailable");
+// verus-boundary 9aafcd70650fa3caed4052ba0c243724dcfbe43510c05a5cbedeb5ebf7d62ec4 Reads the current JWT timestamp from the jsonwebtoken library.
 pub fn now() -> u64 {
     jsonwebtoken::get_current_timestamp()
 }
+// verus-boundary 7027ebbd52b2841e3b21c05fcfc9d7eacee74767eabfb63e3471f56f974de799 Parses a URL, normalizes scheme, loopback and URL components, and enforces trusted_endpoint before returning it.
 pub fn endpoint(raw: &str, local: bool) -> std::result::Result<Url, Box<dyn Error>> {
     let u = Url::parse(raw)?;
     let loopback = matches!(u.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
@@ -27,6 +29,7 @@ pub fn endpoint(raw: &str, local: bool) -> std::result::Result<Url, Box<dyn Erro
     }
     Ok(u)
 }
+// verus-boundary fed3e0960e10f54fd9eab1126b113ebccae7de88b2ceba67bffac7f6498377fd Supplies the multimap’s first entry and duplicate observation to optional_header before decoding the selected value as HTTP text.
 pub fn one<'a>(h: &'a HeaderMap, k: &str) -> Result<Option<&'a str>> {
     let mut values = h.get_all(k).iter();
     let first = values.next();
@@ -35,6 +38,7 @@ pub fn one<'a>(h: &'a HeaderMap, k: &str) -> Result<Option<&'a str>> {
         .map(|v| v.to_str().map_err(|_| BAD))
         .transpose()
 }
+// verus-boundary d42e6356be96babca6145a75d00a75ae8836857000852eb71f0d7e45fa91072e Uses Rust's Unicode tables for whitespace/control classification and applies identifier to that result and the UTF-8 byte length.
 pub fn ident(s: &str) -> bool {
     policy::identifier(
         s.len(),
@@ -43,9 +47,11 @@ pub fn ident(s: &str) -> bool {
 }
 pub struct Keys(Mutex<Option<(Instant, JwkSet)>>);
 impl Keys {
+    // verus-boundary 9ed4bc6b3e761ad700e53b9a2d4baad6851db13961fbe0ddc62783d3279180a7 Constructs an empty JWKS cache under a Tokio mutex.
     pub fn new() -> Self {
         Self(Mutex::new(None))
     }
+    // verus-boundary 6d6c7266319ef44d6b7effb79c38e4866b65dd55e7f6e292efd668dea2e33f67 Parses the signed header, applies jwt_header, refresh_jwks and matching_key, and invokes jsonwebtoken's RS256 signature, issuer, audience and time validation.
     pub async fn claims(
         &self,
         http: &reqwest::Client,
@@ -123,10 +129,12 @@ pub struct Verifier {
     keys: Keys,
 }
 impl Verifier {
+    // verus-boundary 33359b2e6c738638430c4886dc0fbf9f68b1ccb63ba9bb45c5024a3c258b96ed Reads the initialization state of the optional proxy service registry.
     pub fn configured(&self) -> bool {
         self.proxy.is_some()
     }
 
+    // verus-boundary d8c784da4d29dd5cd158f163a06d8041fc6b1ad637d911106cc223f9e312272a Loads environment settings, validates trusted endpoints and identifiers, and starts a persistent replay actor for each distinct service.
     pub fn new(
         env: &Settings,
         db: &mongodb::Database,
@@ -188,6 +196,7 @@ impl Verifier {
             keys: Keys::new(),
         })
     }
+    // verus-boundary 0bab1dddcb719b562ba7c0a203fcb6c61ac67fc51c4f21a25af239bb4de14a24 Reads the identity token header and signed claims, applies identity_token, identifier, assertion_time and assertion, then claims the ID on its service replay actor.
     pub async fn verify(&self, http: &reqwest::Client, h: &HeaderMap) -> Result<Value> {
         let proxy = self.proxy.as_ref().ok_or(ApiError(
             StatusCode::SERVICE_UNAVAILABLE,
