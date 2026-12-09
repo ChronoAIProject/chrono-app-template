@@ -29,7 +29,7 @@ utoipa = { package = "meteroid-utoipa", version = "6.0", features = ["axum_extra
 casbin = { version = "2.20.0", default-features = false, features = ["runtime-tokio"] }
 
 [dev-dependencies]
-tokio-tungstenite = "0.29"
+tokio-tungstenite = "0.30"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 tower = { version = "0.5", features = ["util"] }
 aws-lc-rs = "1"
