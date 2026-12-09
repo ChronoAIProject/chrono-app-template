@@ -287,8 +287,17 @@
       "actions": {
         "validate": {
           "operation": "validate.rust-proofs",
-          "tool": "python3",
+          "tool": "mise",
           "argv": [
+            "exec",
+            "github:astral-sh/uv@0.10.12",
+            "--",
+            "uv",
+            "run",
+            "--no-project",
+            "--with-requirements",
+            ".chrono-harness/verification/requirements.txt",
+            "python3",
             "-B",
             ".chrono-harness/verification/rust_projects.py"
           ]
@@ -303,10 +312,24 @@
       "actions": {
         "execute": {
           "operation": "test.rust-proof-policy",
-          "tool": "python3",
+          "tool": "mise",
           "argv": [
+            "exec",
+            "github:astral-sh/uv@0.10.12",
+            "--",
+            "uv",
+            "run",
+            "--no-project",
+            "--directory",
+            ".chrono-harness/verification",
+            "--with-requirements",
+            "requirements.txt",
+            "python3",
             "-B",
-            ".chrono-harness/verification/test_rust_projects.py"
+            "-m",
+            "unittest",
+            "test_rust_projects",
+            "test_rust_source"
           ]
         }
       }

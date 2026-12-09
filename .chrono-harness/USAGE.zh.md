@@ -69,9 +69,15 @@ uvx --from copier==9.19.1 copier update --defaults --vcs-ref :current: --answers
 
 ## Rust 业务验证
 
-每个 Rust 生产项目和脚本都必须在自己的测试计划中运行 Verus。新增或修改业务判断时，在生产函数上写明契约，并把对应的证明根和 Verus 操作登记到 FILEMAP 与 projects。每个已登记的生产证明都必须能从源码选中并在该计划中执行。缺少证明根、Verus 操作或调度时，检查会报告对应项目和缺项。
+每次新增或修改 Rust 业务判断，先写明调用方在成功、拒绝及边界输入下可以观察到的结果，再在实际执行判断的生产函数上用 `ensures` 表达这些结果。例如分页契约约定页长为零时返回空页和空游标。需要 HTTP、数据库或外部服务时，把它们提供的事实传给已验证的判断函数，并用行为测试核对事实的取得和结果的使用。
 
-列表处理函数把已排序的记录和页长传给 `api/src/pagination.rs`。`verify.pagination` 证明函数按页长保留输入前缀，仅在前缀非空且还有记录时返回末项下标。页长为零时返回空页和空游标。讨论区话题和评论传入页长 20，从返回的下标取得记录 ID。MongoDB 查询顺序和 HTTP 响应由 API 行为测试验收。运行 `mise exec -- chrono-harness check` 检查已提交的候选。
+在 `.chrono-harness/FILEMAP.json` 将生产源码绑定到证明根及其测试计划，在 `.chrono-harness/projects.json` 登记带 `--no-cheating` 和 `--no-external-by-default` 的 Verus 操作，并在该生产项目或脚本的测试计划中调度它。已有证明根覆盖该函数时可复用同一操作。对已提交的候选运行 `mise exec -- chrono-harness check`。交付时给出变更的生产函数、它保证的业务结果、对应的操作及实际通过的验证结果。
+
+看到 `missing a production Verus ensures contract` 时，从诊断中的文件、行号和函数名找到判断。可以在生产函数上使用 `#[cfg_attr(verus_keep_ghost, verus_spec(...))]`，也可以在 `verus! { ... }` 中直接写 `ensures`。看到 `register the production source` 时，核对该函数所在源码、证明根、Verus 操作及测试计划之间的登记关系。
+
+`rust-boundaries.json` 的 `legacy` 是启用检查时的只读快照。实质修改旧函数会使其指纹失配，修改后的业务判断必须通过 Verus 验证。只负责外部调用或表示转换的适配函数，在 `adapters` 中按源码路径和限定函数名登记，`reason` 写明外部操作或转换后调用的已验证判断，将该函数诊断中 `source sha256` 后的 64 位摘要填入 `fingerprint`。用行为测试覆盖转换及调用。例如 `api/src/discussions.rs` 的 `visibility` 将 HTTP 字符串转换为枚举，再由已验证的 `valid_thread_visibility` 判定。修改边界函数后，先核对仍由谁作决定，再更新登记。[边界登记](verification/rust-boundaries.json)
+
+列表处理函数把已排序的记录和页长传给 `api/src/pagination.rs`。`verify.pagination` 证明函数按页长保留输入前缀，仅在前缀非空且还有记录时返回末项下标。页长为零时返回空页和空游标。讨论区话题和评论传入页长 20，从返回的下标取得记录 ID。MongoDB 查询顺序和 HTTP 响应由 API 行为测试验收。
 
 服务账号授权复用已登记的 `verify.proxy-condition` 操作和 `api/src/permissions/decision.rs` 中的生产函数。证明覆盖个人管理员判定、候选与版本要求、更新一项账号记录。证明以站点已验证 NyxID 签名、防重放与委托查询结果、按同一动作和主体查询策略、以及以 MongoDB 版本条件写入为前提。HTTP 测试覆盖这些边界。
 

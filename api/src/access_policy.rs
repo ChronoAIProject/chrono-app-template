@@ -83,6 +83,30 @@ pub enum ThreadRole {
     Admin,
 }
 
+pub enum ThreadVisibility {
+    Public,
+    Private,
+    Internal,
+    Unknown,
+}
+
+#[cfg_attr(verus_keep_ghost, verus_spec(allowed => ensures
+    allowed == ((visibility is Public) || (personal && visibility is Private)
+        || (organization && visibility is Internal)),
+))]
+pub fn valid_thread_visibility(
+    personal: bool,
+    organization: bool,
+    visibility: ThreadVisibility,
+) -> bool {
+    match visibility {
+        ThreadVisibility::Public => true,
+        ThreadVisibility::Private => personal,
+        ThreadVisibility::Internal => organization,
+        ThreadVisibility::Unknown => false,
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct ThreadRights {
     pub visible: bool,

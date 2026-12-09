@@ -75,10 +75,18 @@ fn text(v: &Value, max: usize) -> Result<&str> {
         .ok_or(invalid("invalid_input"))
 }
 fn visibility<'a>(owner: &str, value: &'a str) -> Result<&'a str> {
-    if value == "public"
-        || (owner == "personal" && value == "private")
-        || (owner == "organization" && value == "internal")
-    {
+    use access_policy::ThreadVisibility;
+    let visibility = match value {
+        "public" => ThreadVisibility::Public,
+        "private" => ThreadVisibility::Private,
+        "internal" => ThreadVisibility::Internal,
+        _ => ThreadVisibility::Unknown,
+    };
+    if access_policy::valid_thread_visibility(
+        owner == "personal",
+        owner == "organization",
+        visibility,
+    ) {
         Ok(value)
     } else {
         Err(invalid("invalid_visibility"))
