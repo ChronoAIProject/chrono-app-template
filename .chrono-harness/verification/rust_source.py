@@ -75,9 +75,9 @@ def attribute_name(attribute):
     return b"".join(tokens(attribute.named_children[0]))
 
 
-def test_only(attributes):
+def verification_or_test_only(attributes):
     return any(attribute_name(a) == b"test" or
-               (attribute_name(a) == b"cfg" and [n.text for n in argument_nodes(a)] == [b"test"])
+               (attribute_name(a) == b"cfg" and [n.text for n in argument_nodes(a)] in ([b"test"], [b"verus_keep_ghost"]))
                for a in attributes)
 
 
@@ -185,7 +185,7 @@ def inspect_source(path: str, source: bytes) -> list[Function]:
     def visit(parent, scope, enclosing, offset=0):
         children = list(declaration_children(parent))
         inner = [n.named_children[0] for n in children if n.type == "inner_attribute_item"]
-        if test_only(inner):
+        if verification_or_test_only(inner):
             return
         enclosing = enclosing + inner
         boundaries = inline_boundaries(children, lines, path, offset)
@@ -198,7 +198,7 @@ def inspect_source(path: str, source: bytes) -> list[Function]:
                 continue
             attrs, pending = pending, []
             boundary = boundaries.get(child.id)
-            if test_only(attrs) or (child.type == "function_item" and ghost_function(child)):
+            if verification_or_test_only(attrs) or (child.type == "function_item" and ghost_function(child)):
                 if boundary:
                     raise ValueError(f"{path}:{offset + child.start_point.row + 1}: boundary annotation "
                                      "requires an executable production function")
@@ -237,7 +237,19 @@ def inspect_source(path: str, source: bytes) -> list[Function]:
             if child.named_child_count:
                 visit(child, child_scope, context, offset)
 
-    visit(parsed(path, source, RUST), [], [])
+    root = Parser(RUST).parse(source).root_node
+    if root.has_error:
+        def errors_in_verus_attributes(node):
+            if node.type == "attribute":
+                args = argument_nodes(node)
+                return (attribute_name(node) == b"cfg_attr" and
+                        [n.text for n in args[:3]] == [b"verus_keep_ghost", b",", b"verus_spec"])
+            children = [child for child in node.children if child.has_error]
+            return bool(children) and all(errors_in_verus_attributes(child) for child in children)
+
+        # Verus attributes may contain tokens (such as =~=) outside the Rust grammar.
+        root = parsed(path, source, VERUS if errors_in_verus_attributes(root) else RUST)
+    visit(root, [], [])
     return found
 
 

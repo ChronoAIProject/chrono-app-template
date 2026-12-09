@@ -9,6 +9,18 @@ RULE = b"pub fn next(n: u8) -> u8 { n + 1 }"
 
 
 class RustSourceTests(unittest.TestCase):
+    def test_ghost_only_witness_and_extensional_equality(self):
+        source = b"""
+            #[cfg(verus_keep_ghost)]
+            verus! { fn witness() { let proof = true; assert(proof); } }
+            #[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r@ =~= v@,))]
+            fn identity(v: Vec<u8>) -> Vec<u8> { v }
+            fn missing() -> bool { false }
+        """
+        functions = inspect_source(PATH, source)
+        self.assertEqual([(f.name, f.has_contract) for f in functions],
+                         [("identity", True), ("missing", False)])
+
     def test_reports_new_function_in_registered_root(self):
         source = CONTRACT + RULE + b"\nfn new_decision() -> bool { true }"
         digest = inspect_source(PATH, source)[1].fingerprint
