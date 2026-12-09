@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AssistantHost, z } from '@chronoai/nyx-assistant-sdk'
-import { registerPortalTools, portalContext } from './portalTools.ts'
-import type { Portal } from './portalTools.ts'
+import { registerExampleTools, exampleContext } from './examplePortalTools.ts'
+import type { ExamplePortal } from './examplePortalTools.ts'
+import { portalContext, registerPortalTools, type Portal } from './portalTools.ts'
 import { locales } from './locale.ts'
 
 const guest = { enabled: true, user: null }
@@ -11,7 +12,7 @@ function setup() {
   const calls: string[] = []
   let subject: string | null = 'alice'
   const base = { name: 'Example', permissionNamespace: 'example', layout: 'workspace', theme: 'nyx' } as const
-  const portal: Portal = {
+  const portal: ExamplePortal = {
     page: 'overview', locale: locales[0].code, base, draft: { ...base }, device: 'desktop',
     navigate(page) { portal.page = page },
     language(locale) { portal.locale = locale },
@@ -31,8 +32,8 @@ function setup() {
     signIn() { calls.push('show sign-in'); return true },
     async logout(expected) { calls.push('logout ' + expected); return guest },
   }
-  const host = new AssistantHost({ async turn() { throw Error('Unexpected service request') } }, () => portalContext(portal))
-  const release = registerPortalTools(host, z, () => portal, () => subject)
+  const host = new AssistantHost({ async turn() { throw Error('Unexpected service request') } }, () => exampleContext(portal))
+  const release = registerExampleTools(host, z, () => portal, () => subject)
   const capture = host.captureTools()
   const invoke = (name: string, args: unknown = {}) => capture.invoke(name, args, new AbortController().signal)
   return { portal, calls, invoke, release, capture, owner(value: string | null) { subject = value } }
@@ -87,4 +88,25 @@ test('account details and logout depend on the verified owner at the time of the
   owner('alice')
   assert.equal((await invoke('account_action', { action: 'sign_out' })).ok, true)
   assert.deepEqual(calls, ['show sign-in', 'logout alice'])
+})
+
+test('a portal without example pages exposes only the host navigation and account tools', async () => {
+  const common: Portal = {
+    page: 'account', locale: 'en',
+    base: { name: 'Host', permissionNamespace: 'host', layout: 'workspace', theme: 'nyx' },
+    navigate(page) { common.page = page }, language(locale) { common.locale = locale },
+    account: async () => guest, signIn: () => true, logout: async () => guest,
+  }
+  const host = new AssistantHost({ async turn() { throw Error('Unexpected service request') } }, () => portalContext(common))
+  const release = registerPortalTools(host, z, () => common, () => null)
+  const tools = host.captureTools()
+  const invoke = (name: string, args: unknown = {}) => tools.invoke(name, args, new AbortController().signal)
+  assert.deepEqual(await invoke('portal_state'), { ok: true, value: portalContext(common) })
+  assert.equal('studio' in portalContext(common), false)
+  assert.equal((await invoke('set_language', { locale: 'zh' })).ok, true)
+  assert.equal(common.locale, 'zh')
+  assert.deepEqual(await invoke('account_status'), { ok: true, value: { ...guest, signedIn: false } })
+  for (const name of ['studio_export', 'read_identity_guide']) assert.equal((await invoke(name)).ok, false)
+  release()
+  assert.equal((await invoke('account_status')).ok, false)
 })

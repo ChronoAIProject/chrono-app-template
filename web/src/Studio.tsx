@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import type { Device } from './portalTools'
+import type { Device } from './examplePortalTools'
 import {
   ArrowLeft, Check, Download, Monitor, RotateCcw, Smartphone, SquareDashed,
 } from 'lucide-react'

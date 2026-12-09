@@ -9,7 +9,7 @@ import { LanguageSwitcher } from './LanguageSwitcher'
 import { Studio } from './Studio'
 import { useAccountShell } from './useAccountShell'
 import { requestSession } from './account'
-import type { Device, Portal } from './portalTools'
+import type { Device, ExamplePortal } from './examplePortalTools'
 import { Assistant } from './Assistant'
 import { Discussions } from './DiscussionsPage'
 import { DeveloperCenter } from './DeveloperCenter'
@@ -139,7 +139,7 @@ function Application() {
     setNotice('downloaded')
   }
 
-  const portal: Portal | null = base?.assistant && draft ? {
+  const portal: ExamplePortal | null = base?.assistant && draft ? {
     page, locale, base, draft, device,
     navigate: next => flushSync(() => navigate(next)),
     language: next => flushSync(() => selectLanguage(next)),
