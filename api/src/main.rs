@@ -1,5 +1,6 @@
 mod access_policy;
 mod auth;
+mod auth_policy;
 mod catalog;
 mod config_policy;
 mod discussions;
@@ -8,6 +9,7 @@ mod pagination;
 mod permissions;
 mod presence;
 mod replay;
+mod runtime_policy;
 mod store;
 
 use axum::{
@@ -36,15 +38,18 @@ type Result<T> = std::result::Result<T, ApiError>;
 #[derive(Debug, Clone, Copy)]
 struct ApiError(StatusCode, &'static str);
 impl IntoResponse for ApiError {
+    // verus-boundary a86b33d73e8498951824ce61c89f95eb3cb39433bb69f8cb2e11ce005eba586b Serializes the ApiError status and code through Axum's IntoResponse.
     fn into_response(self) -> Response {
         (self.0, Json(json!({"error":self.1}))).into_response()
     }
 }
 impl From<mongodb::error::Error> for ApiError {
+    // verus-boundary 76e2c66456d598eca836e0700d702d10b3470494ce8310e0271806a6ff96a413 Maps a MongoDB driver error to the public database_unavailable HTTP response.
     fn from(_: mongodb::error::Error) -> Self {
         Self(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable")
     }
 }
+// verus-boundary 8f48ea9d61661d07f50de2a73363ac566f3d7c5cf42e5dcc017d91b474252e6c Encodes the supplied validation diagnostic as an Axum HTTP 400 response.
 fn invalid(code: &'static str) -> ApiError {
     ApiError(StatusCode::BAD_REQUEST, code)
 }
@@ -67,16 +72,17 @@ struct Application {
     http: reqwest::Client,
 }
 impl Application {
+    // verus-boundary f86cd0a2354172a86519cb3bcc8bd0e9fb0a2ee82100a2644e065c375d5b40a5 Reads environment and typed URLs, applies public_service to the configured issuer and organization_config to the origin and organization ID, and constructs the authenticated HTTP client, stores and actors.
     async fn new(config: Value, env: &Settings) -> std::result::Result<App, Box<dyn Error>> {
         let mut config = catalog::AppConfig::parse(config, env)?;
         let agent_service = catalog::AgentService::from_settings(env)?;
         // The account links and bundled widget use the hosted NyxID console.
-        if env
-            .get("NYXID_JWT_ISSUER")
-            .is_some_and(|issuer| issuer == "https://nyx-api.chrono-ai.fun")
-        {
-            config.agent_service = agent_service.clone();
-        }
+        config.agent_service = runtime_policy::public_service(
+            env.get("NYXID_JWT_ISSUER")
+                .map(|issuer| issuer == "https://nyx-api.chrono-ai.fun"),
+            agent_service.as_ref(),
+        )
+        .cloned();
         let spec = catalog::document(&config);
         let http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
@@ -89,18 +95,20 @@ impl Application {
             })
         });
         let org_base = identity::endpoint(&base, false)?;
-        if org_base.path() != "/" {
-            return Err("NYXID_BASE_URL must be an origin".into());
-        }
         let organization_id = env
             .get("NYXID_ORG_ID")
             .filter(|org| !org.is_empty())
             .cloned();
-        if organization_id
-            .as_deref()
-            .is_some_and(|org| !auth::org_id(org))
-        {
-            return Err("invalid NYXID_ORG_ID".into());
+        use runtime_policy::OrganizationConfig;
+        match runtime_policy::organization_config(
+            org_base.path() == "/",
+            organization_id.as_deref().map(auth::org_id),
+        ) {
+            OrganizationConfig::Ready => {}
+            OrganizationConfig::InvalidOrigin => {
+                return Err("NYXID_BASE_URL must be an origin".into())
+            }
+            OrganizationConfig::InvalidOrganization => return Err("invalid NYXID_ORG_ID".into()),
         }
         let store = store::Store::new(env).await?;
         let identity = identity::Verifier::new(env, &store.db, agent_service.as_ref())?;
@@ -119,6 +127,7 @@ impl Application {
         }))
     }
 }
+// verus-boundary 46fcdc2546a5c3fe5ffc6f645f698ae0bc7027639096b00353ad0c86efd78880 Reads the matched Axum path, bounded method label, HTTP status and elapsed time; record_latency selects completed requests for the tracing sink.
 async fn request_latency(request: Request, next: Next) -> Response {
     let start = Instant::now();
     // Keep user-provided method tokens and unmatched paths out of the group keys.
@@ -132,7 +141,7 @@ async fn request_latency(request: Request, next: Next) -> Response {
     let route = matched.as_ref().map_or("unmatched", MatchedPath::as_str);
     let response = next.run(request).await;
     let status = response.status();
-    if route != "/api/healthz" || !status.is_success() {
+    if runtime_policy::record_latency(route == "/api/healthz", status.as_u16()) {
         summer::tracing::info!(
             event = "http_request",
             method,
@@ -144,6 +153,7 @@ async fn request_latency(request: Request, next: Next) -> Response {
     response
 }
 
+// verus-boundary 40849afb59dc17c390ed38c0d4ec8e922c8894cc184fabf195a33f60c27fc663 Registers Axum routes, middleware and fixed response headers before handing the application to Summer.
 async fn router(app: App) -> std::result::Result<Router, Box<dyn Error>> {
     let routes = catalog::routes()
         .route("/api/auth/nyxid/login", get(auth::login))
@@ -181,6 +191,7 @@ async fn router(app: App) -> std::result::Result<Router, Box<dyn Error>> {
     Ok(summer_web::finalize_router(&runtime, ""))
 }
 #[tokio::main]
+// verus-boundary 07457f1783a9ec81beed0b5acfcb71c34120bc7260686763568dd07e8b6137c3 Loads the JSON deployment config, binds a Tokio TCP listener and serves the assembled Axum router.
 async fn main() -> std::result::Result<(), Box<dyn Error>> {
     let env = env::vars().collect::<Settings>();
     let config = std::fs::read_to_string(

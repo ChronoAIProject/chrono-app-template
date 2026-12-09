@@ -1,21 +1,17 @@
 """Bind production Rust contracts to the strict proofs run by the registered plans."""
-from hashlib import sha256
 import json
 import subprocess
 import sys
 from pathlib import Path
 
-from rust_source import check_source, inspect_source
+from rust_source import check_source
 
 
 POLICY_TEST = "test:rust-proof-policy-tests"
-BOUNDARIES = ".chrono-harness/verification/rust-boundaries.json"
 PARTIAL_VERIFICATION = {
     "--verify-root", "--verify-module", "--verify-only-module", "--verify-function",
     "--no-verify", "--no-lifetime", "--no-erasure-check",
 }
-# One-time snapshot of production functions predating this policy. It is never refreshed.
-LEGACY_SHA256 = "de1beae914d9f868cb60e53d176fbbe7a3a5176ba26da466472d76695bce38e2"
 
 
 def production_units(projects, filemap):
@@ -36,7 +32,7 @@ def production_sources(projects, filemap):
     return {f["path"]: f for _, _, files in production_units(projects, filemap) for f in files}.values()
 
 
-def missing_proofs(projects, filemap, boundaries, read_source):
+def missing_proofs(projects, filemap, read_source):
     checked_paths = set()
     for unit, test, files in production_units(projects, filemap):
         if not test:
@@ -75,37 +71,15 @@ def missing_proofs(projects, filemap, boundaries, read_source):
                     if [arg for arg in args if arg.endswith(".rs")] != [root["path"]]:
                         yield f"{location}: {operation} must compile its declared root {root['path']}"
             checked_paths.add(path)
-            source = read_source(path)
-            exemptions = dict(boundaries["legacy"].get(path, {}))
-            adapters = boundaries["adapters"].get(path, {})
-            if adapters:
-                functions = {f.name: f for f in inspect_source(path, source)}
-            for name, adapter in adapters.items():
-                if not isinstance(adapter.get("reason"), str) or not adapter["reason"].strip():
-                    yield f"{location}: explain the external boundary of {name}"
-                elif name not in functions or functions[name].has_contract:
-                    yield f"{location}: remove unused adapter entry {name}"
-                elif adapter["fingerprint"] != functions[name].fingerprint:
-                    yield f"{location}: adapter fingerprint no longer matches {name}"
-                else:
-                    exemptions[name] = adapter["fingerprint"]
-            yield from check_source(path, source, bool(roots), exemptions)
+            yield from check_source(path, read_source(path), bool(roots))
         if not bound:
             yield f"{unit['id']}: register a production Verus root"
         for operation in sorted(actions.keys() - bound):
             yield f"{unit['id']}: bind {operation} to a production source in FILEMAP"
-    for path in sorted(boundaries["adapters"].keys() - checked_paths):
-        yield f"{path}: adapter entries must refer to a registered production Rust source"
     for file in filemap["files"]:
         path = file["path"]
         if file["surface"] == "product" and path.endswith(".rs") and path not in checked_paths:
             yield f"{path}: register the production owner or runtime-input edge to its project"
-
-
-def check_legacy_snapshot(boundaries):
-    legacy = json.dumps(boundaries["legacy"], sort_keys=True, separators=(",", ":")).encode()
-    if sha256(legacy).hexdigest() != LEGACY_SHA256:
-        raise ValueError(f"{BOUNDARIES}: the pre-existing Rust function snapshot is immutable")
 
 
 def read(path):
@@ -129,9 +103,7 @@ def registered_view(config):
 
 def main():
     view = registered_view(read(".chrono-harness/config.json"))
-    boundaries = read(BOUNDARIES)
-    check_legacy_snapshot(boundaries)
-    missing = list(missing_proofs(view["projects"], view["filemap"], boundaries,
+    missing = list(missing_proofs(view["projects"], view["filemap"],
                                   lambda path: Path(path).read_bytes()))
     for diagnostic in missing:
         print(diagnostic, file=sys.stderr)

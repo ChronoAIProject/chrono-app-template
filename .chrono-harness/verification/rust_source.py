@@ -1,6 +1,7 @@
 """Find production functions and their Verus contracts in the Rust syntax tree."""
 from dataclasses import dataclass
 from hashlib import sha256
+import re
 
 from tree_sitter import Language, Parser
 import tree_sitter_rust
@@ -18,6 +19,7 @@ class Function:
     line: int
     has_contract: bool
     fingerprint: str
+    boundary_fingerprint: str | None
 
 
 def tokens(node):
@@ -131,16 +133,62 @@ def parsed(path, source, language, offset=0):
     return root
 
 
+def declaration_children(parent):
+    # The Verus grammar groups outer attributes with their item. Normalize both
+    # grammars to the same lexical siblings without passing markers into scopes.
+    for node in parent.named_children:
+        if node.type == "declaration_with_attrs":
+            yield from node.named_children
+        else:
+            yield node
+
+
+def inline_boundaries(children, lines, path, offset):
+    attached = {}
+    for i, node in enumerate(children):
+        if node.type != "line_comment" or not node.text[2:].lstrip().startswith(b"verus-boundary"):
+            continue
+        row, col = node.start_point
+        location = f"{path}:{offset + row + 1}"
+        marker = re.fullmatch(rb"// verus-boundary ([0-9a-f]{64}) (.+)", node.text.rstrip(b"\r"))
+        if not marker or not marker[2].decode().strip():
+            raise ValueError(f"{location}: expected // verus-boundary <sha256> <reason>")
+        if lines[offset + row][:col].strip():
+            raise ValueError(f"{location}: put the boundary annotation on its own line")
+        last_row = row
+        function = None
+        for index in range(i + 1, len(children)):
+            item = children[index]
+            if item.start_point.row > last_row + 1:
+                break
+            # An outer Rust doc comment is an attribute of the following item.
+            if item.type == "attribute_item" or any(
+                    c.type == "outer_doc_comment_marker" for c in item.named_children):
+                last_row = item.end_point.row - int(item.end_point.column == 0)
+                continue
+            if item.type == "function_item":
+                function = item
+            elif item.type == "line_comment" and item.text[2:].lstrip().startswith(b"verus-boundary"):
+                raise ValueError(f"{location}: duplicate boundary annotation")
+            break
+        if function is None:
+            raise ValueError(f"{location}: boundary annotation must immediately precede a production function")
+        attached[function.id] = marker[1].decode()
+    return attached
+
+
 def inspect_source(path: str, source: bytes) -> list[Function]:
     found = []
     names = set()
+    lines = source.split(b"\n")
 
     def visit(parent, scope, enclosing, offset=0):
-        children = parent.named_children
+        children = list(declaration_children(parent))
         inner = [n.named_children[0] for n in children if n.type == "inner_attribute_item"]
         if test_only(inner):
             return
         enclosing = enclosing + inner
+        boundaries = inline_boundaries(children, lines, path, offset)
         pending = []
         for child in children:
             if child.type in COMMENTS or child.type == "inner_attribute_item":
@@ -149,22 +197,24 @@ def inspect_source(path: str, source: bytes) -> list[Function]:
                 pending.append(child.named_children[0])
                 continue
             attrs, pending = pending, []
-            if test_only(attrs):
+            boundary = boundaries.get(child.id)
+            if test_only(attrs) or (child.type == "function_item" and ghost_function(child)):
+                if boundary:
+                    raise ValueError(f"{path}:{offset + child.start_point.row + 1}: boundary annotation "
+                                     "requires an executable production function")
                 continue
             context = enclosing + attrs
             name = scope_name(child)
             child_scope = [*scope, name] if name is not None else scope
             line = offset + child.start_point.row + 1
             if child.type == "function_item":
-                if ghost_function(child):
-                    continue
                 qualified = "::".join(child_scope)
                 if qualified in names:
                     raise ValueError(f"{path}:{line}: ambiguous production function {qualified}")
                 names.add(qualified)
                 postcondition = native_ensures(child) or any(map(has_ensures, attrs))
                 covered = postcondition and not any(map(can_exclude, context))
-                found.append(Function(qualified, line, covered, fingerprint([*context, child])))
+                found.append(Function(qualified, line, covered, fingerprint([*context, child]), boundary))
             if child.type == "macro_invocation":
                 macro = child.child_by_field_name("macro").text.split(b"::")[-1]
                 if macro == b"verus":
@@ -191,7 +241,7 @@ def inspect_source(path: str, source: bytes) -> list[Function]:
     return found
 
 
-def check_source(path: str, source: bytes, verified: bool, exceptions: dict[str, str]) -> list[str]:
+def check_source(path: str, source: bytes, verified: bool) -> list[str]:
     try:
         functions = inspect_source(path, source)
     except ValueError as error:
@@ -199,10 +249,17 @@ def check_source(path: str, source: bytes, verified: bool, exceptions: dict[str,
     errors = []
     for function in functions:
         if function.has_contract:
+            if function.boundary_fingerprint:
+                errors.append(f"{path}:{function.line}: {function.name}: already has a Verus contract; "
+                              "remove the boundary annotation")
             if not verified:
                 errors.append(f"{path}:{function.line}: {function.name}: register the production "
                               "source with its scheduled Verus operation")
-        elif function.fingerprint != exceptions.get(function.name):
+        elif function.boundary_fingerprint:
+            if function.fingerprint != function.boundary_fingerprint:
+                errors.append(f"{path}:{function.line}: {function.name}: boundary fingerprint no longer matches "
+                              f"(source sha256: {function.fingerprint})")
+        else:
             errors.append(f"{path}:{function.line}: {function.name}: missing a production Verus ensures contract "
                           f"(source sha256: {function.fingerprint})")
     return errors
