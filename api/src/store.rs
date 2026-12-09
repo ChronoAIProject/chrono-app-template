@@ -23,10 +23,10 @@ impl Store {
         opts.max_pool_size = Some(8);
         opts.max_idle_time = Some(Duration::from_secs(60));
         let client = Client::with_options(opts)?;
-        let db = env
+        let configured = env
             .get("MONGODB_DATABASE")
-            .map(|name| client.database(name))
-            .or_else(|| client.default_database())
+            .map(|name| client.database(name));
+        let db = crate::runtime_policy::configured_database(configured, client.default_database())
             .unwrap_or_else(|| client.database("chrono_app"));
         Ok(Self {
             db,

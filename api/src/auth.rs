@@ -1,6 +1,8 @@
 pub mod service_setup;
 
 use super::*;
+pub(crate) use crate::auth_policy::org_id;
+use crate::auth_policy::{self as policy, valid_state};
 use crate::identity::{endpoint, now, one, Keys, BAD};
 use axum::{
     extract::Query,
@@ -28,6 +30,7 @@ const ORG_DOWN: ApiError = ApiError(StatusCode::SERVICE_UNAVAILABLE, "organizati
 pub struct Browser {
     pub discovery: Url,
     origin: String,
+    cookie_flags: policy::CookieFlags,
     client: String,
     secret: String,
     key: aead::LessSafeKey,
@@ -65,14 +68,18 @@ fn secret() -> String {
 fn account_locale(lang: Option<&str>) -> String {
     let registry: Value =
         serde_json::from_str(include_str!("../../locales.json")).expect("locale registry");
-    lang.filter(|l| {
+    let registered = lang.is_some_and(|l| {
         registry["locales"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|v| v["code"] == *l)
-    })
-    .unwrap_or(registry["defaultLocale"].as_str().unwrap())
+            .any(|v| v["code"] == l)
+    });
+    policy::account_language(
+        lang,
+        registered,
+        registry["defaultLocale"].as_str().unwrap(),
+    )
     .to_owned()
 }
 fn account(lang: Option<&str>, status: Option<&str>) -> String {
@@ -113,6 +120,7 @@ impl Browser {
         let key = aead::UnboundKey::new(&aead::AES_256_GCM, &key)
             .map_err(|_| "invalid encryption key length")?;
         Ok(Some(Self {
+            cookie_flags: policy::cookie_flags(origin.scheme() == "https"),
             origin: origin.origin().ascii_serialization(),
             client: field("NYXID_OAUTH_CLIENT_ID")?,
             secret: field("NYXID_OAUTH_CLIENT_SECRET")?,
@@ -169,7 +177,7 @@ impl Browser {
     }
     fn open<T: serde::de::DeserializeOwned>(&self, purpose: &str, value: &str) -> Option<T> {
         let mut bytes = B64.decode(value).ok()?;
-        if bytes.len() < 28 {
+        if !policy::sealed_cookie(bytes.len()) {
             return None;
         }
         let (nonce, body) = bytes.split_at_mut(12);
@@ -182,24 +190,13 @@ impl Browser {
             )
             .ok()?;
         let (exp, data): (u64, T) = serde_json::from_slice(plain).ok()?;
-        (exp > now()).then_some(data)
-    }
-    fn prefix(&self) -> &str {
-        if self.origin.starts_with("https://") {
-            "__Host-chrono-"
-        } else {
-            "chrono-"
-        }
+        policy::unexpired(exp, now()).then_some(data)
     }
     fn cookie(&self, purpose: &str, value: &str, age: u64) -> String {
-        let secure = if self.origin.starts_with("https://") {
-            "; Secure"
-        } else {
-            ""
-        };
+        let secure = self.cookie_flags.secure;
         format!(
             "{}{purpose}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={age}{secure}",
-            self.prefix()
+            self.cookie_flags.prefix
         )
     }
     fn cookies<'a>(&self, h: &'a HeaderMap) -> impl Iterator<Item = (&'a str, &'a str)> {
@@ -210,10 +207,10 @@ impl Browser {
             .filter_map(|p| p.trim().split_once('='))
     }
     fn read<T: serde::de::DeserializeOwned>(&self, h: &HeaderMap, purpose: &str) -> Option<T> {
-        let key = format!("{}{purpose}", self.prefix());
+        let key = format!("{}{purpose}", self.cookie_flags.prefix);
         let mut matches = self.cookies(h).filter(|(k, _)| *k == key);
         let (_, value) = matches.next()?;
-        if matches.next().is_some() || value.len() > 4096 {
+        if !policy::readable_cookie(matches.next().is_some(), value.len()) {
             return None;
         }
         self.open(purpose, value)
@@ -228,18 +225,13 @@ impl Browser {
         format!("{}/api/auth/nyxid/callback", self.origin)
     }
     fn flows(&self, h: &HeaderMap) -> Vec<String> {
-        let prefix = format!("{}flow-", self.prefix());
+        let prefix = format!("{}flow-", self.cookie_flags.prefix);
         self.cookies(h)
             .filter_map(|(k, _)| k.strip_prefix(&prefix))
             .filter(|s| valid_state(s))
             .map(|s| format!("flow-{s}"))
             .collect()
     }
-}
-fn valid_state(s: &str) -> bool {
-    s.len() == 43
-        && s.bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
 }
 pub(crate) const AUTHORIZE_PATH: &str = "/api/auth/nyxid/authorize";
 
@@ -284,12 +276,12 @@ pub async fn authorize(
     let mut r = redirect(url.as_str());
     let purpose = format!("flow-{state}");
     let flows = b.flows(&h);
-    for f in flows.iter().take(flows.len().saturating_sub(3)) {
+    for f in flows.iter().take(policy::flows_to_clear(flows.len())) {
         cookie(&mut r, b.cookie(f, "", 0));
     }
     let flow = b.seal(
         &purpose,
-        (nonce, verifier, lang.filter(|l| l.len() < 24)),
+        (nonce, verifier, policy::flow_language(lang)),
         now() + 600,
     );
     cookie(&mut r, b.cookie(&purpose, &flow, 600));
@@ -333,7 +325,10 @@ async fn exchange(
         .json()
         .await
         .map_err(|_| BAD)?;
-    if !tok.token_type.eq_ignore_ascii_case("bearer") || tok.access_token.is_empty() {
+    if !policy::exchange_token(
+        tok.token_type.eq_ignore_ascii_case("bearer"),
+        tok.access_token.len(),
+    ) {
         return Err(BAD);
     }
     let c = b
@@ -349,7 +344,7 @@ async fn exchange(
         .await?;
     let sub = c["sub"]
         .as_str()
-        .filter(|s| !s.is_empty() && s.len() <= 255)
+        .filter(|s| policy::login_subject(s.len()))
         .ok_or(BAD)?;
     if !access_policy::login_claims(
         c["nonce"] == nonce,
@@ -368,15 +363,17 @@ async fn exchange(
     }
     let now = now();
     let until = access_policy::session_end(c["exp"].as_u64().ok_or(BAD)?, now);
-    if until <= now {
+    if !policy::unexpired(until, now) {
         return Err(BAD);
     }
     let user = User {
         subject: sub.into(),
-        name: c["name"].as_str().map(|s| s.chars().take(120).collect()),
+        name: c["name"]
+            .as_str()
+            .map(|s| policy::display_chars(s).into_iter().collect()),
     };
     let id = secret();
-    let exp = until.min(now.saturating_add(tok.expires_in.unwrap_or(3600)));
+    let exp = policy::grant_expiry(until, now, tok.expires_in);
     let cipher = b.seal(&format!("grant:{sub}:{id}"), tok.access_token, exp);
     let grant=async{a.store.grants().await?.insert_one(doc!{"_id":&id,"subject":sub,"ciphertext":cipher,"expiresAt":DateTime::from_millis(exp as i64 *1000)}).await?;Ok::<_,ApiError>(id)}.await.ok();
     Ok(b.cookie(
@@ -402,8 +399,9 @@ pub async fn callback(
         return redirect(&account(None, Some("failed")));
     };
     let lang = lang.as_deref();
-    let mut r = match (q.get("error"), q.get("code")) {
-        (None, Some(code)) => {
+    let code = q.get("code");
+    let mut r = match policy::login_reply(q.get("error").map(|e| e == "access_denied"), code) {
+        policy::LoginReply::Exchange(code) => {
             match exchange(
                 &a,
                 b,
@@ -422,8 +420,8 @@ pub async fn callback(
                 Err(_) => redirect(&account(lang, Some("failed"))),
             }
         }
-        (Some(e), _) if e == "access_denied" => redirect(&account(lang, Some("cancelled"))),
-        _ => redirect(&account(lang, Some("failed"))),
+        policy::LoginReply::Cancelled => redirect(&account(lang, Some("cancelled"))),
+        policy::LoginReply::Failed => redirect(&account(lang, Some("failed"))),
     };
     cookie(&mut r, b.cookie(&purpose, "", 0));
     r
@@ -511,10 +509,7 @@ enum ProxyCredential {
 }
 
 fn valid_token(value: &str) -> Result<&str> {
-    if value.is_empty()
-        || value.len() > 16384
-        || !value.bytes().all(|c| c.is_ascii_graphic() && c != b',')
-    {
+    if !policy::valid_text(policy::Text::Bearer, value.as_bytes()) {
         return Err(BAD);
     }
     Ok(value)
@@ -603,65 +598,74 @@ pub async fn action_actor(
     action: Option<&permissions::Action>,
 ) -> Result<Option<Actor>> {
     let registered = action.filter(|action| a.actions.iter().any(|entry| entry.id == action.id));
-    if let Some(action) = registered {
-        if h.contains_key("authorization")
-            && !h.contains_key("x-nyxid-identity-token")
-            && !h.contains_key(DELEGATION_HEADER)
-        {
+    let channel = policy::channel(
+        registered.is_some(),
+        h.contains_key("authorization"),
+        h.contains_key("x-nyxid-identity-token"),
+        h.contains_key(DELEGATION_HEADER),
+    );
+    let write = method != Method::GET;
+    let actor = match channel {
+        policy::Channel::Service => {
             expected(a, h, None, true)?;
             let token = forwarded_bearer(h)?.ok_or(BAD)?;
+            let action = registered.ok_or(BAD)?;
             return service_account_actor(a, token, &action.scope(a))
                 .await
                 .map(Some);
         }
-    }
-    let write = method != Method::GET;
-    let actor = if h.contains_key("x-nyxid-identity-token")
-        || h.contains_key("authorization")
-        || h.contains_key(DELEGATION_HEADER)
-    {
-        if !h.contains_key("x-nyxid-identity-token") {
-            return Err(BAD);
+        policy::Channel::Invalid => return Err(BAD),
+        policy::Channel::Proxy => {
+            let c = a.identity.verify(&a.http, h).await?;
+            let delete_scope = policy::proxy_delete(
+                method == Method::DELETE,
+                registered.is_some(),
+                h.contains_key(DELEGATION_HEADER) || h.contains_key("authorization"),
+            );
+            if matches!(delete_scope, policy::DeleteScope::BrowserOnly) {
+                return Err(ApiError(StatusCode::FORBIDDEN, "browser_write_required"));
+            }
+            let token = if let Some(value) = one(h, DELEGATION_HEADER)? {
+                Some(ProxyCredential::Delegated(valid_token(value)?.to_owned()))
+            } else {
+                forwarded_bearer(h)?.map(|value| ProxyCredential::Bearer(value.to_owned()))
+            };
+            if matches!(delete_scope, policy::DeleteScope::MissingCredential) {
+                return Err(DENIED);
+            }
+            Some(Actor {
+                user: User {
+                    subject: c["sub"].as_str().unwrap().into(),
+                    name: c["name"]
+                        .as_str()
+                        .map(|s| policy::display_chars(s).into_iter().collect()),
+                },
+                kind: "proxy",
+                permission_claims: Some(c),
+                token,
+                grant: None,
+            })
         }
-        let c = a.identity.verify(&a.http, h).await?;
-        if method == Method::DELETE && registered.is_none() {
-            return Err(ApiError(StatusCode::FORBIDDEN, "browser_write_required"));
+        policy::Channel::Browser => {
+            if let Some((b, s)) = a
+                .browser
+                .as_ref()
+                .and_then(|b| b.read::<Session>(h, "session").map(|s| (b, s)))
+            {
+                if write {
+                    b.origin(h)?
+                }
+                Some(Actor {
+                    user: s.user,
+                    kind: "browser",
+                    permission_claims: None,
+                    token: None,
+                    grant: s.grant,
+                })
+            } else {
+                None
+            }
         }
-        let token = if let Some(value) = one(h, DELEGATION_HEADER)? {
-            Some(ProxyCredential::Delegated(valid_token(value)?.to_owned()))
-        } else {
-            forwarded_bearer(h)?.map(|value| ProxyCredential::Bearer(value.to_owned()))
-        };
-        if method == Method::DELETE && token.is_none() {
-            return Err(DENIED);
-        }
-        Some(Actor {
-            user: User {
-                subject: c["sub"].as_str().unwrap().into(),
-                name: c["name"].as_str().map(|s| s.chars().take(120).collect()),
-            },
-            kind: "proxy",
-            permission_claims: Some(c),
-            token,
-            grant: None,
-        })
-    } else if let Some((b, s)) = a
-        .browser
-        .as_ref()
-        .and_then(|b| b.read::<Session>(h, "session").map(|s| (b, s)))
-    {
-        if write {
-            b.origin(h)?
-        }
-        Some(Actor {
-            user: s.user,
-            kind: "browser",
-            permission_claims: None,
-            token: None,
-            grant: s.grant,
-        })
-    } else {
-        None
     };
     expected(
         a,
@@ -669,7 +673,7 @@ pub async fn action_actor(
         actor.as_ref().map(|u| u.user.subject.as_str()),
         actor.as_ref().is_some_and(|u| u.kind == "proxy"),
     )?;
-    if write && actor.is_none() {
+    if policy::needs_login(write, actor.is_some()) {
         return Err(LOGIN);
     }
     Ok(actor)
@@ -682,11 +686,11 @@ async fn read_org(a: &App, path: &str, token: &str, membership: bool) -> Result<
         .send()
         .await
         .map_err(|_| ORG_DOWN)?;
-    match reply.status().as_u16() {
-        401 => Err(ORG_LOGIN),
-        403 | 404 if membership => Ok(Value::Null),
-        200 => reply.json().await.map_err(|_| ORG_DOWN),
-        _ => Err(ORG_DOWN),
+    match policy::org_reply(reply.status().as_u16(), membership) {
+        policy::OrgReply::SignIn => Err(ORG_LOGIN),
+        policy::OrgReply::NoMembership => Ok(Value::Null),
+        policy::OrgReply::Read => reply.json().await.map_err(|_| ORG_DOWN),
+        policy::OrgReply::Unavailable => Err(ORG_DOWN),
     }
 }
 async fn verify_userinfo(a: &App, user: &User, token: &str) -> Result<Value> {
@@ -741,9 +745,10 @@ pub(crate) async fn grant_administrator<'a>(
         .filter(|id| permissions::service_account_id(id))
         .ok_or(DENIED)?;
     let provider = browser.provider(&a.http).await?;
-    if a.org_base.origin() != provider.token_endpoint.origin()
-        || assertion["iss"] != provider.issuer
-    {
+    if !policy::grant_provider(
+        a.org_base.origin() == provider.token_endpoint.origin(),
+        assertion["iss"] == provider.issuer,
+    ) {
         return Err(ORG_DOWN);
     }
     let claims = browser
@@ -757,12 +762,15 @@ pub(crate) async fn grant_administrator<'a>(
             false,
         )
         .await?;
-    let trusted_delegation = claims["sub"] == subject
-        && claims["token_type"] == "access"
-        && claims["delegated"] == true
-        && claims["scope"] == "account:read"
-        && claims["delegation_origin"] == "service"
-        && claims["exp"].as_u64().is_some_and(|exp| exp > now());
+    let trusted_delegation = policy::delegation(
+        claims["sub"] == subject,
+        claims["token_type"] == "access",
+        claims["delegated"] == true,
+        claims["scope"] == "account:read",
+        claims["delegation_origin"] == "service",
+        claims["exp"].as_u64(),
+        now(),
+    );
     if !trusted_delegation {
         return Err(DENIED);
     }
@@ -793,10 +801,12 @@ pub(crate) async fn grant_administrator<'a>(
 
 impl Actor {
     pub fn organization_principal<'a>(&'a self, role: &'a str) -> permissions::Principal<'a> {
-        match self.kind {
-            "browser" => permissions::Principal::OrganizationRole(role),
-            "proxy" => permissions::Principal::AgentRole(role),
-            _ => permissions::Principal::ServiceAccount(&self.user.subject),
+        match policy::principal(self.kind == "browser", self.kind == "proxy") {
+            policy::Principal::Organization => permissions::Principal::OrganizationRole(role),
+            policy::Principal::Agent => permissions::Principal::AgentRole(role),
+            policy::Principal::Service => {
+                permissions::Principal::ServiceAccount(&self.user.subject)
+            }
         }
     }
 
@@ -814,10 +824,12 @@ impl Actor {
             true,
         )
         .await?;
-        Ok(account["id"] == subject
-            && account["owner_id"] == org
-            && account["purpose"] == "general"
-            && account["is_active"] == true)
+        Ok(policy::service_owner(
+            account["id"] == subject,
+            account["owner_id"] == org,
+            account["purpose"] == "general",
+            account["is_active"] == true,
+        ))
     }
 
     pub(crate) async fn verified_account_registration_issuer(a: &App) -> Result<&str> {
@@ -827,10 +839,11 @@ impl Actor {
             .ok_or(ORG_DOWN)?
             .provider(&a.http)
             .await?;
-        if a.org_base.origin() != provider.token_endpoint.origin() {
-            return Err(ORG_DOWN);
-        }
-        Ok(&provider.issuer)
+        policy::registration_issuer(
+            &provider.issuer,
+            a.org_base.origin() == provider.token_endpoint.origin(),
+        )
+        .ok_or(ORG_DOWN)
     }
 
     async fn browser_grant(&self, a: &App) -> Result<String> {
@@ -861,12 +874,14 @@ impl Actor {
         let provider = browser.provider(&a.http).await?;
         let token = self.browser_grant(a).await?;
         let data = introspect(a, browser, provider, &token).await?;
-        if data["active"] != true
-            || data["sub"] != self.user.subject
-            || data["iss"] != provider.issuer
-            || data["token_type"] != "access"
-            || data["exp"].as_u64().is_none_or(|exp| exp <= now())
-        {
+        if !policy::introspected(
+            data["active"] == true,
+            data["sub"] == self.user.subject,
+            data["iss"] == provider.issuer,
+            data["token_type"] == "access",
+            data["exp"].as_u64(),
+            now(),
+        ) {
             return Err(ORG_DOWN);
         }
         Ok(data)
@@ -875,7 +890,10 @@ impl Actor {
     async fn verified_token(&self, a: &App) -> Result<String> {
         if let Some(ProxyCredential::Delegated(token)) = &self.token {
             let account = read_org(a, "/api/v1/users/me/authorization", token, true).await?;
-            if account["id"] != self.user.subject || account["is_active"] != true {
+            if !policy::delegated_profile(
+                account["id"] == self.user.subject,
+                account["is_active"] == true,
+            ) {
                 return Err(BAD);
             }
             return Ok(token.clone());
@@ -912,7 +930,11 @@ impl Actor {
         if !org_id(id) {
             return Ok(None);
         }
-        if self.kind == "proxy" && self.token.is_none() && self.user.subject == id {
+        if policy::signed_viewer(
+            self.kind == "proxy",
+            self.token.is_some(),
+            self.user.subject == id,
+        ) {
             // A matching signed subject proves access to its organization’s reads.
             // Grant organizational write roles only from a live membership response.
             return Ok(Some("viewer".into()));
@@ -933,17 +955,10 @@ impl Actor {
         Ok(Some(role(&row)?.into()))
     }
 }
-pub(crate) fn org_id(id: &str) -> bool {
-    id.len() <= 128
-        && id.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
-        && id
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
-}
 fn role(row: &Value) -> Result<&str> {
     row["your_role"]
         .as_str()
-        .filter(|r| matches!(*r, "admin" | "member" | "viewer"))
+        .filter(|r| policy::known_role(*r == "admin", *r == "member", *r == "viewer"))
         .ok_or(ORG_DOWN)
 }
 

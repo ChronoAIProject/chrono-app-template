@@ -35,13 +35,8 @@ impl AgentService {
         let primary = env.get("NYXID_SERVICE_ID");
         let slug = env.get("NYXID_CATALOG_SLUG");
         let catalog_id = env.get("NYXID_CATALOG_SERVICE_ID");
-        let valid_slug = slug.is_some_and(|slug| {
-            (1..=128).contains(&slug.len())
-                && !slug.starts_with('-')
-                && slug
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        });
+        let valid_slug =
+            slug.is_some_and(|slug| config_policy::valid_identifier(slug.as_bytes(), false));
         use config_policy::Service;
         match config_policy::service(
             primary.is_some(),
@@ -95,12 +90,7 @@ impl AppConfig {
         }
         config.name = config.name.trim().into();
         let namespace = config.permission_namespace.as_bytes();
-        if !matches!(namespace.first(), Some(b'a'..=b'z'))
-            || namespace.len() > 64
-            || !namespace
-                .iter()
-                .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'-'))
-        {
+        if !config_policy::valid_identifier(namespace, true) {
             return Err("invalid app.config.json permissionNamespace".into());
         }
         let enabled = env
@@ -173,12 +163,13 @@ pub fn document(config: &AppConfig) -> Value {
 // OpenAPI security alternatives are OR-ed. Schemes within an alternative are AND-ed.
 fn nyxid_security(requirement: &Value) -> bool {
     requirement.as_object().is_some_and(|schemes| {
-        schemes.is_empty()
-            || (schemes.len() == 1
-                && schemes
-                    .get("NyxIDProxy")
-                    .and_then(Value::as_array)
-                    .is_some_and(Vec::is_empty))
+        config_policy::nyxid_security_alternative(
+            schemes.len(),
+            schemes
+                .get("NyxIDProxy")
+                .and_then(Value::as_array)
+                .is_some_and(Vec::is_empty),
+        )
     })
 }
 
@@ -204,7 +195,7 @@ fn nyxid_document(mut spec: Value) -> Value {
                     .filter(|rule| nyxid_security(rule))
                     .cloned()
                     .collect();
-                if !alternatives.is_empty() && allowed.is_empty() {
+                if !config_policy::discoverable_operation(alternatives.len(), allowed.len()) {
                     return false;
                 }
                 operation["security"] = Value::Array(allowed);

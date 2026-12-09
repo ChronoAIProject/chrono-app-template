@@ -1,5 +1,6 @@
 mod access_policy;
 mod auth;
+mod auth_policy;
 mod catalog;
 mod config_policy;
 mod discussions;
@@ -8,6 +9,7 @@ mod pagination;
 mod permissions;
 mod presence;
 mod replay;
+mod runtime_policy;
 mod store;
 
 use axum::{
@@ -71,12 +73,12 @@ impl Application {
         let mut config = catalog::AppConfig::parse(config, env)?;
         let agent_service = catalog::AgentService::from_settings(env)?;
         // The account links and bundled widget use the hosted NyxID console.
-        if env
-            .get("NYXID_JWT_ISSUER")
-            .is_some_and(|issuer| issuer == "https://nyx-api.chrono-ai.fun")
-        {
-            config.agent_service = agent_service.clone();
-        }
+        config.agent_service = runtime_policy::public_service(
+            env.get("NYXID_JWT_ISSUER")
+                .map(|issuer| issuer == "https://nyx-api.chrono-ai.fun"),
+            agent_service.as_ref(),
+        )
+        .cloned();
         let spec = catalog::document(&config);
         let http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
@@ -89,18 +91,20 @@ impl Application {
             })
         });
         let org_base = identity::endpoint(&base, false)?;
-        if org_base.path() != "/" {
-            return Err("NYXID_BASE_URL must be an origin".into());
-        }
         let organization_id = env
             .get("NYXID_ORG_ID")
             .filter(|org| !org.is_empty())
             .cloned();
-        if organization_id
-            .as_deref()
-            .is_some_and(|org| !auth::org_id(org))
-        {
-            return Err("invalid NYXID_ORG_ID".into());
+        use runtime_policy::OrganizationConfig;
+        match runtime_policy::organization_config(
+            org_base.path() == "/",
+            organization_id.as_deref().map(auth::org_id),
+        ) {
+            OrganizationConfig::Ready => {}
+            OrganizationConfig::InvalidOrigin => {
+                return Err("NYXID_BASE_URL must be an origin".into())
+            }
+            OrganizationConfig::InvalidOrganization => return Err("invalid NYXID_ORG_ID".into()),
         }
         let store = store::Store::new(env).await?;
         let identity = identity::Verifier::new(env, &store.db, agent_service.as_ref())?;
@@ -132,7 +136,7 @@ async fn request_latency(request: Request, next: Next) -> Response {
     let route = matched.as_ref().map_or("unmatched", MatchedPath::as_str);
     let response = next.run(request).await;
     let status = response.status();
-    if route != "/api/healthz" || !status.is_success() {
+    if runtime_policy::record_latency(route == "/api/healthz", status.as_u16()) {
         summer::tracing::info!(
             event = "http_request",
             method,

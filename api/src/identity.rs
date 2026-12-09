@@ -1,4 +1,5 @@
 use super::*;
+use crate::auth_policy as policy;
 use crate::replay::ReplayGuard;
 use jsonwebtoken::{decode, decode_header, jwk::JwkSet, Algorithm, DecodingKey, Validation};
 use kameo::actor::ActorRef;
@@ -13,13 +14,15 @@ pub fn now() -> u64 {
 pub fn endpoint(raw: &str, local: bool) -> std::result::Result<Url, Box<dyn Error>> {
     let u = Url::parse(raw)?;
     let loopback = matches!(u.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
-    if (u.scheme() != "https" && !(local && loopback && u.scheme() == "http"))
-        || !u.username().is_empty()
-        || u.password().is_some()
-        || u.query().is_some()
-        || u.fragment().is_some()
-        || raw.trim() != raw
-    {
+    if !policy::trusted_endpoint(
+        u.scheme() == "https",
+        u.scheme() == "http",
+        local,
+        loopback,
+        !u.username().is_empty() || u.password().is_some(),
+        (u.query().is_some(), u.fragment().is_some()),
+        raw.trim() == raw,
+    ) {
         return Err("invalid trusted endpoint".into());
     }
     Ok(u)
@@ -27,13 +30,16 @@ pub fn endpoint(raw: &str, local: bool) -> std::result::Result<Url, Box<dyn Erro
 pub fn one<'a>(h: &'a HeaderMap, k: &str) -> Result<Option<&'a str>> {
     let mut values = h.get_all(k).iter();
     let first = values.next();
-    if values.next().is_some() {
-        return Err(BAD);
-    }
-    first.map(|v| v.to_str().map_err(|_| BAD)).transpose()
+    policy::optional_header(first, values.next().is_some())
+        .ok_or(BAD)?
+        .map(|v| v.to_str().map_err(|_| BAD))
+        .transpose()
 }
 pub fn ident(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 256 && !s.chars().any(|c| c.is_control() || c.is_whitespace())
+    policy::identifier(
+        s.len(),
+        s.chars().any(|c| c.is_control() || c.is_whitespace()),
+    )
 }
 pub struct Keys(Mutex<Option<(Instant, JwkSet)>>);
 impl Keys {
@@ -50,18 +56,21 @@ impl Keys {
         proxy: bool,
     ) -> Result<Value> {
         let header = decode_header(token).map_err(|_| BAD)?;
-        if header.alg != Algorithm::RS256 || (proxy && header.typ.as_deref() != Some("JWT")) {
-            return Err(BAD);
-        }
         let kid = header.kid.as_deref();
-        if kid.is_some_and(|k| !ident(k)) || (proxy && kid.is_none()) {
+        if !policy::jwt_header(
+            header.alg == Algorithm::RS256,
+            proxy,
+            header.typ.as_deref() == Some("JWT"),
+            kid.map(ident),
+        ) {
             return Err(BAD);
         }
         let mut cache = self.0.lock().await;
         if cache.as_ref().is_none_or(|(at, set)| {
-            at.elapsed() >= Duration::from_secs(300)
-                || (kid.is_some_and(|k| set.find(k).is_none())
-                    && at.elapsed() >= Duration::from_secs(5))
+            policy::refresh_jwks(
+                at.elapsed().as_secs(),
+                kid.is_some_and(|k| set.find(k).is_none()),
+            )
         }) {
             let set = http
                 .get(uri.clone())
@@ -77,14 +86,16 @@ impl Keys {
         }
         let keys = &cache.as_ref().unwrap().1.keys;
         let mut matching = keys.iter().filter(|k| {
-            kid.is_none_or(|v| k.common.key_id.as_deref() == Some(v))
-                && k.common
+            policy::matching_key(
+                kid.map(|v| k.common.key_id.as_deref() == Some(v)),
+                k.common
                     .public_key_use
                     .as_ref()
-                    .is_none_or(|usage| *usage == jsonwebtoken::jwk::PublicKeyUse::Signature)
-                && k.common
+                    .map(|usage| *usage == jsonwebtoken::jwk::PublicKeyUse::Signature),
+                k.common
                     .key_algorithm
-                    .is_none_or(|a| a == jsonwebtoken::jwk::KeyAlgorithm::RS256)
+                    .map(|a| a == jsonwebtoken::jwk::KeyAlgorithm::RS256),
+            )
         });
         let key = DecodingKey::from_jwk(matching.next().ok_or(BAD)?).map_err(|_| BAD)?;
         if matching.next().is_some() {
@@ -183,7 +194,7 @@ impl Verifier {
             "identity_not_configured",
         ))?;
         let token = one(h, "x-nyxid-identity-token")?
-            .filter(|v| v.len() <= 16384)
+            .filter(|v| policy::identity_token(v.len()))
             .ok_or(BAD)?;
         let c = self
             .keys
@@ -199,13 +210,14 @@ impl Verifier {
         let iat = c["iat"].as_u64().ok_or(BAD)?;
         let exp = c["exp"].as_u64().ok_or(BAD)?;
         let now = now();
-        if c["aud"] != proxy.audience
-            || c.get("token_type").is_some()
-            || !c["sub"].as_str().is_some_and(ident)
-            || !access_policy::assertion_time(iat, exp, now)
-            || c.get("nbf")
-                .is_some_and(|n| n.as_u64().is_none_or(|n| n >= exp))
-        {
+        if !policy::assertion(
+            c["aud"] == proxy.audience,
+            c.get("token_type").is_some(),
+            c["sub"].as_str().is_some_and(ident),
+            access_policy::assertion_time(iat, exp, now),
+            c.get("nbf").map(|v| v.as_u64()),
+            exp,
+        ) {
             return Err(BAD);
         }
         let id = c["jti"].as_str().filter(|v| ident(v)).ok_or(BAD)?;

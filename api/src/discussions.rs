@@ -33,7 +33,7 @@ pub fn routes() -> Router<App> {
         .layer(axum::extract::DefaultBodyLimit::max(128 * 1024))
 }
 fn id(value: &str) -> Result<ObjectId> {
-    if value.bytes().any(|b| b.is_ascii_uppercase()) {
+    if !access_policy::canonical_discussion_id(value.as_bytes()) {
         return Err(MISSING);
     }
     ObjectId::parse_str(value).map_err(|_| MISSING)
@@ -65,11 +65,12 @@ fn input(h: &HeaderMap, data: &Bytes, allowed: &[&str]) -> Result<Value> {
 fn text(v: &Value, max: usize) -> Result<&str> {
     v.as_str()
         .filter(|s| {
-            !s.trim().is_empty()
-                && s.chars().count() <= max
-                && !s
-                    .chars()
-                    .any(|c| c.is_ascii_control() && !matches!(c, '\n' | '\r' | '\t'))
+            access_policy::discussion_text(
+                s.as_bytes(),
+                s.chars().count(),
+                !s.trim().is_empty(),
+                max,
+            )
         })
         .map(str::trim)
         .ok_or(invalid("invalid_input"))
@@ -128,13 +129,11 @@ async fn access(a: &App, who: Option<&Actor>, row: &Document) -> Result<Access> 
     let personal = field(row, "ownerType")? == "personal";
     let owner = field(row, "ownerId")?;
     let public = field(row, "visibility")? == "public";
-    let role = if !personal {
-        match role(a, who, owner).await {
-            Err(_) if public => None,
-            other => other?,
-        }
-    } else {
-        None
+    use access_policy::RoleLookup;
+    let role = match access_policy::thread_role_lookup(personal, public) {
+        RoleLookup::Personal => None,
+        RoleLookup::PublicOrganization => role(a, who, owner).await.unwrap_or(None),
+        RoleLookup::RestrictedOrganization => role(a, who, owner).await?,
     };
     let own = personal && who.is_some_and(|w| w.user.subject == owner);
     let rights = access_policy::thread_rights(
@@ -171,31 +170,30 @@ fn view(mut row: Document) -> Result<Value> {
 fn thread_view(mut row: Document, p: &Access) -> Result<Value> {
     row.remove("comments");
     let mut value = view(row)?;
-    value["permissions"] = json!({"edit":p.edit,"delete":p.browser && p.edit,"changeVisibility":p.manage,"comment":p.comment});
+    value["permissions"] = json!({"edit":p.edit,"delete":access_policy::can_delete_thread(p.browser, p.edit),"changeVisibility":p.manage,"comment":p.comment});
     Ok(value)
 }
 async fn can_moderate_comments(a: &App, thread: &Document, p: &Access) -> Result<bool> {
-    if !p.browser {
-        return Ok(false);
+    let deployment_org = if p.browser {
+        let owner = field(thread, "ownerId")?;
+        field(thread, "ownerType")? == "organization" && a.organization_id.as_deref() == Some(owner)
+    } else {
+        false
+    };
+    match access_policy::moderation(p.browser, deployment_org, p.org_role.is_some(), p.manage) {
+        access_policy::Moderation::Deny => Ok(false),
+        access_policy::Moderation::Allow => Ok(true),
+        access_policy::Moderation::CheckGrant => {
+            permissions::allowed(
+                a,
+                field(thread, "ownerId")?,
+                permissions::Principal::OrganizationRole(p.org_role.as_deref().ok_or(BAD_DATA)?),
+                &permissions::MODERATE_COMMENTS,
+                None,
+            )
+            .await
+        }
     }
-    let owner = field(thread, "ownerId")?;
-    if field(thread, "ownerType")? == "organization" && a.organization_id.as_deref() == Some(owner)
-    {
-        return match p.org_role.as_deref() {
-            Some(role) => {
-                permissions::allowed(
-                    a,
-                    owner,
-                    permissions::Principal::OrganizationRole(role),
-                    &permissions::MODERATE_COMMENTS,
-                    None,
-                )
-                .await
-            }
-            None => Ok(false),
-        };
-    }
-    Ok(p.manage)
 }
 fn reply_rights(row: &Document, who: Option<&Actor>, p: &Access, moderate: bool) -> (bool, bool) {
     access_policy::reply_rights(
@@ -228,19 +226,28 @@ async fn context(State(a): State<App>, h: HeaderMap) -> Result<Json<Value>> {
 }
 async fn list(State(a): State<App>, h: HeaderMap, Query(q): Query<Params>) -> Result<Json<Value>> {
     let who = auth::actor(&a, &h, &Method::GET).await?;
-    let mut filter = match q.get("space").map(String::as_str).unwrap_or("public") {
-        "public" => doc! {"visibility":"public"},
-        space => {
-            let w = who.as_ref().ok_or(LOGIN)?;
-            match space {
-                "personal" => doc! {"ownerType":"personal","ownerId":&w.user.subject},
-                "organization" => {
-                    let id = q.get("orgId").ok_or(MISSING)?;
-                    w.role(&a, id).await?.ok_or(MISSING)?;
-                    doc! {"ownerType":"organization","ownerId":id}
-                }
-                _ => return Err(invalid("invalid_space")),
-            }
+    let space = q.get("space").map(String::as_str).unwrap_or("public");
+    use access_policy::QuerySpace;
+    let mut filter = match access_policy::query_space(
+        space == "public",
+        space == "personal",
+        space == "organization",
+        who.is_some(),
+    ) {
+        QuerySpace::Public => doc! {"visibility":"public"},
+        QuerySpace::Login => return Err(LOGIN),
+        QuerySpace::Unknown => return Err(invalid("invalid_space")),
+        QuerySpace::Personal => {
+            doc! {"ownerType":"personal","ownerId":&who.as_ref().ok_or(LOGIN)?.user.subject}
+        }
+        QuerySpace::Organization => {
+            let org_id = q.get("orgId").ok_or(MISSING)?;
+            who.as_ref()
+                .ok_or(LOGIN)?
+                .role(&a, org_id)
+                .await?
+                .ok_or(MISSING)?;
+            doc! {"ownerType":"organization","ownerId":org_id}
         }
     };
     if let Some(cursor) = before(&q)? {
@@ -272,15 +279,15 @@ async fn create(State(a): State<App>, h: HeaderMap, body: Bytes) -> Result<Respo
         &["ownerType", "orgId", "visibility", "title", "body"],
     )?;
     let owner = data["ownerType"].as_str().ok_or(invalid("invalid_owner"))?;
-    let org = match owner {
-        "personal" if data.get("orgId").is_none() => false,
-        "organization" => true,
-        _ => return Err(invalid("invalid_owner")),
-    };
+    let org = access_policy::organization_owner(
+        owner == "personal",
+        owner == "organization",
+        data.get("orgId").is_some(),
+    )
+    .ok_or(invalid("invalid_owner"))?;
     let v = match data.get("visibility") {
         Some(v) => visibility(owner, v.as_str().ok_or(invalid("invalid_visibility"))?)?,
-        None if org => "internal",
-        None => "private",
+        None => access_policy::default_thread_visibility(org),
     };
     let owner_id = if org {
         text(&data["orgId"], 128)?
@@ -288,9 +295,9 @@ async fn create(State(a): State<App>, h: HeaderMap, body: Bytes) -> Result<Respo
         &who.user.subject
     };
     let service_account = who.kind == "service_account";
-    let (manager, edit) = if service_account {
-        if !org
-            || v != "internal"
+    use access_policy::ThreadCreator;
+    let creator = if service_account {
+        if !access_policy::service_thread_scope(org, v == "internal")
             || !permissions::service_account_allowed(
                 &a,
                 &who,
@@ -301,7 +308,7 @@ async fn create(State(a): State<App>, h: HeaderMap, body: Bytes) -> Result<Respo
         {
             return Err(DENIED);
         }
-        (false, false)
+        ThreadCreator::ServiceAccount
     } else if org {
         let role = who.role(&a, owner_id).await?.ok_or(DENIED)?;
         let role_kind = thread_role(Some(&role));
@@ -319,10 +326,14 @@ async fn create(State(a): State<App>, h: HeaderMap, body: Bytes) -> Result<Respo
         } else {
             access_policy::create_org_thread(role_kind, v == "public").ok_or(DENIED)?
         };
-        (manager, manager || role == "member")
+        ThreadCreator::Organization {
+            manager,
+            role: role_kind,
+        }
     } else {
-        (true, true)
+        ThreadCreator::Personal
     };
+    let (manager, edit) = access_policy::creator_rights(creator);
     let now = DateTime::now();
     let row = doc! {"_id":ObjectId::new(),"ownerType":owner,"ownerId":owner_id,"visibility":v,"author":author(&who),"title":text(&data["title"],160)?,"body":text(&data["body"],16000)?,"commentCount":0,"comments":[],"createdAt":now,"updatedAt":now};
     a.store.threads().await?.insert_one(&row).await?;
@@ -367,7 +378,10 @@ async fn load_row(
 }
 
 fn check_visibility(row: &Document, expected: Option<&str>) -> Result<()> {
-    if expected != Some(field(row, "visibility")?) {
+    if !access_policy::current_visibility(
+        expected.map(str::as_bytes),
+        field(row, "visibility")?.as_bytes(),
+    ) {
         return Err(CHANGED);
     }
     Ok(())
@@ -404,7 +418,10 @@ async fn thread(
         &["title", "body", "expectedVisibility", "visibility"],
     )?;
     check_visibility(&row, data["expectedVisibility"].as_str())?;
-    if data.as_object().unwrap().len() < 2 {
+    if !access_policy::has_thread_edit(
+        data.get("expectedVisibility").is_some(),
+        data.as_object().unwrap().len(),
+    ) {
         return Err(invalid("invalid_input"));
     }
     let mut set = doc! {"updatedAt":DateTime::now()};
@@ -418,13 +435,20 @@ async fn thread(
             field(&row, "ownerType")?,
             v.as_str().ok_or(invalid("invalid_visibility"))?,
         )?;
-        if field(&row, "visibility")? != v {
-            if !p.manage {
-                return Err(DENIED);
-            }
-            set.insert("visibility", v);
-            if v == "public" {
+        use access_policy::VisibilityChange;
+        match access_policy::visibility_change(
+            field(&row, "visibility")? == v,
+            p.manage,
+            v == "public",
+        ) {
+            VisibilityChange::Keep => (),
+            VisibilityChange::Deny => return Err(DENIED),
+            VisibilityChange::Publish => {
+                set.insert("visibility", v);
                 guard.insert("commentCount", 0);
+            }
+            VisibilityChange::Restrict => {
+                set.insert("visibility", v);
             }
         }
     }
@@ -479,8 +503,9 @@ async fn comments(
     check_visibility(&row, data["expectedVisibility"].as_str())?;
     let now = DateTime::now();
     let item = doc! {"id":ObjectId::new().to_hex(),"author":author(w),"body":text(&data["body"],2000)?,"createdAt":now,"updatedAt":now};
-    guard.insert("commentCount", doc! {"$lt":1000});
-    if a.store
+    guard.insert("commentCount", doc! {"$lt":access_policy::comment_limit()});
+    let matched = a
+        .store
         .threads()
         .await?
         .update_one(
@@ -488,13 +513,13 @@ async fn comments(
             doc! {"$push":{"comments":&item},"$inc":{"commentCount":1}},
         )
         .await?
-        .matched_count
-        == 0
-    {
-        if row.get_i32("commentCount").unwrap_or(0) >= 1000 {
-            return Err(ApiError(StatusCode::CONFLICT, "thread_full"));
+        .matched_count;
+    match access_policy::append_comment(matched, row.get_i32("commentCount").unwrap_or(0)) {
+        access_policy::AppendComment::Written => (),
+        access_policy::AppendComment::Full => {
+            return Err(ApiError(StatusCode::CONFLICT, "thread_full"))
         }
-        return Err(CHANGED);
+        access_policy::AppendComment::Changed => return Err(CHANGED),
     }
     Ok((
         StatusCode::CREATED,
@@ -514,13 +539,18 @@ async fn comment(
     let who = auth::action_actor(&a, &h, &method, action).await?;
     id(&cid)?;
     let selected = projection(doc! {"$elemMatch":{"id":&cid}}.into());
-    let (row, access, mut guard) = if let Some(actor) = who
-        .as_ref()
-        .filter(|actor| action.is_some() && actor.kind != "browser")
-    {
+    use access_policy::CommentActor;
+    let path = access_policy::comment_actor(
+        method == Method::DELETE,
+        who.is_some(),
+        who.as_ref().is_some_and(|w| w.kind == "browser"),
+        who.as_ref().is_some_and(|w| w.kind == "service_account"),
+    );
+    let (row, access, mut guard) = if !matches!(path, CommentActor::ThreadParticipant) {
+        let actor = who.as_ref().ok_or(LOGIN)?;
         let org = a.organization_id.as_deref().ok_or(DENIED)?;
         let action = &permissions::MODERATE_COMMENTS;
-        let allowed = if actor.kind == "service_account" {
+        let allowed = if matches!(path, CommentActor::ServiceModerator) {
             permissions::service_account_allowed(&a, actor, org, action).await?
         } else {
             let role = actor.role(&a, org).await?.ok_or(DENIED)?;
@@ -549,13 +579,19 @@ async fn comment(
         .and_then(Bson::as_document)
         .ok_or(MISSING)?
         .clone();
-    let (edit, delete, moderate) = if let Some(access) = &access {
+    use access_policy::ReplyAuthorization;
+    let authorization = if let Some(access) = &access {
         let moderate = can_moderate_comments(&a, &row, access).await?;
         let (edit, delete) = reply_rights(&item, who.as_ref(), access, moderate);
-        (edit, delete, moderate)
+        ReplyAuthorization::Participant {
+            edit,
+            delete,
+            moderate,
+        }
     } else {
-        (false, true, true)
+        ReplyAuthorization::GrantedModerator
     };
+    let (edit, delete, moderate) = access_policy::comment_mutation_rights(authorization);
     guard.insert("comments.id", &cid);
     let coll = a.store.threads().await?;
     if method == Method::DELETE {

@@ -13,19 +13,11 @@ use utoipa::ToSchema;
 
 pub(crate) mod decision;
 
-pub struct Action {
-    pub id: &'static str,
-    default_roles: &'static [&'static str],
-    legacy_shared_roles: bool,
-}
+pub use decision::{Action, Principal};
 
 impl Action {
     pub const fn new(id: &'static str) -> Self {
-        Self {
-            id,
-            default_roles: &[],
-            legacy_shared_roles: false,
-        }
+        decision::registered_action(id, &[], false)
     }
 
     pub const fn legacy(
@@ -43,14 +35,6 @@ impl Action {
     pub fn scope(&self, app: &App) -> String {
         format!("{}:{}", app.config.permission_namespace, self.id)
     }
-
-    fn default_agent_roles(&self) -> &'static [&'static str] {
-        if self.legacy_shared_roles {
-            self.default_roles
-        } else {
-            &[]
-        }
-    }
 }
 
 pub const MODERATE_COMMENTS: Action =
@@ -58,7 +42,7 @@ pub const MODERATE_COMMENTS: Action =
 pub const CREATE_THREAD: Action =
     Action::legacy("discussion.create-thread", &["admin", "member"], true);
 pub const ACTIONS: &[&Action] = &[&MODERATE_COMMENTS, &CREATE_THREAD];
-const ROLES: &[&str] = &["admin", "member", "viewer"];
+const ROLES: [&str; 3] = ["admin", "member", "viewer"];
 const CONFLICT: ApiError = ApiError(StatusCode::CONFLICT, "policy_conflict");
 const POLICY_ERROR: ApiError = ApiError(StatusCode::INTERNAL_SERVER_ERROR, "invalid_policy");
 const MODEL: &str = r#"
@@ -71,23 +55,6 @@ e = some(where (p.eft == allow))
 [matchers]
 m = r.kind == p.kind && r.subject == p.subject && r.org == p.org && r.act == p.act
 "#;
-
-#[derive(Clone, Copy)]
-pub enum Principal<'a> {
-    OrganizationRole(&'a str),
-    AgentRole(&'a str),
-    ServiceAccount(&'a str),
-}
-
-impl<'a> Principal<'a> {
-    fn fields(self) -> (&'static str, &'a str) {
-        match self {
-            Self::OrganizationRole(role) => ("role", role),
-            Self::AgentRole(role) => ("agent_role", role),
-            Self::ServiceAccount(subject) => ("service_account", subject),
-        }
-    }
-}
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
 struct Grant {
@@ -168,12 +135,8 @@ fn selected_values<'de, D: serde::Deserializer<'de>>(
     d: D,
 ) -> std::result::Result<Vec<String>, D::Error> {
     let values = Vec::<String>::deserialize(d)?;
-    if values.is_empty() {
-        return Err(serde::de::Error::custom(
-            "choose at least one value for this field",
-        ));
-    }
-    Ok(values)
+    decision::selected_claim_values(values)
+        .ok_or_else(|| serde::de::Error::custom("choose at least one value for this field"))
 }
 
 impl ClaimAlternatives {
@@ -188,7 +151,9 @@ impl ClaimAlternatives {
     }
 
     fn valid(&self) -> bool {
-        self.every_field(|_, values| values.iter().all(|value| valid_value(value)))
+        self.every_field(|_, values| {
+            decision::evaluate_claims(values, true, |value| valid_value(value))
+        })
     }
 }
 
@@ -197,30 +162,32 @@ impl ProxyCondition {
         match self {
             Self::Exact(exact) => valid_value(&exact.value),
             Self::Combined(fields) => fields.valid(),
-            Self::AnyOf(paths) => {
-                !paths.any_of.is_empty() && paths.any_of.iter().all(ClaimAlternatives::valid)
-            }
+            Self::AnyOf(paths) => decision::valid_claim_alternatives(
+                paths.any_of.len(),
+                decision::evaluate_claims(&paths.any_of, true, ClaimAlternatives::valid),
+            ),
         }
     }
 
     fn matches(&self, claims: &Value) -> bool {
         let matches_field = |claim: Claim, alternatives: &[String]| {
             claims[claim.field()].as_array().is_some_and(|values| {
-                values.iter().all(Value::is_string)
-                    && values.iter().any(|value| {
-                        alternatives
-                            .iter()
-                            .any(|required| value.as_str() == Some(required.as_str()))
-                    })
+                decision::signed_claim_matches(
+                    decision::evaluate_claims(values, true, Value::is_string),
+                    decision::evaluate_claims(values, false, |value| {
+                        decision::evaluate_claims(alternatives, false, |required| {
+                            value.as_str() == Some(required.as_str())
+                        })
+                    }),
+                )
             })
         };
         match self {
             Self::Exact(exact) => matches_field(exact.claim, std::slice::from_ref(&exact.value)),
             Self::Combined(fields) => fields.every_field(matches_field),
-            Self::AnyOf(paths) => paths
-                .any_of
-                .iter()
-                .any(|path| path.every_field(matches_field)),
+            Self::AnyOf(paths) => decision::evaluate_claims(&paths.any_of, false, |path| {
+                path.every_field(matches_field)
+            }),
         }
     }
 }
@@ -262,22 +229,29 @@ impl Policy {
     }
 
     fn roles(&self, action: &Action) -> (Vec<&str>, bool) {
-        if let Some(grant) = self
+        let grant = self
             .overrides
             .iter()
-            .find(|grant| grant.action == action.id)
-        {
-            (grant.roles.iter().map(String::as_str).collect(), true)
-        } else {
-            (action.default_roles.to_vec(), false)
+            .find(|grant| grant.action == action.id);
+        let (roles, overridden) =
+            decision::effective_roles(grant.map(|g| g.roles.as_slice()), action.default_roles);
+        match roles {
+            decision::Roles::Stored(roles) => {
+                (roles.iter().map(String::as_str).collect(), overridden)
+            }
+            decision::Roles::Default(roles) => (roles.to_vec(), overridden),
         }
     }
 
     fn agent_roles(&self, action: &Action) -> (Vec<&str>, bool) {
-        match self.agent_overrides.get(action.id) {
-            Some(Some(roles)) => (roles.iter().map(String::as_str).collect(), true),
-            None if action.legacy_shared_roles => self.roles(action),
-            _ => (action.default_agent_roles().to_vec(), false),
+        use decision::AgentRoles;
+        match decision::agent_roles(
+            self.agent_overrides.get(action.id).map(Option::as_ref),
+            action.legacy_shared_roles,
+        ) {
+            AgentRoles::Explicit(roles) => (roles.iter().map(String::as_str).collect(), true),
+            AgentRoles::Browser => self.roles(action),
+            AgentRoles::Defaults => (action.default_agent_roles().to_vec(), false),
         }
     }
 
@@ -293,7 +267,7 @@ impl Policy {
     }
 
     async fn save(mut self, a: &App, expected_revision: i64) -> Result<Self> {
-        self.revision = self.revision.checked_add(1).ok_or(POLICY_ERROR)?;
+        self.revision = decision::next_revision(self.revision).ok_or(POLICY_ERROR)?;
         let collection = Self::collection(a);
         if expected_revision == 0 {
             if let Err(error) = collection.insert_one(&self).await {
@@ -383,7 +357,7 @@ impl Policy {
             organization_id: self.organization,
             subject,
             current_role: "admin",
-            roles: ROLES,
+            roles: &ROLES,
             revision: self.revision,
             actions,
         })
@@ -423,14 +397,7 @@ pub(super) struct ActionPermissions {
 }
 
 pub(crate) fn service_account_id(subject: &str) -> bool {
-    subject.len() == 36
-        && subject.bytes().enumerate().all(|(index, byte)| {
-            if matches!(index, 8 | 13 | 18 | 23) {
-                byte == b'-'
-            } else {
-                byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)
-            }
-        })
+    decision::service_account_bytes(subject.as_bytes())
 }
 
 // Each check reads the authoritative Mongo document. Replicas can reuse their compiled
@@ -449,16 +416,15 @@ pub async fn allowed(
         Principal::OrganizationRole(role) | Principal::AgentRole(role) => ROLES.contains(&role),
         Principal::ServiceAccount(subject) => service_account_id(subject),
     };
-    if a.organization_id.as_deref() != Some(organization) || !valid {
+    if !decision::principal_in_organization(
+        a.organization_id.as_deref() == Some(organization),
+        valid,
+    ) {
         return Ok(false);
     }
     let policy = Policy::read(a, organization).await?;
-    let automated = !matches!(principal, Principal::OrganizationRole(_));
-    let condition = policy.proxy_conditions.get(action.id).filter(|_| automated);
-    let required = condition.is_some();
-    let matches = condition
-        .zip(verified_claims)
-        .is_some_and(|(condition, claims)| condition.matches(claims));
+    let condition = decision::proxy_condition(principal, policy.proxy_conditions.get(action.id))
+        .map(|condition| verified_claims.is_some_and(|claims| condition.matches(claims)));
     let mut cache = a.policy_cache.0.lock().await;
     let enforcer = match cache.as_ref() {
         Some((loaded, enforcer)) if *loaded == policy => enforcer,
@@ -471,7 +437,7 @@ pub async fn allowed(
     let granted = enforcer
         .enforce((kind, subject, organization, action.id))
         .map_err(|_| POLICY_ERROR)?;
-    Ok(decision::permitted(granted, required, matches))
+    Ok(decision::permitted(granted, condition))
 }
 
 pub async fn service_account_allowed(
@@ -522,23 +488,22 @@ pub(super) struct ServiceAccountGrantUpdate {
 }
 
 fn proxy_grant_management(app: &App) -> bool {
-    app.browser.is_some()
-        && app.identity.configured()
-        && app
-            .organization_id
+    decision::grant_management_enabled(
+        app.browser.is_some(),
+        app.identity.configured(),
+        app.organization_id
             .as_deref()
-            .is_some_and(service_account_id)
+            .is_some_and(service_account_id),
+    )
 }
 
 fn service_account_action(a: &App, action: &str, subject: &str) -> Result<&'static Action> {
-    if !proxy_grant_management(a) || !service_account_id(subject) {
-        return Err(MISSING);
-    }
-    a.actions
-        .iter()
-        .copied()
-        .find(|entry| entry.id == action)
-        .ok_or(MISSING)
+    decision::grant_action(
+        proxy_grant_management(a),
+        service_account_id(subject),
+        a.actions.iter().copied().find(|entry| entry.id == action),
+    )
+    .ok_or(MISSING)
 }
 
 #[utoipa::path(get, path="/api/v1/admin/permissions/actions/{action}/service-accounts/{subject}",
@@ -641,7 +606,9 @@ async fn administrator<'a>(
 ) -> Result<(&'a str, auth::Actor)> {
     let org = a.organization_id.as_deref().ok_or(MISSING)?;
     let actor = auth::actor(a, h, method).await?.ok_or(LOGIN)?;
-    if actor.kind != "browser" || actor.role(a, org).await?.as_deref() != Some("admin") {
+    let browser = actor.kind == "browser";
+    let administrator = browser && actor.role(a, org).await?.as_deref() == Some("admin");
+    if !decision::browser_administrator(browser, administrator) {
         return Err(DENIED);
     }
     Ok((org, actor))
@@ -658,10 +625,11 @@ pub(super) struct ClaimOptions {
 }
 
 fn valid_value(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= 256
-        && value.trim() == value
-        && !value.chars().any(char::is_control)
+    decision::valid_claim_value(
+        value.len(),
+        value.trim() == value,
+        value.chars().any(char::is_control),
+    )
 }
 
 fn selectable(data: &Value, field: &str) -> Result<Vec<String>> {
@@ -739,21 +707,24 @@ pub(super) struct Edit {
 }
 
 fn normalize_roles(roles: Vec<String>, error: &'static str) -> Result<Vec<String>> {
-    let normalized: Vec<String> = ROLES
-        .iter()
-        .filter(|role| roles.iter().any(|entry| entry == **role))
-        .map(|role| (*role).to_owned())
-        .collect();
-    if normalized.len() != roles.len() {
+    let selected = ROLES.map(|role| roles.iter().any(|entry| entry == role));
+    if !decision::valid_role_selection(roles.len(), selected[0], selected[1], selected[2]) {
         return Err(invalid(error));
     }
-    Ok(normalized)
+    Ok(ROLES
+        .into_iter()
+        .zip(selected)
+        .filter(|(_, keep)| *keep)
+        .map(|(role, _)| role.to_owned())
+        .collect())
 }
 
 fn normalize_ids(mut ids: Vec<String>, error: &'static str) -> Result<Vec<String>> {
     ids.sort_unstable();
-    if ids.iter().any(|id| !service_account_id(id)) || ids.windows(2).any(|pair| pair[0] == pair[1])
-    {
+    if !decision::valid_account_selection(
+        ids.iter().all(|id| service_account_id(id)),
+        ids.windows(2).any(|pair| pair[0] == pair[1]),
+    ) {
         return Err(invalid(error));
     }
     Ok(ids)
@@ -786,11 +757,12 @@ pub(super) async fn update(
 ) -> Result<Json<OrganizationPermissions>> {
     let (org, actor) = administrator(&a, &h, &Method::PUT).await?;
     let subject = &actor.user.subject;
-    if edit.organization_id != org {
-        return Err(CONFLICT);
-    }
-    if subject != &edit.subject {
-        return Err(ApiError(StatusCode::CONFLICT, "account_changed"));
+    match decision::editor_identity(edit.organization_id == org, subject == &edit.subject) {
+        decision::EditorIdentity::OrganizationChanged => return Err(CONFLICT),
+        decision::EditorIdentity::AccountChanged => {
+            return Err(ApiError(StatusCode::CONFLICT, "account_changed"))
+        }
+        decision::EditorIdentity::Current => {}
     }
     let action = a
         .actions
@@ -798,7 +770,7 @@ pub(super) async fn update(
         .find(|action| action.id == edit.action)
         .ok_or(invalid("unknown_action"))?;
     let mut policy = Policy::read(&a, org).await?;
-    if edit.revision != policy.revision {
+    if !decision::current_revision(policy.revision, edit.revision) {
         return Err(CONFLICT);
     }
     if let Some(ids) = edit.verified_service_account_subjects {
@@ -826,9 +798,13 @@ pub(super) async fn update(
         let accounts = normalize_ids(accounts, "invalid_service_account_subjects")?;
         let previous = policy.service_accounts.get(action.id);
         for id in &accounts {
-            if !previous.is_some_and(|ids| ids.contains(id))
-                && !actor.verify_service_account_owner(&a, org, id).await?
-            {
+            let previously_granted = previous.is_some_and(|ids| ids.contains(id));
+            let verified_owner = if previously_granted {
+                None
+            } else {
+                Some(actor.verify_service_account_owner(&a, org, id).await?)
+            };
+            if !decision::accept_grantee(previously_granted, verified_owner) {
                 return Err(invalid("invalid_service_account_subjects"));
             }
         }

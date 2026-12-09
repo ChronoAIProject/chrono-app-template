@@ -9,7 +9,9 @@ use kameo::{
 };
 use serde::{Deserialize, Serialize};
 
-const LIMIT: usize = 10_000;
+#[cfg(test)]
+use crate::runtime_policy::CLAIM_LIMIT as LIMIT;
+use crate::runtime_policy::{claim_clock, live_at, room_for_claim};
 
 struct ClaimAssertion {
     id: String,
@@ -30,12 +32,17 @@ struct Projection {
 
 impl Projection {
     fn decide(&self, claim: &ClaimAssertion) -> Result<ReplayEvent> {
-        let at = now().max(self.clock);
+        let at = claim_clock(now(), self.clock);
         if !access_policy::fresh_claim(claim.expires, at, self.active.get(&claim.id).copied()) {
             return Err(BAD);
         }
-        if self.active.len() >= LIMIT
-            && self.active.values().filter(|exp| **exp > at).count() >= LIMIT
+        if !room_for_claim(self.active.len())
+            && !room_for_claim(
+                self.active
+                    .values()
+                    .filter(|exp| live_at(**exp, at))
+                    .count(),
+            )
         {
             return Err(DOWN);
         }
@@ -57,7 +64,7 @@ impl Aggregate for Projection {
             return Err("invalid assertion event timestamp".into());
         }
         if self.clock != at {
-            self.active.retain(|_, expiry| *expiry > at);
+            self.active.retain(|_, expiry| live_at(*expiry, at));
             self.clock = at;
         }
         self.active.insert(id, expires);
@@ -103,7 +110,7 @@ impl Message<ClaimAssertion> for ReplayGuard {
                 CommandError::Rejected(reason) => reason,
                 CommandError::Unavailable(_) => DOWN,
             })?;
-        if claim.expires <= now() {
+        if !live_at(claim.expires, now()) {
             return Err(BAD);
         }
         Ok(())

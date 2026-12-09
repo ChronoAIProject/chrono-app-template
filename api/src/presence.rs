@@ -1,4 +1,5 @@
 use super::{App, Response, State};
+use crate::runtime_policy::{socket_step, SocketEvent, SocketStep};
 use axum::extract::ws::{Message as Frame, WebSocket, WebSocketUpgrade};
 use kameo::{
     actor::{ActorRef, Spawn},
@@ -65,24 +66,39 @@ async fn stream(mut socket: WebSocket, count: &mut watch::Receiver<usize>) {
     let heartbeat = Duration::from_secs(25);
     let mut ticks = time::interval_at(time::Instant::now() + heartbeat, heartbeat);
     ticks.set_missed_tick_behavior(time::MissedTickBehavior::Delay);
+    enum Input {
+        Count(usize),
+        Socket(SocketEvent),
+    }
     let mut awaiting_pong = false;
     loop {
-        let outgoing = tokio::select! {
+        let input = tokio::select! {
             changed = count.changed() => {
                 if changed.is_err() { break; }
-                let snapshot = *count.borrow_and_update();
-                Frame::Text(serde_json::json!({ "connections": snapshot }).to_string().into())
+                Input::Count(*count.borrow_and_update())
             }
-            frame = socket.recv() => match frame {
-                Some(Ok(Frame::Pong(_))) => { awaiting_pong = false; continue; }
-                Some(Ok(Frame::Ping(_))) => continue,
-                _ => break,
+            frame = socket.recv() => Input::Socket(match frame {
+                Some(Ok(Frame::Pong(_))) => SocketEvent::Pong,
+                Some(Ok(Frame::Ping(_))) => SocketEvent::Ping,
+                _ => SocketEvent::Other,
+            }),
+            _ = ticks.tick() => Input::Socket(SocketEvent::Tick),
+        };
+        let outgoing = match input {
+            Input::Count(n) => {
+                Frame::Text(serde_json::json!({ "connections": n }).to_string().into())
+            }
+            Input::Socket(event) => match socket_step(awaiting_pong, event) {
+                SocketStep::Wait(pending) => {
+                    awaiting_pong = pending;
+                    continue;
+                }
+                SocketStep::Close => break,
+                SocketStep::SendPing => {
+                    awaiting_pong = true;
+                    Frame::Ping(Default::default())
+                }
             },
-            _ = ticks.tick() => {
-                if awaiting_pong { break; }
-                awaiting_pong = true;
-                Frame::Ping(Default::default())
-            }
         };
         if !matches!(
             time::timeout(heartbeat, socket.send(outgoing)).await,

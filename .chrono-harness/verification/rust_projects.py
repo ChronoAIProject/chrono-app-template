@@ -1,5 +1,4 @@
 """Bind production Rust contracts to the strict proofs run by the registered plans."""
-from hashlib import sha256
 import json
 import subprocess
 import sys
@@ -14,8 +13,6 @@ PARTIAL_VERIFICATION = {
     "--verify-root", "--verify-module", "--verify-only-module", "--verify-function",
     "--no-verify", "--no-lifetime", "--no-erasure-check",
 }
-# One-time snapshot of production functions predating this policy. It is never refreshed.
-LEGACY_SHA256 = "de1beae914d9f868cb60e53d176fbbe7a3a5176ba26da466472d76695bce38e2"
 
 
 def production_units(projects, filemap):
@@ -37,6 +34,9 @@ def production_sources(projects, filemap):
 
 
 def missing_proofs(projects, filemap, boundaries, read_source):
+    if set(boundaries) != {"adapters"}:
+        yield f"{BOUNDARIES}: expected only the external adapters registry"
+        return
     checked_paths = set()
     for unit, test, files in production_units(projects, filemap):
         if not test:
@@ -76,7 +76,7 @@ def missing_proofs(projects, filemap, boundaries, read_source):
                         yield f"{location}: {operation} must compile its declared root {root['path']}"
             checked_paths.add(path)
             source = read_source(path)
-            exemptions = dict(boundaries["legacy"].get(path, {}))
+            exemptions = {}
             adapters = boundaries["adapters"].get(path, {})
             if adapters:
                 functions = {f.name: f for f in inspect_source(path, source)}
@@ -102,12 +102,6 @@ def missing_proofs(projects, filemap, boundaries, read_source):
             yield f"{path}: register the production owner or runtime-input edge to its project"
 
 
-def check_legacy_snapshot(boundaries):
-    legacy = json.dumps(boundaries["legacy"], sort_keys=True, separators=(",", ":")).encode()
-    if sha256(legacy).hexdigest() != LEGACY_SHA256:
-        raise ValueError(f"{BOUNDARIES}: the pre-existing Rust function snapshot is immutable")
-
-
 def read(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -130,7 +124,6 @@ def registered_view(config):
 def main():
     view = registered_view(read(".chrono-harness/config.json"))
     boundaries = read(BOUNDARIES)
-    check_legacy_snapshot(boundaries)
     missing = list(missing_proofs(view["projects"], view["filemap"], boundaries,
                                   lambda path: Path(path).read_bytes()))
     for diagnostic in missing:

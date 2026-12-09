@@ -4,7 +4,7 @@ from pathlib import Path
 from subprocess import CompletedProcess
 from unittest.mock import patch
 
-from rust_projects import BOUNDARIES, POLICY_TEST, check_legacy_snapshot, missing_proofs, production_sources, registered_view
+from rust_projects import POLICY_TEST, missing_proofs, production_sources, registered_view
 from rust_source import inspect_source
 
 
@@ -24,7 +24,7 @@ class RustProjectsTest(unittest.TestCase):
         self.projects = {"projects": [self.project], "scripts": []}
         self.files = {"files": [self.file], "execution_plans": {"test:api-tests": {"operations": ["prove.api"]}}}
 
-        self.boundaries = {"legacy": {}, "adapters": {}}
+        self.boundaries = {"adapters": {}}
         self.sources = {}
 
     def missing(self):
@@ -176,17 +176,9 @@ class RustProjectsTest(unittest.TestCase):
         self.boundaries["adapters"][self.file["path"]] = {"absent": entry}
         self.assert_missing("remove unused adapter entry absent")
 
-    def test_legacy_snapshot_cannot_absorb_a_new_function_or_changed_body(self):
-        record = json.loads(Path(__file__).with_name(Path(BOUNDARIES).name).read_text())
-        check_legacy_snapshot(record)
-        path = next(iter(record["legacy"]))
-        name = next(iter(record["legacy"][path]))
-        record["legacy"][path][name] = "0" * 64
-        with self.assertRaisesRegex(ValueError, "snapshot is immutable"):
-            check_legacy_snapshot(record)
-        record["legacy"]["new.rs"] = {"decide": "0" * 64}
-        with self.assertRaisesRegex(ValueError, "snapshot is immutable"):
-            check_legacy_snapshot(record)
+    def test_only_external_boundaries_are_accepted(self):
+        self.boundaries["snapshot"] = {self.file["path"]: {"allows": "0" * 64}}
+        self.assert_missing("expected only the external adapters registry")
 
     @patch("rust_projects.subprocess.run")
     @patch("rust_projects.read")
