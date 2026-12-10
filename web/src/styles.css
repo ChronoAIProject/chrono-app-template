@@ -10,7 +10,6 @@ button, input, textarea, select { font: inherit; }
 button, label { -webkit-tap-highlight-color: transparent; }
 button { color: inherit; cursor: pointer; }
 button, a { touch-action: manipulation; }
-button:focus-visible, a:focus-visible, .choice:has(input:focus-visible) { outline: 2px solid var(--text-accent); outline-offset: 4px; }
 .site { min-height: 100svh; display: flex; flex-direction: column; }
 .site nyx-assistant {
   color-scheme: inherit;
@@ -140,12 +139,10 @@ button:focus-visible, a:focus-visible, .choice:has(input:focus-visible) { outlin
 .choice { position: relative; display: flex; align-items: center; gap: 11px; border: 1px solid var(--line); background: var(--bg); padding: 9px 10px; border-radius: 8px; cursor: pointer; }
 .choice + .choice { margin-top: 6px; }
 .choice:has(:checked) { background: color-mix(in srgb, var(--text-accent) 6%, var(--bg)); border-color: color-mix(in srgb, var(--text-accent) 67%, var(--bg)); }
-.choice input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.choice input { flex: none; margin-inline-start: auto; }
 .choice-copy { min-width: 0; }
 .choice-copy strong { font-size: 13px; font-weight: 560; }
 .choice-copy small { font-size: 11px; }
-.radio-mark { margin-left: auto; display: grid; place-items: center; width: 15px; height: 15px; border: 1px solid var(--subtle); border-radius: 50%; flex-shrink: 0; }
-.choice:has(:checked) .radio-mark { background: var(--text-accent); border-color: transparent; color: var(--bg); }
 .wireframe { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 8px 1fr; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 3px; width: 39px; height: 28px; flex: 0 0 auto; }
 .wireframe i, .wireframe b, .wireframe em { background: var(--subtle); opacity: .8; border-radius: 1px; }
 .wireframe i { grid-column: 1 / -1; background: var(--text-accent); }
@@ -247,7 +244,6 @@ button:focus-visible, a:focus-visible, .choice:has(input:focus-visible) { outlin
 .secondary-button:disabled { cursor: wait; opacity: .7; }
 .cli-prompt { margin-top: 22px; }
 .cli-prompt summary { cursor: pointer; font-weight: 600; width: fit-content; }
-.cli-prompt summary:focus-visible { outline: 2px solid var(--text-accent); outline-offset: 3px; }
 .cli-prompt textarea { display: block; width: 100%; margin-top: 12px; padding: 10px; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
 .account-card .cli-prompt button { margin: 10px 10px 0 0; }
 .cli-prompt [role="status"] { color: var(--muted); }

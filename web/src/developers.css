@@ -91,7 +91,6 @@
 .developer-article details:last-of-type { border-bottom: 1px solid var(--line); }
 .developer-article summary { padding: 14px 4px; cursor: pointer; font-weight: 600; }
 .developer-article summary::marker { color: var(--text-accent); }
-.developer-article summary:focus-visible { outline: 2px solid var(--text-accent); outline-offset: 1px; }
 .developer-article details[open] { padding-bottom: 16px; }
 .developer-article article a, .developer-missing a { color: var(--text-accent); text-decoration: underline; text-underline-offset: .17em; }
 .developer-article table { display: block; overflow-x: auto; border-collapse: collapse; }

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import type { Device } from './examplePortalTools'
 import {
-  ArrowLeft, Check, Download, Monitor, RotateCcw, Smartphone, SquareDashed,
+  ArrowLeft, Download, Monitor, RotateCcw, Smartphone, SquareDashed,
 } from 'lucide-react'
 import { AppPage } from './AppPage'
 import { layouts, themes } from './config'
@@ -40,19 +40,17 @@ export function Studio({ draft, update, reset, locale, device, setDevice, notice
         <fieldset>
           <legend>{app.layout}</legend>
           {layouts.map(id => <label className="choice" key={id}>
-            <input type="radio" name="layout" value={id} checked={draft.layout === id} onChange={() => update({ ...draft, layout: id })} />
             <span aria-hidden="true" className={'wireframe wire-' + id}><i /><b /><em /></span>
             <span className="choice-copy"><strong>{app[id]}</strong><small>{t[id]}</small></span>
-            <span className="radio-mark" aria-hidden="true">{draft.layout === id && <Check size={11} />}</span>
+            <input type="radio" name="layout" value={id} checked={draft.layout === id} onChange={() => update({ ...draft, layout: id })} />
           </label>)}
         </fieldset>
         <fieldset>
           <legend>{app.palette}</legend>
           {themes.map(id => <label className="choice" key={id}>
-            <input type="radio" name="theme" value={id} checked={draft.theme === id} onChange={() => update({ ...draft, theme: id })} />
             <span aria-hidden="true" className={'swatches swatch-' + id}><i /><i /><i /></span>
             <span className="choice-copy"><strong>{app[id]}</strong><small>{t[id]}</small></span>
-            <span className="radio-mark" aria-hidden="true">{draft.theme === id && <Check size={11} />}</span>
+            <input type="radio" name="theme" value={id} checked={draft.theme === id} onChange={() => update({ ...draft, theme: id })} />
           </label>)}
         </fieldset>
         <button className="reset-button" onClick={reset}><RotateCcw size={14} /> {t.reset}</button>
