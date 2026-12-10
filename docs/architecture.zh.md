@@ -92,6 +92,8 @@ Entity.execute
 
 ### 讨论写入与断言判重
 
+讨论区在鉴权后将 JSON 解码为 Serde 请求类型，通过 `validated` 执行 `validator::Validate` 字段规则。话题标题、正文和评论的自定义规则都调用有 Verus 契约的生产函数 `access_policy::discussion_text`。部分编辑逐项校验传入字段，显式传入 null 会收到 HTTP 400。派生应用可以在自己的请求类型上声明自定义规则。[讨论入口](../api/src/discussions.rs) · [字段验证入口](../api/src/main.rs)
+
 **普通读写用 MongoDB。** 讨论、评论和 OAuth 授权只需要当前状态。模板直接按文档检查权限。发布回复时，MongoDB 确认条件更新命中目标话题后，API 才返回 HTTP 201。API 重启后，下一次请求仍从同一 MongoDB 集合读取话题和回复。流量增加时，负载均衡可把请求分给多个 API 副本，同时要核对查询计划、连接数和数据库容量。[讨论空间与存储](../api/README.zh.md#讨论空间)
 
 **需要命令顺序或历史恢复时用 Kameo 事件溯源。** ReplayGuard 记录已经消费的一次性断言。订单系统可以每个订单一条流，不同订单交给不同 worker 并行处理。同一条热点流的写入仍要串行。模板的 ReplayGuard 按签发方、受众和服务共享流，单纯增加 API 副本无法提高这条流的写入上限。

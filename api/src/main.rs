@@ -53,6 +53,13 @@ impl From<mongodb::error::Error> for ApiError {
 fn invalid(code: &'static str) -> ApiError {
     ApiError(StatusCode::BAD_REQUEST, code)
 }
+// verus-boundary 56a3692b88507de4c8b6be0edbcc2e5288912aa8e570a98cb9d99d4f335489c3 Decode the already authorized JSON object and run the validator field rules, mapping either failure to the route's established error.
+fn validated<'a, T: serde::Deserialize<'a> + validator::Validate>(input: &'a Value) -> Result<T> {
+    let fields = T::deserialize(input).map_err(|_| invalid("invalid_input"))?;
+    fields.validate().map_err(|_| invalid("invalid_input"))?;
+    Ok(fields)
+}
+
 const MISSING: ApiError = ApiError(StatusCode::NOT_FOUND, "not_found");
 const DENIED: ApiError = ApiError(StatusCode::FORBIDDEN, "forbidden");
 const CHANGED: ApiError = ApiError(StatusCode::CONFLICT, "visibility_conflict");
