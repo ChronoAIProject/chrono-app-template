@@ -35,4 +35,4 @@ tokio-tungstenite = "0.29"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 tower = { version = "0.5", features = ["util"] }
 aws-lc-rs = "1"
-pkcs8 = "0.10"
+pkcs8 = "0.11"
