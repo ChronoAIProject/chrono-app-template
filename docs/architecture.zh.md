@@ -4,6 +4,16 @@
 
 沿请求路径了解网页与 API 如何配合，再为自己的应用选择写入确认、状态恢复和查询方式。
 
+<a id="business-design"></a>
+
+## 业务设计从默认部署开始
+
+**模板默认没有 Redis。** 首次创建的应用只申请 MongoDB，`mise run app-dev` 也用 MongoDB。设计新业务时，先核对目标部署已开通的资源。技术库支持 Redis Streams、或 CI 为用例启动 Redis，都不能证明应用部署已开通 Redis。[首次创建规格](../infra/chrono-cd/release.mjs) · [本地与部署配置](../infra/chrono-cd/README.zh.md)
+
+例如，用户提交讨论回复时，API 校验权限，按话题条件更新 MongoDB，命中并写成后返回 201。换副本或重启后仍可从同一文档读回。一次性代理断言另有跨副本判重需求，ReplayGuard 按签发方、受众、服务和断言编号在默认 MongoDB 中领取唯一记录，得到多数派日志确认后才接受。两条路径都可以在模板默认配置上验收。[讨论读写](../api/src/discussions.rs) · [断言重放保护](../api/src/replay.rs)
+
+派生应用需要在线广播、带租期的跨副本状态或热点缓存时，在需求 Issue 写明允许错过的消息、到期语义或实测回源成本，再核对该应用的 Redis 配置。需要可恢复的写入队列时，还要验证 Redis Streams 的刷盘和接管条件。[业务设计步骤与完整 DEMO](../.agents/skills/app-frameworks/SKILL.md)
+
 ## 运行时架构
 
 ```text
