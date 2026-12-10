@@ -79,3 +79,11 @@
   .portal-header .main-nav svg, .portal-tools .docs-link { display: none; }
 }
 @media (pointer: coarse) { .portal-header .main-nav a { min-height: 44px; } }
+@media (forced-colors: active) {
+  .header-menu-panel [role="menuitem"][data-focus] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .header-menu-panel [role="menuitem"][data-focus] :is(small, svg) { color: inherit; }
+}
