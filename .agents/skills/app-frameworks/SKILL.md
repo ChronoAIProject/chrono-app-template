@@ -1,11 +1,11 @@
 ---
 name: app-frameworks
-description: 在 Chrono App Template 应用中选择并接入网页、Rust API、后台定时任务或串行状态更新时使用。涵盖 Summer 的服务生命周期、Kameo actor 和 MongoDB 读写。
+description: 为 Chrono App Template 应用设计和接入网页、Rust API、缓存、可恢复状态或定时任务时使用。指导比较 MongoDB、Redis 与 Kameo 方案，并验证生产业务判断。
 ---
 
 # 在模板中接入应用功能
 
-先确定谁触发工作、谁持有状态、读者需要看到多新的结果。从宿主的 `api/Cargo.lock` 和 `web/package-lock.json` 核对所选版本，再选择已有入口。
+先从宿主 SPEC 找到触发方、读取方和实际承诺。确定允许陈旧多久、应答后哪些信息必须经得起重启、哪些请求消耗外部配额。按这些要求对照已有路径与可行方案，用同一负载的调用数、延迟和恢复结果说明选择。缺少测量时标明待验证的假设。从宿主的 `api/Cargo.lock` 和 `web/package-lock.json` 核对所选版本。
 
 | 产品需要 | 接入位置与职责 |
 | --- | --- |
@@ -18,6 +18,18 @@ description: 在 Chrono App Template 应用中选择并接入网页、Rust API�
 | 独立业务日程 | 需要独立于某个 actor 的定时作业时，可用 Summer 装配 `summer-job`，由服务进程管理其生命周期。 |
 
 数据恢复、MongoDB 索引和 Elasticsearch 全文检索的适用范围见模板架构指南。[架构与数据](../../../docs/architecture.zh.md)
+
+## 缓存与可恢复状态
+
+- 可从权威源重新读取且允许短暂陈旧的数据，先比较直接查询和已有 Redis 缓存。对固定版本的内容，键包含资源、版本与必要的访问范围，先校验调用者权限。写入时原子设置过期时间，读取不续期，到期由 Redis 自动清除。用冷读、热读、过期、Redis 掉线后的实际回源次数核对收益。
+- 应答后仍须处理的回调、外部写入和补查工作，先比较 MongoDB 条件更新与持久化优先的事件流。单个文档能保存进度时，记录业务对象、已核验版本及下次到期时间，按同一版本认领和提交。若需求包括逐命令回放或从快照重建历史，比较事件追加、快照、投影的成本。仅当可接受应答后的丢失窗口时，考虑内存或异步写回队列。
+- 单进程内合并重复读取或串行更新可用已有 Kameo actor。多副本都可能收到同一事件时，再比较 MongoDB 条件认领和共享日志的版本冲突处理。以重复、乱序、漏投、重启和接管时的实际外部请求及最终状态验收。
+
+模板当前锁定 chrono-kameo-es v0.5.1。`order` 演示内存、异步写回、持久化优先和可重建的 MongoDB 投影；`order_cluster` 演示三个节点在共享 MongoDB 日志上的激活和恢复。下游版本变化时，从自己的锁文件找到对应提交，再核对示例及其应答时刻。Redis Streams 在这些示例中可作为日志或队列，业务缓存的过期策略要按调用方需求单独选择。[订单示例](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order.rs) · [集群示例](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order_cluster.rs)
+
+## 把 SPEC 的判断落到生产代码
+
+为每项 Rust 业务判断找出 HTTP、actor 或恢复任务实际调用的生产函数，把 SPEC 允许的结果和边界写入该函数的 Verus 后置条件。例如，若旧审核结果只有在仓库、候选版本和检查身份全部匹配时才能复用，契约须分别表达这些必要条件；JSON 解码层把观察值交给有契约的函数。将函数纳入已登记的证明根，用项目严格 Verus 操作验证，并记录生产函数名、操作与结果。用行为测试另外核对外部 I/O，例如重启后从 Mongo 找回待办、陈旧事件引发零次外部写入，或缓存到期后的首次 GET 确实回源。[Rust 业务验证](../../../.chrono-harness/USAGE.zh.md#rust-verus)
 
 ## 每十分钟更新一次的服务端榜单
 
