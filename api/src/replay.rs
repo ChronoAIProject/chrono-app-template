@@ -320,7 +320,37 @@ mod tests {
         let other_scope = doc! { "issuer": "test", "audience": "aud", "service": "registered" };
         restarted.claim(&other_scope, "0", expires).await.unwrap();
 
+        assert_eq!(
+            restarted
+                .claim(&scope, "expired", now())
+                .await
+                .unwrap_err()
+                .0,
+            StatusCode::UNAUTHORIZED,
+        );
         if redis {
+            // The fixture is a single primary. Redis may have consumed the key even
+            // though the request cannot receive its required replica acknowledgement.
+            let mut replicated = settings.clone();
+            replicated.insert("REDIS_AOF_REPLICAS".into(), "1".into());
+            let replicated = ReplayGuard::new(&a, &replicated).unwrap();
+            let expiry = now() + 60;
+            assert_eq!(
+                replicated
+                    .claim(&scope, "unconfirmed", expiry)
+                    .await
+                    .unwrap_err()
+                    .0,
+                StatusCode::SERVICE_UNAVAILABLE
+            );
+            assert_eq!(
+                restarted
+                    .claim(&scope, "unconfirmed", expiry)
+                    .await
+                    .unwrap_err()
+                    .0,
+                StatusCode::UNAUTHORIZED
+            );
             let mut conflicting = settings.clone();
             conflicting.insert("EVENT_STORE_PROVIDER".into(), "mongo".into());
             let conflicting = ReplayGuard::new(&a, &conflicting).unwrap();
@@ -353,15 +383,6 @@ mod tests {
                     .0,
                 StatusCode::UNAUTHORIZED
             );
-            assert_eq!(
-                restarted
-                    .claim(&scope, "expired", now())
-                    .await
-                    .unwrap_err()
-                    .0,
-                StatusCode::UNAUTHORIZED
-            );
-
             // A collection-validation fault makes MongoDB reject the write.
             a.db.run_command(doc! {
                 "collMod": "nyxAssertionClaims",
