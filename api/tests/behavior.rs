@@ -1333,6 +1333,24 @@ async fn discussions_persist_and_guard_visibility_and_pagination() {
         409,
     )
     .await;
+    for (method, target, input) in [
+        (
+            M::POST,
+            "/api/v1/threads",
+            json!({"ownerType":"personal","title":"学".repeat(161),"body":"ok"}),
+        ),
+        (M::PATCH, path.as_str(), json!({"title":null})),
+        (M::PATCH, path.as_str(), json!({"body":"  \t"})),
+        (M::POST, replies.as_str(), json!({"body":"学".repeat(2001)})),
+        (M::POST, replies.as_str(), json!({"body":"text\u{7f}"})),
+    ] {
+        let rejected = expect(&a, method, target, &alice, input, 400).await;
+        assert_eq!(rejected["error"], "invalid_input");
+    }
+    let title = "学".repeat(160);
+    let boundary = expect(&a, M::PATCH, &path, &alice, json!({"title":title}), 200).await;
+    assert_eq!(boundary["thread"]["title"], title);
+
     let mut ids = std::collections::HashSet::new();
     for i in 0..22 {
         let response = expect(

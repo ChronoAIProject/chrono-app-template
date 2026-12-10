@@ -92,6 +92,8 @@ In the order example, set `ORDER_WRITE_MODE=write_behind`. Set `WRITE_QUEUE_PROV
 
 ### Discussion writes and assertion claims
 
+Discussion writes decode authorized JSON into a Serde request type and run its `validator::Validate` field rules through `validated`. Title, thread body and comment body rules call the production Verus contract in `access_policy::discussion_text`. A partial edit validates each supplied field. An explicit null returns HTTP 400. Derived applications can declare their own custom rules on their request types. [Discussion handlers](../api/src/discussions.rs) · [Validation entry point](../api/src/main.rs)
+
 Use ordinary MongoDB documents for discussions, comments and OAuth grants. The template already checks permissions against current documents. Posting a reply returns HTTP 201 after MongoDB acknowledges a conditional update that matches the thread. After an API restart, the next request reads the thread and its replies from the same MongoDB collection. Add API replicas behind the load balancer as traffic grows. Check query plans, connection counts and database capacity alongside API CPU. [Discussion spaces and storage](../api/README.md#discussion-spaces)
 
 Use an event-sourced Kameo actor when commands for the same business entity must agree on their order, or when the business needs to reconstruct past decisions. ReplayGuard records one-use assertions. An order service can put each order in its own stream. Independent streams can run on different workers. A single hot stream still serializes writes. ReplayGuard currently shares a stream per issuer, audience and service, so adding API replicas alone cannot increase that stream’s write capacity.
