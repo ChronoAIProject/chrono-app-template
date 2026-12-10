@@ -9,6 +9,7 @@ mod pagination;
 mod permissions;
 mod presence;
 mod replay;
+mod replay_bridge;
 mod runtime_policy;
 mod store;
 
@@ -79,7 +80,7 @@ struct Application {
     http: reqwest::Client,
 }
 impl Application {
-    // verus-boundary f86cd0a2354172a86519cb3bcc8bd0e9fb0a2ee82100a2644e065c375d5b40a5 Reads environment and typed URLs, applies public_service to the configured issuer and organization_config to the origin and organization ID, and constructs the authenticated HTTP client, stores and actors.
+    // verus-boundary ca05edc64a5bab625e9f4c62c672a8ddedfcd60a060fc859a8a2f4d7d6b0d05c Reads environment and typed URLs, applies public_service to the configured issuer and organization_config to the origin and organization ID, and constructs the authenticated HTTP client, stores and actors.
     async fn new(config: Value, env: &Settings) -> std::result::Result<App, Box<dyn Error>> {
         let mut config = catalog::AppConfig::parse(config, env)?;
         let agent_service = catalog::AgentService::from_settings(env)?;
@@ -118,7 +119,7 @@ impl Application {
             OrganizationConfig::InvalidOrganization => return Err("invalid NYXID_ORG_ID".into()),
         }
         let store = store::Store::new(env).await?;
-        let identity = identity::Verifier::new(env, &store.db, agent_service.as_ref())?;
+        let identity = identity::Verifier::new(env, &store, agent_service.as_ref())?;
         Ok(Arc::new(Self {
             config,
             spec,
