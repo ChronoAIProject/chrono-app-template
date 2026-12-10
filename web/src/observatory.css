@@ -103,7 +103,7 @@
   border: 1px solid var(--console-edge);
   border-left: 2px solid var(--text-accent);
 }
-.layout-observatory .resource-link:is(:hover, :focus-visible) {
+.layout-observatory .resource-link:hover {
   border-color: var(--text-accent);
   background: var(--panel-raised);
 }
