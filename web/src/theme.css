@@ -118,7 +118,7 @@
 }
 
 :root:is([data-theme='holo'], [data-theme='matrix'], [data-theme='light']) {
-  .portal-brand, .panel-label, .connected, .config-source, .header-menu summary {
+  .portal-brand, .panel-label, .connected, .config-source, .header-menu-trigger {
     font-family: var(--font-mono);
   }
 
@@ -132,7 +132,7 @@
     background: color-mix(in srgb, var(--positive) 8%, var(--panel));
     color: var(--positive);
   }
-  .device-switch, .device-switch button, .header-menu summary { border-radius: 999px; }
+  .device-switch, .device-switch button, .header-menu-trigger { border-radius: 999px; }
   .device-switch [aria-pressed='true'] {
     background: color-mix(in srgb, var(--accent) 18%, var(--panel));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, var(--line));
