@@ -4,6 +4,16 @@
 
 Follow requests through the web app and API, then choose how your own app acknowledges writes, recovers state and serves queries.
 
+<a id="business-design"></a>
+
+## Designing for the default deployment
+
+**The template has no Redis by default.** Its first-create spec provisions MongoDB alone, and local development uses MongoDB. Check the target deployment before selecting a store. Redis Streams provider support and a Redis service in CI describe capabilities of the library and test environment. [First-create spec](../infra/chrono-cd/release.mjs) · [Local and deployment configuration](../infra/chrono-cd/README.md)
+
+For example, the discussion API authorizes a reply, conditionally updates the topic in MongoDB and returns 201 after the write matches and succeeds. Another replica can read the reply after a restart. A single-use proxy assertion needs cross-replica deduplication. ReplayGuard appends the event at the expected version in the default MongoDB journal. Both operations work with the default resources. [Discussion writes](../api/src/discussions.rs) · [ReplayGuard](../api/src/replay.rs)
+
+For online fan-out, leased state or a hot cache, record the permitted message loss, expiry semantics or measured origin cost in the feature issue. Check Redis availability for that deployment. A recoverable write queue also requires an explicit Redis Streams durability and takeover policy. [Business design workflow and demos](../.agents/skills/app-frameworks/SKILL.md)
+
 ## Runtime architecture
 
 ```text

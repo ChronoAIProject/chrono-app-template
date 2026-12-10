@@ -1,11 +1,40 @@
 ---
 name: app-frameworks
-description: 为 Chrono App Template 应用设计和接入网页、Rust API、缓存、可恢复状态或定时任务时使用。指导比较 MongoDB、Redis 与 Kameo 方案，并验证生产业务判断。
+description: 业务需求分解、架构设计及接入应用功能时使用。按 chrono-kameo-es 完整示例、宿主 Redis 配置和恢复要求选择 MongoDB、缓存与 Kameo actor。
 ---
 
 # 在模板中接入应用功能
 
 先从宿主 SPEC 找到触发方、读取方和实际承诺。确定允许陈旧多久、应答后哪些信息必须经得起重启、哪些请求消耗外部配额。按这些要求对照已有路径与可行方案，用同一负载的调用数、延迟和恢复结果说明选择。缺少测量时标明待验证的假设。从宿主的 `api/Cargo.lock` 和 `web/package-lock.json` 核对所选版本。
+
+模板默认提供 MongoDB，新建应用默认没有 Redis。先看[模板默认配置与讨论回复实例](../../../docs/architecture.zh.md#business-design)。
+
+## 从需求到可验收的架构
+
+1. 在负责仓复用或创建需求 Issue。写出谁在什么入口遇到什么问题、现有路径的证据、对应 SPEC，以及用户怎样观察到成功或失败。把各项验收分别写成任务项。
+2. 涉及多个组件、仓库或交付阶段时，将父 Issue 作为路线图。按可独立验收的结果建立原生子 Issue，列明负责仓、前置依赖、实施顺序与交付目标。共性缺口在上游修复，下游子项负责采用和验证。
+3. 选组件前，按下表清点锁定版本的完整 DEMO。沿入口读到命令处理、写入、查询及故障断言。在设计 Issue 记录固定源码与验收出处、适用的业务操作和关键差异。对其余示例简述不适用的原因。升级依赖时重新从示例入口枚举子命令。
+4. 对每条业务操作画出调用方、写者、权威源、派生数据和读者。在设计中比较现有路径与可行替代，写清成功回执、权限与隔离键、跨副本竞争、允许陈旧多久、断线或重启后的恢复方式。按实际规模估算键数、保留期、外部调用与延迟，注明待测数据。涉及迁移时给出切换和回退条件。
+5. 将选择落实到生产入口、SPEC 及已登记的检查。用同一业务输入核对正常、重复、竞争或中断后的可见结果。落地后按各子项的验收逐项勾选、附证并以完成状态关闭，最后核对父项的跨仓结果。
+
+## 逐项分析 chrono-kameo-es 的 DEMO
+
+先从宿主 `api/Cargo.lock` 确认实际提交。下列入口属于 v0.5.1 的 `3aff548`。在该依赖仓检出这个提交，按 README 的前置条件运行需要复现的入口。例如 `cargo run --locked --example order_cluster -- tournament` 需要专用 MongoDB 数据库，`realtime` 还需要 Redis。将上游断言和宿主实测分开记录。[订单分派](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order.rs) · [集群子命令](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order_cluster.rs) · [运行条件](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/README.md)
+
+| 演练 | 设计要回答的问题 | 可核对的回执与故障边界 |
+| --- | --- | --- |
+| `order` 的默认入口、`ship`、`project`、`reconcile` | 状态属于进程、事件流还是查询文档？ | 默认三个进程各接受版本 1。具名订单按 ID 分派。持久化优先等待事件追加，异步写回的入队和最终写入有时间差，示例发货等到 `flush`。投影按版本补建。[执行与对账](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order.rs) |
+| `order_cluster` 默认三节点 | 同时发货或宿主退出后，谁能确认成功？ | 同一订单只接受一次。退出宿主、更新幸存节点的成员表后再读，仍为版本 1。应用负责成员变更。[故障演练](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order_cluster/demo.rs) |
+| `leaderboard` | 正式赛果与可重建排名如何衔接？ | 同结果 ID 重投不重复加分，载荷冲突被拒。若追加成功后投影中断，可重投原结果或按赛季重建。[计分与排名](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order_cluster/leaderboard.rs) |
+| `tournament` | 同一页面的五种操作各需什么保证？ | 名额用 MongoDB 条件更新，当前赛季留在终端，正式计分用持久事件，排名查贡献投影，浏览计数允许内存排队。用旧版本改名额会冲突，`flush-views` 后其他节点可读已确认计数。[赛事合同](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/docs/storage-contracts.md#赛事公开榜) |
+| `realtime` | 哪些信息只对在线者或租期内有效？ | Pub/Sub 至多一次，离线提示会错过。同一会话在两节点续心跳仍计一人，到期移出。正式赛果可从 MongoDB 查回。[三节点收发和过期断言](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order_cluster/live_demo.rs) |
+| `bench` | 热点在首次写、重复写还是 Top N 读取？ | 用同一并发度、新赛季和专用库比较三阶段吞吐、P95 与最终积分。上游回环网络的测量仅作复现基准。[压测方法和测量窗口](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/docs/cluster-benchmarks.md) |
+
+**后续观赛示例补足了七种存储组合。** 参考提交 `354ff75` 中，本地选赛季用内存，场务最近状态用 Redis（120 秒），榜单名额用 MongoDB。跨设备书签用内存与 Redis（保存后 24 小时），具名订单用内存与 MongoDB。已知场次的赛果卡用 Redis 与 MongoDB，命中续期 60 秒，失联可回源。完整 `card` 命令还从本地 actor 取赛季。关注清单最多五场，最近一次添加后保留 24 小时。这些是示例的业务期限。采用前核对本次操作的访问范围、允许丢失的数据、到期起点与回源成本。[七种组合与九种事件写入配置](https://github.com/ChronoAIProject/chrono-kameo-es/blob/354ff75797d43e889347b019d1fbfba66ec1b813/README.md#按业务数据所在位置选组合) · [换设备、冷读、热读及失联](https://github.com/ChronoAIProject/chrono-kameo-es/blob/354ff75797d43e889347b019d1fbfba66ec1b813/docs/realtime-audience.md) · [订单的重启和重建验收](https://github.com/ChronoAIProject/chrono-kameo-es/blob/354ff75797d43e889347b019d1fbfba66ec1b813/docs/order-acceptance.md)
+
+Redis 的用途由所需回执决定。临时状态用带到期时间的键，在线通知用 Pub/Sub，可重建内容用有权威回源的缓存。将 Redis Streams 用于事件库或写回队列需要单独核对 AOF、刷盘副本与故障切换，快照仍在 MongoDB。选择写回时还要给每条流分配单写者。[存储与队列合同](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/README.md)
+
+## 框架接入位置
 
 | 产品需要 | 接入位置与职责 |
 | --- | --- |
@@ -24,8 +53,6 @@ description: 为 Chrono App Template 应用设计和接入网页、Rust API、�
 - 可从权威源重新读取且允许短暂陈旧的数据，先比较直接查询和已有 Redis 缓存。对固定版本的内容，键包含资源、版本与必要的访问范围，先校验调用者权限。写入时原子设置过期时间，读取不续期，到期由 Redis 自动清除。用冷读、热读、过期、Redis 掉线后的实际回源次数核对收益。
 - 应答后仍须处理的回调、外部写入和补查工作，先比较 MongoDB 条件更新与持久化优先的事件流。单个文档能保存进度时，记录业务对象、已核验版本及下次到期时间，按同一版本认领和提交。若需求包括逐命令回放或从快照重建历史，比较事件追加、快照、投影的成本。仅当可接受应答后的丢失窗口时，考虑内存或异步写回队列。
 - 单进程内合并重复读取或串行更新可用已有 Kameo actor。多副本都可能收到同一事件时，再比较 MongoDB 条件认领和共享日志的版本冲突处理。以重复、乱序、漏投、重启和接管时的实际外部请求及最终状态验收。
-
-模板当前锁定 chrono-kameo-es v0.5.1。`order` 演示内存、异步写回、持久化优先和可重建的 MongoDB 投影；`order_cluster` 演示三个节点在共享 MongoDB 日志上的激活和恢复。下游版本变化时，从自己的锁文件找到对应提交，再核对示例及其应答时刻。Redis Streams 在这些示例中可作为日志或队列，业务缓存的过期策略要按调用方需求单独选择。[订单示例](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order.rs) · [集群示例](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order_cluster.rs)
 
 ## 把 SPEC 的判断落到生产代码
 
