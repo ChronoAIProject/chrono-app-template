@@ -100,7 +100,7 @@ nyxid proxy request "$SERVICE_SLUG" "api/v1/threads/$THREAD_ID/comments" --via-s
 
 通过 `EVENT_STORE_PROVIDER=redis` 和 `REDIS_URL` 选择 Redis。使用 Redis 7.2 以上的主节点，启用 AOF 并设置 `maxmemory-policy noeviction`。需要副本刷盘确认时设置 `REDIS_AOF_REPLICAS`，故障切换时提升含已确认写入的副本。通过 `EVENT_STORE_PROVIDER=mongo` 选择应用已有的 MongoDB，每份断言单独一条文档，按多数派日志确认写入，使用 TTL 索引清理。首次领取时 API 核对 Redis 的 AOF 与内存策略。所有副本使用同一 Redis 实例及逻辑库，MongoDB 记录该应用的存储选择。省略 provider 时使用 MongoDB，其他功能仍可独立配置 Redis。
 
-从事件流版本滚动升级时，先将所有新副本设为 `NYXID_REPLAY_BRIDGE=true`，同时向原日志和新键存储领取，每次两侧都确认后才接受断言。确认最后一个旧副本退出、在途请求全部结束后，等待至少 65 秒，再加上 API 主机之间可能的最大时钟差，随后滚动切换至 `NYXID_REPLAY_BRIDGE=false`。登记的发布入口会设置标记，核对过渡副本的版本，等待 66 秒后按已验收的 generation 提交切换。旧进程可接受签发时间领先其时钟 5 秒、有效期长达 60 秒的断言。回滚时先将全部副本切回过渡模式，经过相同的等待窗口再部署旧版。整个过渡期间保持两侧存储和配置可用。
+现有事件流部署先升级到此过渡镜像。该版本默认同时向原日志和选定键存储领取，两侧都确认才接受断言。登记的发布入口更新镜像引用，并核对所有 API Pod，包括正在退出的副本。最后一个旧 Pod 退出后，各副本保持已核验的过渡镜像摘要至少 66 秒。有可测主机时钟偏差时延长等待。然后发布独立键版本。回退到旧事件流时同样先发布这个过渡摘要，等待旧断言过期后再回退。两阶段保留原日志及连接配置。
 
 ## 讨论空间
 

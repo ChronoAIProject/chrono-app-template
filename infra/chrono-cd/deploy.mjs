@@ -55,6 +55,9 @@ function verifyStatus(status, images, spec) {
     }
     const digest = image.split('@')[1];
     const readyPods = service?.pods?.filter(pod => pod.ready === true) ?? [];
+    if (name.endsWith('-api') && (readyPods.length !== service?.pods?.length || readyPods.length !== service?.replicas)) {
+      throw new Error(name + ' still has a retiring or unready API pod');
+    }
     const allDigests = readyPods.every(pod => {
       const running = pod.app_container?.image_id;
       return policy.pod_digest(running === digest, Boolean(running?.endsWith('@' + digest)),
@@ -94,72 +97,48 @@ export async function deploy(options, manifest, {
     return response.json();
   }
 
+  const current = await call(target.paths.app, { allowMissing: true });
+  let spec = manifest;
+  if (current) {
+    checkIdentity(current, options);
+    spec = updateSpec(current, services);
+  }
+  const matches = current ? Object.entries(services).map(([name, { image, env }]) => {
+    const live = current.spec.services[name];
+    return live.image === image && (!env || live.env?.NYXID_ORG_ID === env.NYXID_ORG_ID);
+  }) : [false, false];
+  let applied = current;
+  if (policy.apply(Boolean(current), matches[0], matches[1])) {
+    const generation = current?.generation ?? 0;
+    applied = await call(target.paths.app, { method: 'PUT', body: spec, generation });
+    checkIdentity(applied, options);
+    if (!policy.next_generation(integer(generation), integer(applied.generation))) throw new Error('PUT 响应的 generation 不符合本次更新');
+    report('chrono-cd 已接收 generation ' + applied.generation + '。60 秒后验收部署。');
+    await pause(rolloutDelay);
+  }
+  report('读取集群状态 ' + target.paths.status + '，generation ' + applied.generation);
+  const status = await call(target.paths.status);
+  verifyStatus(status, services, spec);
   const apiName = target.prefix + '-api';
-  async function roll(current, bridge) {
-    let spec = structuredClone(manifest);
-    if (current) {
-      checkIdentity(current, options);
-      spec = updateSpec(current, services);
-    }
-    const api = spec.services[apiName];
-    api.env = { ...api.env, NYXID_REPLAY_BRIDGE: String(bridge) };
-    const matches = current ? Object.entries(services).map(([name, { image, env }]) => {
-      const live = current.spec.services[name];
-      const migrated = name !== apiName || live.env?.NYXID_REPLAY_BRIDGE === String(bridge);
-      return migrated && live.image === image && (!env || live.env?.NYXID_ORG_ID === env.NYXID_ORG_ID);
-    }) : [false, false];
-    let applied = current;
-    if (policy.apply(Boolean(current), matches[0], matches[1])) {
-      const generation = current?.generation ?? 0;
-      applied = await call(target.paths.app, { method: 'PUT', body: spec, generation });
-      checkIdentity(applied, options);
-      if (!policy.next_generation(integer(generation), integer(applied.generation))) throw new Error('PUT 响应的 generation 不符合本次更新');
-      report('chrono-cd 已接收 generation ' + applied.generation + '。60 秒后验收部署。');
-      await pause(rolloutDelay);
-    }
-    report('读取集群状态 ' + target.paths.status + '，generation ' + applied.generation);
-    const status = await call(target.paths.status);
-    verifyStatus(status, services, spec);
-    if (bridge) {
-      const apiStatus = status.services[apiName];
-      // Terminating pods may still complete assertions after leaving the endpoints.
-      if (apiStatus.pods.length !== apiStatus.replicas || apiStatus.pods.some(pod => !pod.ready)) {
-        throw new Error('Waiting for all previous API pods to exit before completing replay migration');
-      }
-    }
-    const actual = await call(target.paths.app);
-    checkIdentity(actual, options);
-    if (!policy.same_rollout(integer(applied.generation), integer(actual.generation), actual.owner === applied.owner)) {
-      throw new Error('部署验收期间目标应用已更改');
-    }
-    for (const [name, { image, env }] of Object.entries(services)) {
-      const live = actual.spec?.services?.[name];
-      if (env && live?.env?.NYXID_ORG_ID !== env.NYXID_ORG_ID) {
-        throw new Error(name + ' 的 NYXID_ORG_ID 与部署组织不符');
-      }
-      if (!policy.live_image(live?.image === image, live?.image_digest === image.split('@')[1])) {
-        throw new Error(name + ' 的线上镜像引用或摘要与本次构建不符');
-      }
-    }
-    if (actual.spec.services[apiName].env?.NYXID_REPLAY_BRIDGE !== String(bridge)) {
-      throw new Error('The live API replay migration setting differs from the requested mode');
-    }
-    return { actual, phase: status.phase };
+  report('Verified all ' + status.services[apiName].pods.length + ' API pods at ' + services[apiName].image);
+  const actual = await call(target.paths.app);
+  checkIdentity(actual, options);
+  if (!policy.same_rollout(integer(applied.generation), integer(actual.generation), actual.owner === applied.owner)) {
+    throw new Error('部署验收期间目标应用已更改');
   }
-
-  let current = await call(target.paths.app, { allowMissing: true });
-  if (current && current.spec?.services?.[apiName]?.env?.NYXID_REPLAY_BRIDGE !== 'false') {
-    const staged = await roll(current, true);
-    // The last old pod could accept a 60 s assertion issued up to 5 s ahead.
-    report('All API pods use both claim stores. Waiting 66 seconds for existing assertions to expire.');
-    await pause(66_000);
-    current = staged.actual;
+  for (const [name, { image, env }] of Object.entries(services)) {
+    const live = actual.spec?.services?.[name];
+    if (env && live?.env?.NYXID_ORG_ID !== env.NYXID_ORG_ID) {
+      throw new Error(name + ' 的 NYXID_ORG_ID 与部署组织不符');
+    }
+    if (!policy.live_image(live?.image === image, live?.image_digest === image.split('@')[1])) {
+      throw new Error(name + ' 的线上镜像引用或摘要与本次构建不符');
+    }
   }
-  const { actual, phase } = await roll(current, false);
   const url = new URL(actual.url);
   if (url.protocol !== 'https:') throw new Error('chrono-cd 返回的应用地址无效');
   return { project: actual.project, app: actual.name, generation: actual.generation,
-    revision: actual.revision, url: url.origin, status: phase };
+    revision: actual.revision, url: url.origin, status: status.phase };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

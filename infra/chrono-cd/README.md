@@ -16,7 +16,7 @@ Project and app names accept 1–40 lowercase letters, digits and internal hyphe
 
 ## Proxy identity event storage
 
-All API replicas use the same Redis or MongoDB store for one-use assertions. The registered deployer transitions existing installations through dual claims and waits for outstanding assertions to expire. For a manual rollout or rollback, use the same expiry boundary. [Upgrade procedure](../../api/README.md#assertion-recovery)
+All API replicas use the same Redis or MongoDB store for one-use assertions. Roll out the bridge image, verify that every API pod runs that digest and wait for outstanding assertions to expire before releasing the keyed image. Use the same bridge and expiry window when returning to the journal version. [Upgrade procedure](../../api/README.md#assertion-recovery)
 
 ## MongoDB
 
