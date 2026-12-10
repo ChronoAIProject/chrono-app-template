@@ -13,7 +13,7 @@ description: 为 Chrono App Template 应用设计和接入网页、Rust API、�
 | HTTP 或共享服务 | 在 `api/src/main.rs` 将业务 Axum 路由挂到现有路由树。Summer 通过 `add_component` 登记共享实例，`summer-web` 装配路由。沿用现有身份校验、HTTP 状态和 OpenAPI 登记。 |
 | 页面需要及时收到 actor 的计算结果 | 参考 `api/src/presence.rs` 和开发者架构页。通过现有 Summer/Axum 路由升级 WebSocket，actor 用 Tokio `watch` 发布最近完整快照。重连先取当前值，离页释放订阅。 |
 | 查询与保存 | 从共享 `Application` 复用 MongoDB 连接。列表和统计在数据库里过滤、聚合和排序。讨论区展示了直接读写文档和有索引的分页。 |
-| 命令需要串行、状态有唯一写者 | 用 Kameo actor 接收业务消息。调用者需要确认计算已完成时等待消息回复。模板中的 `api/src/replay.rs` 展示了 actor 的接入；业务需要持久历史与重放时再用事件存储。 |
+| 命令需要串行、状态有唯一写者 | 用 Kameo actor 接收业务消息。调用者需要确认计算已完成时等待消息回复。模板中的 `api/src/presence.rs` 用 actor 管理连接。业务需要持久历史与重放时再用事件存储。 |
 | 自有状态按时刷新 | 常驻 actor 持有快照、时钟和刷新规则，用一次延时自消息预约下一次工作。HTTP 向该 actor 读取快照。 |
 | 独立业务日程 | 需要独立于某个 actor 的定时作业时，可用 Summer 装配 `summer-job`，由服务进程管理其生命周期。 |
 
@@ -25,7 +25,7 @@ description: 为 Chrono App Template 应用设计和接入网页、Rust API、�
 - 应答后仍须处理的回调、外部写入和补查工作，先比较 MongoDB 条件更新与持久化优先的事件流。单个文档能保存进度时，记录业务对象、已核验版本及下次到期时间，按同一版本认领和提交。若需求包括逐命令回放或从快照重建历史，比较事件追加、快照、投影的成本。仅当可接受应答后的丢失窗口时，考虑内存或异步写回队列。
 - 单进程内合并重复读取或串行更新可用已有 Kameo actor。多副本都可能收到同一事件时，再比较 MongoDB 条件认领和共享日志的版本冲突处理。以重复、乱序、漏投、重启和接管时的实际外部请求及最终状态验收。
 
-模板当前锁定 chrono-kameo-es v0.5.1。`order` 演示内存、异步写回、持久化优先和可重建的 MongoDB 投影；`order_cluster` 演示三个节点在共享 MongoDB 日志上的激活和恢复。下游版本变化时，从自己的锁文件找到对应提交，再核对示例及其应答时刻。Redis Streams 在这些示例中可作为日志或队列，业务缓存的过期策略要按调用方需求单独选择。[订单示例](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order.rs) · [集群示例](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order_cluster.rs)
+以下示例使用 chrono-kameo-es v0.5.1。`order` 演示内存、异步写回、持久化优先和可重建的 MongoDB 投影；`order_cluster` 演示三个节点在共享 MongoDB 日志上的激活和恢复。下游版本变化时，从自己的锁文件找到对应提交，再核对示例及其应答时刻。Redis Streams 在这些示例中可作为日志或队列，业务缓存的过期策略要按调用方需求单独选择。[订单示例](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order.rs) · [集群示例](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/examples/order_cluster.rs)
 
 ## 把 SPEC 的判断落到生产代码
 

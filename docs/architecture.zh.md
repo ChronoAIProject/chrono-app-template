@@ -18,9 +18,8 @@ Browser
 |                               +-- Login and roles --> NyxID
 |                               +-- Grants and discussions --> MongoDB
 |                               +-- Signed proxy assertions
-|                                   +-- ReplayGuard (Kameo, per process)
-|                                       +-- EventStore --> MongoDB (default) or Redis Streams
-|                                       +-- StateStore --> MongoDB (snapshots)
+|                                   +-- Cached issuer public keys (per process)
+|                                   +-- One key per assertion --> Redis or MongoDB
 |
 +-- Nyx Assistant SDK
     +-- Authorization --> NyxID
@@ -47,7 +46,7 @@ API 读取 `APP_CONFIG_PATH`（默认 `../app.config.json`）和部署环境，�
 
 ### ReplayGuard
 
-每个 API 进程用一个 Kameo `ReplayGuard` 为所有用户判重。签发方、受众及服务 ID 相同的副本共享同一条事件流。actor 等事件存储按预期版本确认持久化后，才更新内存并接受断言。各副本合计最多记录 10,000 个未过期的断言编号，一个用户用三份新断言发起请求会占三条。进程重启时先读最近的快照，再重放后续事件。[断言恢复、快照与日志清理](../api/README.zh.md#断言状态恢复) · [身份指南](identity.zh.md) 官方订单示例同样用持久化优先模式在共享事件流上处理并发命令。[订单示例](https://github.com/ChronoAIProject/chrono-kameo-es/blob/v0.5.1/examples/order.rs)
+各 API 进程使用签发方公钥的缓存快照验签。刷新公钥期间，其他请求仍可用有效的缓存公钥验签。所有副本共用同一 Redis 或 MongoDB 存储，按签发方、受众、服务和断言编号分别领取。只有存储确认写入后，副本才接受断言。重启的进程直接使用同一批记录。[断言存储与升级](../api/README.zh.md#断言状态恢复) · [身份指南](identity.zh.md)
 
 ## 业务选型与自动扩容
 
@@ -58,14 +57,14 @@ API 读取 `APP_CONFIG_PATH`（默认 `../app.config.json`）和部署环境，�
 | 评论、账户设置、普通表单 | 直接条件更新 MongoDB | 数据库确认写入 | 按文档原子更新，按配置的写关注恢复 | MongoDB 复合索引 | 无状态 API 副本 |
 | 临时房间、单局辅助状态 | `Entity::memory()` | 内存状态更新完成 | 重启清空；同一实体由单个进程处理 | actor 内存 | 按房间或会话分配所有者 |
 | 单写者处理的有序更新 | `Entity::write_behind` 或 `Entity::write_behind_with_queue` + MongoDB 或 Redis 事件库 | 内存状态已更新，选定的队列已确认入队 | 各队列的恢复语义见下表，`flush()` 等待事件写入与消费确认 | 所有者内存或持久化投影 | 按独立业务流分片 |
-| 订单状态、一次性断言 | `Entity::open` + MongoDB | 预期版本追加已持久化，内存已更新 | 跨副本版本竞争时重新求值，可从快照与尾部恢复 | 权威状态或 MongoDB 索引 | 独立订单、租户或服务流 |
+| 订单状态 | `Entity::open` + MongoDB | 预期版本追加已持久化，内存已更新 | 跨副本版本竞争时重新求值，可从快照与尾部恢复 | 权威状态或 MongoDB 索引 | 独立订单、租户或服务流 |
 | 有顺序要求且选用 Redis 日志 | `Entity::open` + Redis Streams | 预期版本追加并取得配置的刷盘确认，内存已更新 | 快照存 MongoDB；故障切换要提升含已确认写入的副本 | 权威状态或独立读模型 | 多流并行，同一流保持有序 |
 | 可延迟的筛选、排序、分页 | 任一持久化事件组合 + `MongoProjection` | 写侧按所选模式确认，投影稍后可见 | 按版本更新查询文档，任务可重试和重建 | MongoDB 复合索引 | 独立读服务与投影消费者 |
 | 分词、相关性排序、多维聚合 | 任一持久化事件组合 + `ElasticsearchProjection` | 写侧按所选模式确认，索引刷新后可搜索 | 外部版本阻止迟到任务覆盖新文档 | Elasticsearch 索引 | 搜索节点、索引分片和投影消费者 |
 
 ### 异步写回队列
 
-每条异步写回流由一个写者负责。队列和 EventStore 独立选择，例如队列用 Redis Streams，事件用 MongoDB，快照也用 MongoDB。纯内存 actor 和持久化优先模式直接调用原有入口。模板的 ReplayGuard 要在多个副本之间确认断言只消费一次，因此使用持久化优先。
+每条异步写回流由一个写者负责。队列和 EventStore 独立选择，例如队列用 Redis Streams，事件用 MongoDB，快照也用 MongoDB。纯内存 actor 和持久化优先模式直接调用原有入口。
 
 ```text
 Entity.execute
@@ -96,7 +95,7 @@ Entity.execute
 
 **普通读写用 MongoDB。** 讨论、评论和 OAuth 授权只需要当前状态。模板直接按文档检查权限。发布回复时，MongoDB 确认条件更新命中目标话题后，API 才返回 HTTP 201。API 重启后，下一次请求仍从同一 MongoDB 集合读取话题和回复。流量增加时，负载均衡可把请求分给多个 API 副本，同时要核对查询计划、连接数和数据库容量。[讨论空间与存储](../api/README.zh.md#讨论空间)
 
-**需要命令顺序或历史恢复时用 Kameo 事件溯源。** ReplayGuard 记录已经消费的一次性断言。订单系统可以每个订单一条流，不同订单交给不同 worker 并行处理。同一条热点流的写入仍要串行。模板的 ReplayGuard 按签发方、受众和服务共享流，单纯增加 API 副本无法提高这条流的写入上限。
+**需要命令顺序或历史恢复时用 Kameo 事件溯源。** 订单系统可以每个订单一条流，独立订单交给不同 worker 并行处理。同一热点流的写入仍要串行。[订单示例](https://github.com/ChronoAIProject/chrono-kameo-es/blob/v0.5.1/examples/order.rs)
 
 ### 游标分页与索引
 
@@ -123,4 +122,4 @@ db.discussionThreads.find(
 
 **自动扩缩容由部署平台执行。** Kubernetes 配置了资源请求和 Metrics API 后，可以用 HPA 按 CPU 扩缩 API 副本。投影 worker 可以按队列积压量或最旧任务等待时间扩缩。副本上限要计入数据库连接预算。模板当前所在的 chrono-cd 租户环境使用固定副本数。平台内部环境支持 `autoscaling: {min_replicas, max_replicas, cpu_utilization}`。本项目尚未测量生产吞吐或自动扩容阈值。[Kubernetes Pod 水平自动扩缩容](https://kubernetes.io/zh-cn/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)
 
-存储、快照及两种投影实现都在独立 Rust 库中。模板显式编写业务命令、事件和状态转换。[独立库和可运行的 Kameo 订单示例](https://github.com/ChronoAIProject/chrono-kameo-es/tree/v0.5.1)
+存储、快照及两种投影实现都在独立 Rust 库中。[独立库和可运行的 Kameo 订单示例](https://github.com/ChronoAIProject/chrono-kameo-es/tree/v0.5.1)

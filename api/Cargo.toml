@@ -17,6 +17,7 @@ kameo = { version = "0.22", default-features = false, features = ["macros"] }
 futures-util = "0.3"
 jsonwebtoken = { version = "12.0", default-features = false, features = ["aws_lc_rs"] }
 mongodb = { version = "3", default-features = false, features = ["bson-3", "compat-3-3-0", "rustls-tls", "dns-resolver"] }
+redis = { version = "1", default-features = false, features = ["connection-manager", "tokio-rustls-comp", "tls-rustls-webpki-roots"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 ring = "0.17"
 serde = { version = "1", features = ["derive"] }
