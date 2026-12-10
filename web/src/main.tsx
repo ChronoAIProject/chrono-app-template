@@ -6,7 +6,6 @@ import '@fontsource-variable/mona-sans/wght.css'
 import '@fontsource-variable/geist/wght.css'
 import { AppPage } from './AppPage'
 import { LanguageSwitcher } from './LanguageSwitcher'
-import { useHeaderMenus } from './HeaderMenu'
 import { Studio } from './Studio'
 import { useAccountShell } from './useAccountShell'
 import { requestSession } from './account'
@@ -54,8 +53,7 @@ function Application() {
   const [error, setError] = useState<ConfigError | null>(null)
   const [attempt, setAttempt] = useState(0)
   const t = messages(locale, 'shell')
-  const menus = useHeaderMenus()
-  const shell = useAccountShell(page, locale, base, menus)
+  const shell = useAccountShell(page, locale, base)
   const { account, subject, serviceChat } = shell
   const topic = isDeveloperTopic(page) ? page : undefined
   const section = topic ? 'developers' : page
@@ -190,9 +188,10 @@ function Application() {
       <nav className="main-nav" aria-label={t.nav}>
         {pages.map(({ id, icon: Icon }) => <a key={id} className={section === id ? 'active' : ''} aria-current={section === id ? 'page' : undefined} href={pageHref(locale, id)}><Icon size={15} aria-hidden="true" />{t[id]}</a>)}
       </nav>
-      <div className="portal-tools">
+      {/* Let the destination heading keep focus when a menu item changes the page or section. */}
+      <div className="portal-tools" key={page + location.hash}>
         <a className="docs-link" href={links.docs} aria-label={t.docs} target="_blank" rel="noreferrer"><BookOpen size={15} /><span>{t.docs}</span><ArrowUpRight size={13} /></a>
-        <LanguageSwitcher menus={menus} locale={locale} label={t.language} onSelect={selectLanguage} />
+        <LanguageSwitcher locale={locale} label={t.language} onSelect={selectLanguage} />
         {shell.menu}
       </div>
     </div></header>
