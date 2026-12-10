@@ -1,10 +1,22 @@
 use super::*;
 use mongodb::{
     bson::{doc, Document},
-    options::{ClientOptions, IndexOptions},
+    error::{ErrorKind, WriteFailure},
+    options::{
+        Acknowledgment, ClientOptions, CollectionOptions, IndexOptions, ReadConcern, WriteConcern,
+    },
     Client, Collection, Database, IndexModel,
 };
 use tokio::sync::OnceCell;
+
+// verus-boundary d89b448e858773aeda92112d59bda7623a872c412bbb974abd83fda22217d273 Decodes the MongoDB duplicate-key code from the driver's command and write error variants.
+pub(crate) fn duplicate_key(error: &mongodb::error::Error) -> bool {
+    match error.kind.as_ref() {
+        ErrorKind::Command(error) => error.code == 11000,
+        ErrorKind::Write(WriteFailure::WriteError(error)) => error.code == 11000,
+        _ => false,
+    }
+}
 
 pub struct Store {
     pub db: Database,
@@ -12,6 +24,20 @@ pub struct Store {
     grants: OnceCell<Collection<Document>>,
 }
 impl Store {
+    // verus-boundary 57b4dbe1ad34ccdb033a6538d4eef66e07bfb6e025d486b783f3484ba841d29c Obtains a MongoDB collection using majority read concern and journaled majority write concern.
+    pub(crate) fn durable_collection(&self, name: &str) -> Collection<Document> {
+        let concern = WriteConcern::builder()
+            .w(Acknowledgment::Majority)
+            .journal(true)
+            .build();
+        self.db.collection_with_options(
+            name,
+            CollectionOptions::builder()
+                .write_concern(concern)
+                .read_concern(ReadConcern::majority())
+                .build(),
+        )
+    }
     // verus-boundary 45b06355e57e2b63030db1cde6d78957efd1e8c4119ec3e7f77cd0a4bfcebed3 Parses MongoDB options, configures the driver and uses configured_database to select the explicit or URI database before applying the app default.
     pub async fn new(env: &Settings) -> std::result::Result<Self, Box<dyn Error>> {
         let mut opts = ClientOptions::parse(

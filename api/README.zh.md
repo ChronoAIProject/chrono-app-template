@@ -96,17 +96,11 @@ nyxid proxy request "$SERVICE_SLUG" "api/v1/threads/$THREAD_ID/comments" --via-s
 
 ## 断言状态恢复
 
-模板用 Cargo 引用独立库。讨论数据通过 MongoDB 驱动直接读写。[chrono-kameo-es](https://github.com/ChronoAIProject/chrono-kameo-es)
+所有 API 副本连接同一个领取存储。签发方、受众、服务和断言编号共同构成唯一键。只有存储确认持久写入且断言仍有效，API 才接受请求。重启后直接使用这些记录。
 
-每个 API 进程用一个 Kameo `ReplayGuard` 为所有用户判重。签发方、受众及服务 ID 相同的副本共享同一条事件流。actor 等事件存储按预期版本确认持久化后，才更新内存并接受断言。各副本合计最多记录 10,000 个未过期的断言编号，一个用户用三份新断言发起请求会占三条。进程重启时先读最近的快照，再重放后续事件。
+通过 `EVENT_STORE_PROVIDER=redis` 和 `REDIS_URL` 选择 Redis。使用 Redis 7.2 以上的主节点，启用 AOF 并设置 `maxmemory-policy noeviction`。需要副本刷盘确认时设置 `REDIS_AOF_REPLICAS`，故障切换时提升含已确认写入的副本。通过 `EVENT_STORE_PROVIDER=mongo` 选择应用已有的 MongoDB，每份断言单独一条文档，按多数派日志确认写入，使用 TTL 索引清理。首次领取时 API 核对 Redis 的 AOF 与内存策略。所有副本使用同一 Redis 实例及逻辑库，MongoDB 记录该应用的存储选择。省略 provider 时使用 MongoDB，其他功能仍可独立配置 Redis。
 
-默认配置为 `EVENT_STORE_PROVIDER=mongo` 和 `STATE_STORE_PROVIDER=mongo`。项目已有的 MongoDB 分别在两个集合中存储事件与快照。MongoDB 通过条件更新按预期版本追加事件，并等待多数派写入日志确认。每 256 个版本封存一页，支持单节点 MongoDB 和副本集。
-
-要在 Redis 中创建事件流，设置 `EVENT_STORE_PROVIDER=redis`。本地开发启用代理身份且选择此实现时，会在 26379 端口启动 Redis。生产环境通过服务密钥 `REDIS_URL` 指向 Redis 7.2 或以上的持久化主节点，开启 AOF 和 `noeviction`。每次追加在同一连接执行带版本检查的 `XADD` 和 `WAITAOF`。`REDIS_AOF_REPLICAS` 指定额外需要确认刷盘的副本数，默认 0。故障切换时需要提升含有已确认写入的副本。
-
-所有 API 副本使用同一组存储。首次使用时，MongoDB 记录该事件流绑定的事件存储实现。副本配置冲突、追加结果无法确认或快照之后存在事件缺口时，代理请求返回 503。空闲 5 秒后，后台将状态和版本保存为快照。默认保留事件。启用 `NYXID_REPLAY_PRUNE_LOGS=true` 时，每轮空闲最多清理 256 条已经被持久快照覆盖的事件。清理开启后，应一起备份快照及后续事件。
-
-首次从纯内存版本切换时，旧进程此前接受过的断言无法回填。需要跨版本保证一次性时，应先停旧实例并等旧断言过期，再开放新实例流量。
+从事件流版本滚动升级时，先将所有新副本设为 `NYXID_REPLAY_BRIDGE=true`，同时向原日志和新键存储领取，每次两侧都确认后才接受断言。确认最后一个旧副本退出、在途请求全部结束后，等待至少 65 秒，再加上 API 主机之间可能的最大时钟差，随后滚动切换至 `NYXID_REPLAY_BRIDGE=false`。登记的发布入口会设置标记，核对过渡副本的版本，等待 66 秒后按已验收的 generation 提交切换。旧进程可接受签发时间领先其时钟 5 秒、有效期长达 60 秒的断言。回滚时先将全部副本切回过渡模式，经过相同的等待窗口再部署旧版。整个过渡期间保持两侧存储和配置可用。
 
 ## 讨论空间
 

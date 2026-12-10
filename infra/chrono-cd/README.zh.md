@@ -16,7 +16,7 @@
 
 ## 代理身份事件存储
 
-默认部署使用已有的 MongoDB 插件保存事件和快照。选择 `EVENT_STORE_PROVIDER=redis` 时，通过 API 服务密钥 `REDIS_URL` 连接开启 AOF 的持久化 Redis，快照仍由 MongoDB 保存。[刷盘确认和空闲清理配置](../../api/README.zh.md#断言状态恢复)
+所有 API 副本共用同一 Redis 或 MongoDB 存储领取一次性断言。登记的发布入口让已有部署先在两侧领取，再等待旧断言过期后切换。手动升级或回滚时沿用相同的有效期边界。[升级与回滚步骤](../../api/README.zh.md#断言状态恢复)
 
 ## MongoDB
 
