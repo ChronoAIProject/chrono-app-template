@@ -100,7 +100,11 @@ nyxid proxy request "$SERVICE_SLUG" "api/v1/threads/$THREAD_ID/comments" --via-s
 
 通过 `EVENT_STORE_PROVIDER=redis` 和 `REDIS_URL` 选择 Redis。使用 Redis 7.2 以上的主节点，启用 AOF 并设置 `maxmemory-policy noeviction`。需要副本刷盘确认时设置 `REDIS_AOF_REPLICAS`，故障切换时提升含已确认写入的副本。通过 `EVENT_STORE_PROVIDER=mongo` 选择应用已有的 MongoDB，每份断言单独一条文档，按多数派日志确认写入，使用 TTL 索引清理。首次领取时 API 核对 Redis 的 AOF 与内存策略。所有副本使用同一 Redis 实例及逻辑库，MongoDB 记录该应用的存储选择。省略 provider 时使用 MongoDB，其他功能仍可独立配置 Redis。
 
-现有事件流部署先升级到此过渡镜像。该版本默认同时向原日志和选定键存储领取，两侧都确认才接受断言。登记的发布入口更新镜像引用，并核对所有 API Pod，包括正在退出的副本。最后一个旧 Pod 退出后，各副本保持已核验的过渡镜像摘要至少 66 秒。有可测主机时钟偏差时延长等待。然后发布独立键版本。回退到旧事件流时同样先发布这个过渡摘要，等待旧断言过期后再回退。两阶段保留原日志及连接配置。
+新部署可以直接使用独立键版本。仍在使用事件日志的部署，包括跳过过渡版本的跨版升级，都要先发布双领取镜像。本模板已上线验证的过渡镜像为
+
+`ghcr.io/chronoaiproject/chrono-app-template-api@sha256:93089cfa8e8afc3e22481a2db08c71cf9a8a0d17bf7a9b9fa785c8df70ae6521`
+
+派生应用使用自己的业务镜像，在其中接入过渡版本的双领取实现，保留本应用的路由、断言作用域、数据库和服务配置，并记录实际部署的摘要。核实所有 API Pod 均使用该摘要，退出中的 Pod 已全部离开。从这一时刻起保持过渡版本至少 66 秒，有可测主机时钟偏差时延长等待，然后发布独立键版本。回退到旧事件流版本时，先恢复同一个过渡摘要，核实所有 Pod，等待相同窗口，再切回旧版。[过渡源码](https://github.com/ChronoAIProject/chrono-app-template/tree/f367311b6a06bff2a2b10965e0d9f19ec61610ff) · [模板 Pod 与摘要回执](https://github.com/ChronoAIProject/chrono-app-template/actions/runs/48639952277/job/149491443088)
 
 ## 讨论空间
 

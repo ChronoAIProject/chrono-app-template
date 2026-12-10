@@ -130,7 +130,7 @@ pub struct ReplayScope {
 }
 
 impl ReplayScope {
-    // verus-boundary e4b5d9eda27d73964167a375a1a5dab64d0f64eaa4b8e9d6f2da3ac48d8cfc12 Constructs the original namespace and provider when the deployer enables the bridge and retains the keyed scope for every mode.
+    // verus-boundary b29c30d24dd7d8c8b8749413e9ae516ac016c055a6be6aa6c051a43d53393513 Constructs the original namespace and provider when the deployer enables the bridge and retains the keyed scope for every mode.
     pub fn new(
         store: &store::Store,
         env: &Settings,
@@ -139,7 +139,7 @@ impl ReplayScope {
     ) -> std::result::Result<Self, Box<dyn Error>> {
         let bridge = env
             .get("NYXID_REPLAY_BRIDGE")
-            .map_or(Ok(true), |value| value.parse())?;
+            .map_or(Ok(false), |value| value.parse())?;
         let legacy = if bridge {
             let stores =
                 chrono_kameo_es::providers(&store.db, &serde_json::to_string(namespace)?, env)
@@ -194,6 +194,7 @@ mod tests {
                 std::env::var("TEST_MONGODB_URI").unwrap(),
             ),
             ("MONGODB_DATABASE".into(), database.clone()),
+            ("NYXID_REPLAY_BRIDGE".into(), "true".into()),
         ]
         .into();
         if redis {
@@ -204,7 +205,7 @@ mod tests {
         let keyed_guard = ReplayGuard::new(&store, &env).unwrap();
         let issuer = format!("https://{database}.test");
         let mut keyed_env = env.clone();
-        keyed_env.insert("NYXID_REPLAY_BRIDGE".into(), "false".into());
+        keyed_env.remove("NYXID_REPLAY_BRIDGE");
         for (namespace, key) in [
             (
                 vec!["nyxReplay", &issuer, "aud", "service"],
