@@ -59,7 +59,7 @@ The template repository deploys its default branch `dev` to the ChronoAI organiz
 
 For a manual update choose the same project, app and organization in **Publish Nyx app**. Download the new artifacts and run the update command. Its `PATCH` updates both images and, for an organization deployment, sets the API’s `NYXID_ORG_ID` to the selected owner. Other environment, resource and service settings are preserved. To roll back, apply a previous successful run's `images.patch.json` to the same target while its digests are still available in GHCR.
 
-After an automatic apply, the deployment job allows 60 seconds for startup and reads status once. If the app is still `progressing`, retain the run's artifact. Once rollout completes, rerun the deployment job with that artifact. An already-applied release can be verified without another write.
+After chrono-cd accepts the write, the job records the generation, waits eight minutes, and reads cluster status once. An ongoing rollout or a draining API pod leaves verification pending. When you receive a completion signal, download `app.json` from the original run. From the same commit and deployment environment, run `CD_VERIFY_GENERATION=N node infra/chrono-cd/deploy.mjs app.json` with the generation from the log. This read-only command stops if the generation has changed or the live images differ from the artifact.
 
 After a timeout or apply error, inspect the app and `/status` using the paths in the Summary. The app view's `spec.services` gives the intended images. `pods[].app_container.image_id` identifies the running images. Compare them with the two digests from the run before deciding whether another update is needed.
 

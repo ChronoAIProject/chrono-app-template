@@ -6,9 +6,8 @@ import { deploymentTarget, imageSpecs } from './release.mjs';
 import { appIdentity, integer, policy } from './policy.mjs';
 
 const proxy = 'https://api.nyxid.ai/api/v1/proxy/s/chrono-cd/';
-// Give the cluster one propagation window before the single status read. A slow rollout
-// remains pending and can be verified by rerunning this same release artifact.
-const rolloutDelay = 60_000;
+// chrono-cd documents an eight-minute startup window. Take one snapshot at its end.
+const rolloutDelay = 8 * 60_000;
 
 function expectedServices(target, manifest) {
   const digests = {};
@@ -42,7 +41,15 @@ export function updateSpec(current, services) {
   return spec;
 }
 
-function verifyStatus(status, images, spec) {
+function pendingRollout(reason, generation) {
+  return new Error('部署待确认，' + reason + '。收到完成信号后，用原工件只读核验：CD_VERIFY_GENERATION=' +
+    generation + ' node infra/chrono-cd/deploy.mjs app.json');
+}
+
+function verifyStatus(status, images, spec, generation) {
+  if (status?.phase === 'progressing') {
+    throw pendingRollout('集群状态 progressing，route.serving=' + String(status.route?.serving), generation);
+  }
   if (!policy.route_serving(status?.phase === 'ready', status?.route?.serving === true)) {
     throw new Error('部署尚未验证，集群状态 ' + (status?.phase ?? 'unknown') +
       '，route.serving=' + String(status?.route?.serving));
@@ -51,12 +58,14 @@ function verifyStatus(status, images, spec) {
     const service = status.services?.[name];
     const desired = spec.services[name];
     if (!desired.autoscaling && service?.replicas !== (desired.replicas ?? 1)) {
-      throw new Error(name + ' replicas: expected ' + (desired.replicas ?? 1) + ', observed ' + service?.replicas);
+      const reason = name + ' replicas: expected ' + (desired.replicas ?? 1) + ', observed ' + service?.replicas;
+      if (service?.replicas > (desired.replicas ?? 1)) throw pendingRollout(reason, generation);
+      throw new Error(reason);
     }
     const digest = image.split('@')[1];
     const readyPods = service?.pods?.filter(pod => pod.ready === true) ?? [];
     if (name.endsWith('-api') && (readyPods.length !== service?.pods?.length || readyPods.length !== service?.replicas)) {
-      throw new Error(name + ' still has a retiring or unready API pod');
+      throw pendingRollout(name + ' still has a retiring or unready API pod', generation);
     }
     const allDigests = readyPods.every(pod => {
       const running = pod.app_container?.image_id;
@@ -97,7 +106,15 @@ export async function deploy(options, manifest, {
     return response.json();
   }
 
-  const current = await call(target.paths.app, { allowMissing: true });
+  const readOnly = options.verifyGeneration !== undefined;
+  const expectedGeneration = Number(options.verifyGeneration);
+  if (readOnly && (!/^[1-9]\d*$/.test(options.verifyGeneration) || !Number.isSafeInteger(expectedGeneration))) {
+    throw new Error('CD_VERIFY_GENERATION 必须填写已接受的正整数 generation');
+  }
+  const current = await call(target.paths.app, { allowMissing: !readOnly });
+  if (readOnly && current?.generation !== expectedGeneration) {
+    throw new Error('只读核验期望 generation ' + expectedGeneration + '，当前为 ' + current?.generation);
+  }
   let spec = manifest;
   if (current) {
     checkIdentity(current, options);
@@ -109,16 +126,17 @@ export async function deploy(options, manifest, {
   }) : [false, false];
   let applied = current;
   if (policy.apply(Boolean(current), matches[0], matches[1])) {
+    if (readOnly) throw new Error('原发布工件与所选 generation 的配置或镜像不符');
     const generation = current?.generation ?? 0;
     applied = await call(target.paths.app, { method: 'PUT', body: spec, generation });
     checkIdentity(applied, options);
     if (!policy.next_generation(integer(generation), integer(applied.generation))) throw new Error('PUT 响应的 generation 不符合本次更新');
-    report('chrono-cd 已接收 generation ' + applied.generation + '。60 秒后验收部署。');
+    report('chrono-cd 已接收 generation ' + applied.generation + '。8 分钟后验收部署。只读恢复使用 CD_VERIFY_GENERATION=' + applied.generation);
     await pause(rolloutDelay);
   }
   report('读取集群状态 ' + target.paths.status + '，generation ' + applied.generation);
   const status = await call(target.paths.status);
-  verifyStatus(status, services, spec);
+  verifyStatus(status, services, spec, applied.generation);
   const apiName = target.prefix + '-api';
   report('Verified all ' + status.services[apiName].pods.length + ' API pods at ' + services[apiName].image);
   const actual = await call(target.paths.app);
@@ -146,7 +164,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const env = process.env;
     const result = await deploy({
       repository: env.GITHUB_REPOSITORY, project: env.CD_PROJECT, app: env.CD_APP,
-      org: env.CD_ORG, key: env.CHRONO_CD_API_KEY,
+      org: env.CD_ORG, key: env.CHRONO_CD_API_KEY, verifyGeneration: env.CD_VERIFY_GENERATION,
     }, JSON.parse(readFileSync(process.argv[2], 'utf8')), { report: console.log });
     console.log(JSON.stringify(result));
     if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, 'url=' + result.url + '\n');

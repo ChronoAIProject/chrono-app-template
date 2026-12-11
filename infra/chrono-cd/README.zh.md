@@ -59,7 +59,7 @@
 
 下次发布，在 **Publish Nyx app** 选择相同的项目、应用和组织。下载新运行的规格，再执行 Summary 的更新命令。`PATCH` 更新两个服务的镜像，并为组织应用设置 API 的 `NYXID_ORG_ID`。其余环境变量、服务、资源和密钥声明会保留。需要恢复某次发布时，可向相同目标提交那次成功运行的 `images.patch.json`。旧摘要须仍可从 GHCR 拉取。
 
-自动验收会在写入后等待 60 秒并只读取一次状态。chrono-cd 仍显示 `progressing` 时，保留同一份运行工件，等平台完成后再次运行相同的部署命令。命令不会在未知结果时重复写入。
+chrono-cd 接受写入后，部署作业会记录 generation，等待 8 分钟并读取一次集群状态。若仍处于滚动更新或旧 API Pod 正在退出，作业报告待确认。收到完成信号后，从原运行的工件取出 `app.json`，在原提交和相同部署环境中运行 `CD_VERIFY_GENERATION=N node infra/chrono-cd/deploy.mjs app.json`，以日志中的 generation 替换 `N`。此模式只读核验。代数已变化或工件与线上镜像不符时，命令会退出并给出诊断。
 
 请求超时或返回 apply 错误时，先按本次运行 Summary 给出的路径查询应用及 `/status`。应用视图中的 `spec.services` 给出期望镜像，状态里的 `pods[].app_container.image_id` 给出运行中的镜像。用运行的两个摘要核对后再决定是否更新。
 
