@@ -145,3 +145,57 @@ test('an API pod completing earlier requests must exit before a rollout is accep
   const io = transport([[200, applied], [200, draining]]);
   await assert.rejects(deploy(options, manifest, io), /retiring or unready API pod/);
 });
+
+test('takes one status snapshot after the startup window for a newly applied generation', async () => {
+  const fresh = { ...applied, generation: 1 };
+  const io = transport([notFound, [201, fresh], [200, status], [200, fresh]]);
+  const pauses = [];
+  const request = async (url, init) => {
+    if (url.endsWith(target.paths.status)) {
+      // The last pod becomes ready 367 seconds after the PUT.
+      assert.ok(pauses[0] >= 367_000, 'rollout is still progressing');
+    }
+    return io.request(url, init);
+  };
+  const result = await deploy(options, manifest, { request, pause: async ms => pauses.push(ms) });
+  assert.equal(result.generation, 1);
+  assert.deepEqual(pauses, [480_000]);
+  assert.equal(io.calls.filter(call => call.url.endsWith(target.paths.status)).length, 1);
+});
+
+test('keeps a generation-bound recovery handle when the rollout is still progressing or draining', async () => {
+  const extra = structuredClone(status);
+  extra.services['demo-api'].replicas++;
+  for (const incomplete of [{ ...status, phase: 'progressing' }, extra]) {
+    const io = transport([[200, applied], [200, incomplete]]);
+    await assert.rejects(deploy(options, manifest, io), /待确认.*CD_VERIFY_GENERATION=3/s);
+    assert.deepEqual(io.calls.map(call => call.method), ['GET', 'GET']);
+  }
+  const terminal = transport([[200, applied], [200, { ...status, phase: 'error' }]]);
+  await assert.rejects(deploy(options, manifest, terminal), error =>
+    error.message.includes('error') && !error.message.includes('待确认'));
+});
+
+test('pinned recovery verifies the original manifest by GET and never overwrites another rollout', async () => {
+  const verify = { ...options, verifyGeneration: '3' };
+  const io = transport([[200, applied], [200, status], [200, applied]]);
+  const result = await deploy(verify, manifest, { ...io, pause: assert.fail });
+  assert.equal(result.generation, 3);
+  assert.deepEqual(io.calls.map(call => call.method), ['GET', 'GET', 'GET']);
+
+  const different = structuredClone(applied);
+  different.spec.services['demo-api'].image = 'ghcr.io/org/demo-api@' + digests.web;
+  for (const response of [notFound, [200, different], [200, { ...applied, generation: 4 }]]) {
+    const stopped = transport([response]);
+    await assert.rejects(deploy(verify, manifest, stopped));
+    assert.deepEqual(stopped.calls.map(call => call.method), ['GET']);
+  }
+  const superseded = transport([[200, applied], [200, status], [200, { ...applied, generation: 4 }]]);
+  await assert.rejects(deploy(verify, manifest, superseded), /更改/);
+  assert.deepEqual(superseded.calls.map(call => call.method), ['GET', 'GET', 'GET']);
+  for (const invalid of ['', '0', ' 3 ', '3.1', '1e0', '9007199254740992']) {
+    const malformed = transport([]);
+    await assert.rejects(deploy({ ...options, verifyGeneration: invalid }, manifest, malformed), /CD_VERIFY_GENERATION/);
+    assert.equal(malformed.calls.length, 0);
+  }
+});
