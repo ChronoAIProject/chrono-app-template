@@ -8,7 +8,7 @@
 
 ## 业务设计从默认部署开始
 
-**模板默认没有 Redis。** 首次创建的应用只申请 MongoDB，`mise run app-dev` 也用 MongoDB。设计新业务时，先核对目标部署已开通的资源。技术库支持 Redis Streams、或 CI 为用例启动 Redis，都不能证明应用部署已开通 Redis。[首次创建规格](../infra/chrono-cd/release.mjs) · [本地与部署配置](../infra/chrono-cd/README.zh.md)
+**模板默认没有 Redis。** 首次创建的应用只申请 MongoDB，`mise run app-dev` 也用 MongoDB。设计新业务时，先核对目标部署已开通的资源。技术库支持 Redis Streams、或 CI 为用例启动 Redis，都不能证明应用部署已开通 Redis。[首次创建规格](../infra/chrono-cd/src/release.rs) · [本地与部署配置](../infra/chrono-cd/README.zh.md)
 
 例如，用户提交讨论回复时，API 校验权限，按话题条件更新 MongoDB，命中并写成后返回 201。换副本或重启后仍可从同一文档读回。一次性代理断言另有跨副本判重需求，ReplayGuard 按签发方、受众、服务和断言编号在默认 MongoDB 中领取唯一记录，得到多数派日志确认后才接受。两条路径都可以在模板默认配置上验收。[讨论读写](../api/src/discussions.rs) · [断言重放保护](../api/src/replay.rs)
 

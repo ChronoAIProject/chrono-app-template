@@ -59,7 +59,7 @@
 
 下次发布，在 **Publish Nyx app** 选择相同的项目、应用和组织。下载新运行的规格，再执行 Summary 的更新命令。`PATCH` 更新两个服务的镜像，并为组织应用设置 API 的 `NYXID_ORG_ID`。其余环境变量、服务、资源和密钥声明会保留。需要恢复某次发布时，可向相同目标提交那次成功运行的 `images.patch.json`。旧摘要须仍可从 GHCR 拉取。
 
-chrono-cd 接受写入后，部署作业会记录 generation，等待 8 分钟并读取一次集群状态。若仍处于滚动更新或旧 API Pod 正在退出，作业报告待确认。收到完成信号后，从原运行的工件取出 `app.json`，在原提交和相同部署环境中运行 `CD_VERIFY_GENERATION=N node infra/chrono-cd/deploy.mjs app.json`，以日志中的 generation 替换 `N`。此模式只读核验。代数已变化或工件与线上镜像不符时，命令会退出并给出诊断。
+chrono-cd 接受写入后，部署作业会记录 generation，等待 8 分钟并读取一次集群状态。若仍处于滚动更新或旧 API Pod 正在退出，作业报告待确认。收到完成信号后，从原运行的工件取出 `app.json`，在原提交和相同部署环境中运行 `CD_VERIFY_GENERATION=N cargo +1.97.0 run --quiet --locked --manifest-path infra/chrono-cd/Cargo.toml -- deploy app.json`，以日志中的 generation 替换 `N`。此模式只读核验。代数已变化或工件与线上镜像不符时，命令会退出并给出诊断。
 
 请求超时或返回 apply 错误时，先按本次运行 Summary 给出的路径查询应用及 `/status`。应用视图中的 `spec.services` 给出期望镜像，状态里的 `pods[].app_container.image_id` 给出运行中的镜像。用运行的两个摘要核对后再决定是否更新。
 
@@ -74,6 +74,6 @@ chrono-cd 接受写入后，部署作业会记录 generation，等待 8 分钟�
 
 ### 部署判定的形式化验证
 
-部署与授权作用域命令会用 Node 自带的 WebAssembly 运行时加载 `policy.wasm`。已登记的部署检查用 Verus 验证 `policy.rs`，再用 Rust 1.95.0 将同一文件编译为 `wasm32-unknown-unknown`，逐字节比较线上命令加载的模块。修改判定逻辑后，可运行 `sh infra/chrono-cd/check-policy.sh --write` 更新模块。
+部署与凭据范围命令直接调用 Rust 的目标、镜像和副本判定函数。登记的检查使用严格 Verus 验证生产函数，并用 Rust 行为测试核对 HTTP、命令和故障恢复。
 
-验证覆盖应用、项目、所有者、generation、明确的应用缺失响应、两个服务是否需要更新、就绪副本及其镜像摘要、发布后的 generation 回读，以及部署凭据是否只绑定目标服务和唯一匹配的操作。Node 适配器提供 HTTP 字段、镜像字符串比较结果与服务列表。行为测试使用模拟响应核对这些输入。实际镜像来源、部署服务、集群观测、Rust 编译和 Node 运行时属于外部依赖。
+验证覆盖应用、项目、所有者、generation、明确的应用缺失响应、两个服务是否需要更新、就绪副本及其镜像摘要、发布后的 generation 回读，以及部署凭据是否只绑定目标服务和唯一匹配的操作。Rust 适配器提供 HTTP 字段、镜像字符串比较结果与服务列表。行为测试使用模拟响应核对这些输入。实际镜像来源、部署服务、集群观测、Rust 编译和 操作系统属于外部依赖。
