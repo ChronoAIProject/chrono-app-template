@@ -5,7 +5,7 @@
 ## Create and run your app
 
 1. On GitHub, choose **Use this template → Create a new repository**. Clone the repository you created. [Use this template](https://github.com/ChronoAIProject/chrono-app-template/generate)
-2. Install rustup, Node.js 24 LTS, npm and mise. From the root of your new repository, run the registered development task. [Local setup and database options](../README.md#run-your-own-app)
+2. Install the local prerequisites and start Docker. From the root of your new repository, run the registered development task. [Local setup and database options](../README.md#run-your-own-app)
 
    ```sh
    mise trust
@@ -18,6 +18,6 @@
 
 1. Choose **Interface studio** in the local portal. Pick a layout and palette, then check **Desktop preview** and **Mobile preview**. The browser keeps your draft. [Layout and palette options](../README.md#choose-a-layout-and-palette)
 2. Select **Export config**. Replace the repository’s root `app.config.json` with the download and set `name` to your app’s display name.
-3. Stop the development task with Ctrl+C and run `mise run app-dev` again so the API reads the new file. Reload the home page and `/api/app` to verify the saved `name`, `layout` and `theme`. Commit `app.config.json` when they match.
+3. Run `mise run app-dev` again so the API reads the new file. Reload the home page and `/api/app` to verify the saved `name`, `layout` and `theme`. Commit `app.config.json` when they match.
 
 Publish the branch containing that commit. The API image includes the saved defaults. [Deploy your app](deployment.md)

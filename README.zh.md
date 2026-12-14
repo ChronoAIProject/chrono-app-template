@@ -16,14 +16,16 @@
 
 ## 本地启动
 
-在 GitHub 点击 **Use this template → Create a new repository**，克隆自己的新仓库。准备 rustup、Node.js 24 LTS、npm 和 mise 后，在仓库根目录执行：
+在 GitHub 点击 **Use this template → Create a new repository**，克隆自己的新仓库。准备 mise、Docker（含 Compose 和 Buildx）、curl、jq 和 OpenSSL，启动本机 Docker 后在仓库根目录执行。
 
 ```sh
 mise trust
 mise run app-dev
 ```
 
-首次启动会安装两个应用的依赖。打开 <http://localhost:5173/zh/>，进入**界面工作室**。页面从同源的 `/api/app` 读取配置，本地开发时 Vite 将 HTTP 请求与 WebSocket 连接转给 `PORT` 指定的 API 端口（默认 3001）。该命令还会安装 MongoDB 7.0.34，在本机回环地址的 27018 端口启动数据库。按 Ctrl+C 结束本地进程，数据保存在 `.local/mongodb/`。[使用已有开发数据库](infra/chrono-cd/README.zh.md#mongodb)
+打开 <http://localhost:5173/zh/> 进入界面工作室。本地 NyxID 在 <http://localhost:3000>，登录和授权仅使用本机测试账号。首次启动自动创建两个账号及 OAuth 客户端。在仓库的 Git 公共目录（`git rev-parse --path-format=absolute --git-common-dir`）下查看 `chrono-app/dev-cluster/keys/account.json` 和 `second.json`。不要提交、上传或打印凭据。
+
+运行 `mise run app-dev check` 验收跨副本登录、双账号退出隔离、并发读取和单副本故障恢复。运行 `mise run app-dev down` 停止容器，保留数据库和密钥。[本地集群与数据隔离](infra/chrono-cd/README.zh.md#mongodb)
 
 ## 使用讨论区
 

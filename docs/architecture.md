@@ -8,7 +8,7 @@ Follow requests through the web app and API, then choose how your own app acknow
 
 ## Designing for the default deployment
 
-**The template has no Redis by default.** Its first-create spec provisions MongoDB alone, and local development uses MongoDB. Check the target deployment before selecting a store. Redis Streams provider support and a Redis service in CI describe capabilities of the library and test environment. [First-create spec](../infra/chrono-cd/src/release.rs) · [Local and deployment configuration](../infra/chrono-cd/README.md)
+**The first deployment provisions MongoDB alone.** Local development runs MongoDB and Redis to exercise failure scenarios across configurations. Check the target deployment before selecting a store. Redis Streams provider support and a Redis service in CI describe capabilities of the library and test environment. [First-create spec](../infra/chrono-cd/src/release.rs) · [Local and deployment configuration](../infra/chrono-cd/README.md)
 
 For example, the discussion API authorizes a reply, conditionally updates the topic in MongoDB and returns 201 after the write matches and succeeds. Another replica can read the reply after a restart. A single-use proxy assertion needs cross-replica deduplication. ReplayGuard claims a unique record keyed by issuer, audience, service and assertion ID in MongoDB and waits for majority journal acknowledgement. Both operations work with the default resources. [Discussion writes](../api/src/discussions.rs) · [ReplayGuard](../api/src/replay.rs)
 
@@ -40,7 +40,7 @@ Browser requests to `/` load the web interface. Requests to `/api` reach the Rus
 
 ### Watch one actor from two tabs
 
-Run `mise run app-dev` and open `/en/developers/architecture` in two tabs. On a single API replica the second tab brings the count to 2 in both tabs. Close it and the first tab receives 1. One person can hold several example connections.
+Run `mise run app-dev` and open `/en/developers/architecture` in multiple tabs. Each WebSocket handshake rotates to another replica. Counts are per replica, so two tabs on separate replicas may each see 1. Reconnection shows the newly selected replica’s snapshot.
 
 The browser upgrades a same-origin request to `/api/v1/live/connections` (WSS over HTTPS). The template enables the `ws` feature of `summer-web` on its existing Axum router. After each upgrade, a Kameo actor creates a Tokio `watch` subscription, counts active subscriptions and publishes a complete snapshot such as `{"connections":2}`. Each socket sends its own frames, handles heartbeats and releases its subscription on exit. Reconnection gets the current snapshot and a slow reader can skip intermediate counts. Vite forwards upgrades locally and the deployed ingress routes `/api` directly to the API. [Server](../api/src/presence.rs) · [Browser example](../web/src/LiveConnections.tsx)
 

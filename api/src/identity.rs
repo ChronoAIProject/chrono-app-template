@@ -9,6 +9,7 @@ use tokio::sync::{Mutex, RwLock};
 use url::Url;
 pub const BAD: ApiError = ApiError(StatusCode::UNAUTHORIZED, "invalid_identity");
 pub const DOWN: ApiError = ApiError(StatusCode::SERVICE_UNAVAILABLE, "identity_unavailable");
+pub const LOCAL_CLUSTER: bool = cfg!(all(feature = "local-cluster", debug_assertions));
 // verus-boundary 9aafcd70650fa3caed4052ba0c243724dcfbe43510c05a5cbedeb5ebf7d62ec4 Reads the current JWT timestamp from the jsonwebtoken library.
 pub fn now() -> u64 {
     jsonwebtoken::get_current_timestamp()
@@ -171,7 +172,7 @@ impl Verifier {
         self.proxy.is_some()
     }
 
-    // verus-boundary 0718f39ee6337b66dba85106af0be3cd9c23c73021fd3ed9c2e0c5f12fc691a3 Loads environment settings, validates trusted endpoints and identifiers, and opens the shared collection for distinct service scopes.
+    // verus-boundary 2ab53f508812e7c8373ac6af5143c723a4bc44f91ef7c5f685aed1b30cf5aaf0 Loads environment settings, validates trusted endpoints and identifiers, and opens the shared collection for distinct service scopes.
     pub fn new(
         env: &Settings,
         store: &store::Store,
@@ -187,7 +188,7 @@ impl Verifier {
         let proxy = if additional.is_some() || names.iter().any(|n| env.contains_key(*n)) {
             let [issuer, url, aud, svc] =
                 names.map(|n| env.get(n).map(String::as_str).unwrap_or(""));
-            endpoint(issuer, false)?;
+            endpoint(issuer, LOCAL_CLUSTER)?;
             if aud.trim().is_empty() || !ident(svc) {
                 return Err("incomplete NYXID JWT settings".into());
             }
@@ -217,7 +218,7 @@ impl Verifier {
             }
             Some(Proxy {
                 issuer: issuer.into(),
-                jwks: endpoint(url, false)?,
+                jwks: endpoint(url, LOCAL_CLUSTER)?,
                 audience: aud.into(),
                 services,
                 replay: ReplayGuard::new(store, env)?,

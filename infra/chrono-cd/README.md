@@ -39,7 +39,11 @@ For an existing installation created before MongoDB was enabled, set `CD_APP_PAT
 
 Refresh any existing deployment key's scope from the updated spec, then publish the API. Ordinary image updates retain the add-on and its data. The app view reports `addons.mongodb.database` and `provisioned_at`. The built-in rotation endpoint changes the database credential and rolls services using it. Deleting an app releases its scoped database user. The explicit deletion option `purge=true` also drops that app's data. If first creation returns a capacity-related `409 conflict`, check the platform's add-on capacity with its operator. [Deployment key scopes](credentials.md)
 
-For local development, `mise run app-dev` installs MongoDB 7.0.34 and runs it on `127.0.0.1:27018` alongside the API and web processes. Local data persists in the ignored `.local/mongodb/` directory after Ctrl+C. To use an existing development database, export both `MONGODB_URI` and `MONGODB_DATABASE` before running the same command.
+For local development, `mise run app-dev` starts a project-specific Compose stack. A single-member MongoDB 7.0.34 replica set holds separate app and local NyxID databases. Redis 8.6.2 uses AOF. Vite on 5173 rotates connections across 3001 through 3003. The APIs share the issuer’s loopback namespace, so the browser and APIs use the same issuer on 13921. Only connection failures before sending can fail over. NyxID UI uses 3000. Published ports are loopback-only.
+
+Image and volume names derive from the Git common directory path. Worktrees share state, so run one stack at a time. Use a local Docker context. To pin one, put its name on one line in `chrono-app/dev-cluster/context` under the Git common directory. Keep that directory’s secrets with its volumes. Keep staging and production data separate.
+
+Before merging changes to identity, concurrency or recovery, run `mise run app-dev check`. Record the revision, measurements and recovery results. The check provisions local users, starts authorization on A, handles the callback on B and reads the session on C. Logging out one user must preserve the other. All 120 configuration reads at concurrency 12 must succeed with P95 under one second. HTTP and the first live frame must work before, during and after B stops. Run `mise run app-dev down` to stop the stack and keep data.
 
 ## Enable continuous deployment
 

@@ -14,14 +14,16 @@ The architecture guide follows requests from the browser through chrono-cd to th
 
 ## Run your own app
 
-Choose **Use this template → Create a new repository** and clone the new repository. Install rustup, Node.js 24 LTS, npm and mise. Cargo uses the toolchain pinned in `api/rust-toolchain.toml`. Run the following commands at the repository root.
+Choose **Use this template → Create a new repository** and clone the new repository. Install mise, Docker with Compose and Buildx, curl, jq and OpenSSL. Start your local Docker engine. Run the following commands at the repository root.
 
 ```sh
 mise trust
 mise run app-dev
 ```
 
-Open <http://localhost:5173>. The first start installs both packages. Vite forwards same-origin HTTP and WebSocket API requests to the port selected by `PORT` (default 3001). The same task installs and runs MongoDB 7.0.34 on loopback port 27018. Data persists under `.local/mongodb/`. Press Ctrl+C to stop the local services. [Use an existing database](infra/chrono-cd/README.md#mongodb)
+Open <http://localhost:5173>. Local NyxID is at <http://localhost:3000>. First startup creates two local test accounts and a confidential OAuth client. Find `chrono-app/dev-cluster/keys/account.json` and `second.json` under the directory returned by `git rev-parse --path-format=absolute --git-common-dir`. Keep these credentials private and local.
+
+Run `mise run app-dev check` to verify cross-replica sign-in, account isolation at logout, concurrent reads and single-replica recovery. Run `mise run app-dev down` to stop containers and retain data and keys. [Local cluster and isolation](infra/chrono-cd/README.md#mongodb)
 
 ## Connect identity
 

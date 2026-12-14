@@ -80,7 +80,7 @@ struct Application {
     http: reqwest::Client,
 }
 impl Application {
-    // verus-boundary ca05edc64a5bab625e9f4c62c672a8ddedfcd60a060fc859a8a2f4d7d6b0d05c Reads environment and typed URLs, applies public_service to the configured issuer and organization_config to the origin and organization ID, and constructs the authenticated HTTP client, stores and actors.
+    // verus-boundary 3726adc31b30ea739d88fe765d907f2307d4c456bb9ed7c6e48c61ed50e17d06 Reads environment and typed URLs, applies public_service to the configured issuer and organization_config to the origin and organization ID, and constructs the authenticated HTTP client, stores and actors.
     async fn new(config: Value, env: &Settings) -> std::result::Result<App, Box<dyn Error>> {
         let mut config = catalog::AppConfig::parse(config, env)?;
         let agent_service = catalog::AgentService::from_settings(env)?;
@@ -102,7 +102,7 @@ impl Application {
                 b.discovery.origin().ascii_serialization()
             })
         });
-        let org_base = identity::endpoint(&base, false)?;
+        let org_base = identity::endpoint(&base, identity::LOCAL_CLUSTER)?;
         let organization_id = env
             .get("NYXID_ORG_ID")
             .filter(|org| !org.is_empty())

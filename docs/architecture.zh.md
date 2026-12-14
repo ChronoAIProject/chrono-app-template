@@ -8,7 +8,7 @@
 
 ## 业务设计从默认部署开始
 
-**模板默认没有 Redis。** 首次创建的应用只申请 MongoDB，`mise run app-dev` 也用 MongoDB。设计新业务时，先核对目标部署已开通的资源。技术库支持 Redis Streams、或 CI 为用例启动 Redis，都不能证明应用部署已开通 Redis。[首次创建规格](../infra/chrono-cd/src/release.rs) · [本地与部署配置](../infra/chrono-cd/README.zh.md)
+**模板首次部署只申请 MongoDB。** 本地 `mise run app-dev` 同时运行 MongoDB 和 Redis，便于验证不同部署的故障场景。设计新业务时，先核对目标部署已开通的资源。技术库支持 Redis Streams、或 CI 为用例启动 Redis，都不能证明应用部署已开通 Redis。[首次创建规格](../infra/chrono-cd/src/release.rs) · [本地与部署配置](../infra/chrono-cd/README.zh.md)
 
 例如，用户提交讨论回复时，API 校验权限，按话题条件更新 MongoDB，命中并写成后返回 201。换副本或重启后仍可从同一文档读回。一次性代理断言另有跨副本判重需求，ReplayGuard 按签发方、受众、服务和断言编号在默认 MongoDB 中领取唯一记录，得到多数派日志确认后才接受。两条路径都可以在模板默认配置上验收。[讨论读写](../api/src/discussions.rs) · [断言重放保护](../api/src/replay.rs)
 
@@ -40,7 +40,7 @@ Browser
 
 ### 在两个标签页观察同一个 actor
 
-用 `mise run app-dev` 启动模板，在两个标签页打开 `/zh/developers/architecture`。第二页连入时，两页都显示 2 个示例连接；关闭第二页，第一页收到 1。页面连到同一 API 副本时能观察到这一组数值。每个标签页都占用一个连接，一人可以打开多页。
+用 `mise run app-dev` 启动模板，在多个标签页打开 `/zh/developers/architecture`。每次 WebSocket 握手会轮转副本。每个页面显示同一副本的连接数，连到不同副本的两个页面可能各自只看到 1。重连时按新副本的快照显示。
 
 浏览器向同源 `/api/v1/live/connections` 发起 WebSocket 握手，HTTPS 站点使用 WSS。模板开启 `summer-web` 的 `ws` 功能，由现有 Axum 路由处理升级。每次成功升级后，Kameo actor 创建一个 Tokio `watch` 订阅，按订阅数发布完整快照，例如 `{"connections":2}`。连接任务独立发送首帧和更新、处理心跳并在退出时归还订阅。重连直接获取当前快照，慢读者只需处理最新值。开发代理转发升级请求，部署时由现有 `/api` 入口直达服务。[服务端实现](../api/src/presence.rs) · [网页示例](../web/src/LiveConnections.tsx)
 
