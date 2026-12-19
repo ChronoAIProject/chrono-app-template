@@ -56,18 +56,9 @@ impl Message<Leave> for Presence {
 
 const RESTART_HANDSHAKE: Duration = Duration::from_secs(2);
 
-/// As Axum starts shutting down, notify registered sockets and wait for
-/// their subscriptions to drop, allowing one extra second for actor cleanup.
-// verus-boundary 559fc4f58c53173f6ef57f681a91135501ed7cb21040cbd63450dba7c73eaeb6 Notifies registered WebSocket upgrades and awaits receiver release with a Tokio timeout.
-pub(super) async fn drain(shutdown: &watch::Sender<bool>) {
-    shutdown.send_replace(true);
-    if time::timeout(
-        RESTART_HANDSHAKE + Duration::from_secs(1),
-        shutdown.closed(),
-    )
-    .await
-    .is_err()
-    {
+// verus-boundary 123ec05a965ba5fe3409c271391d1f29b88150f8ccd8025b3e1dd1f56c8566b3 Waits for registered WebSocket handlers up to the original Tokio shutdown deadline.
+pub(super) async fn drain(shutdown: &watch::Sender<bool>, deadline: time::Instant) {
+    if time::timeout_at(deadline, shutdown.closed()).await.is_err() {
         summer::tracing::warn!(
             event = "presence_drain_timeout",
             remaining = shutdown.receiver_count(),
@@ -177,7 +168,8 @@ mod tests {
     use super::*;
     use futures_util::StreamExt;
     use serde_json::{json, Value};
-    use tokio::{net::TcpListener, sync::oneshot, task::JoinHandle};
+    use std::sync::Arc;
+    use tokio::{net::TcpListener, sync::Notify, task::JoinHandle};
     use tokio_tungstenite::{
         connect_async,
         tungstenite::{protocol::frame::coding::CloseCode, Message},
@@ -186,13 +178,7 @@ mod tests {
 
     type Client = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
-    async fn shutdown(app: &App) {
-        drain(&app.stream_shutdown).await;
-        app.presence.stop_gracefully().await.unwrap();
-        app.presence.wait_for_shutdown().await;
-    }
-
-    async fn instance(stall_upgrade: bool) -> (String, oneshot::Sender<()>, JoinHandle<()>) {
+    async fn instance(upgrade_delay: Option<Duration>) -> (String, Arc<Notify>, JoinHandle<()>) {
         let config = json!({
             "name": "Studio", "permissionNamespace": "fixture", "layout": "focus", "theme": "nyx"
         });
@@ -207,32 +193,40 @@ mod tests {
                 >())
             }),
         );
-        if stall_upgrade {
-            // Delay on_upgrade until drain reaches its deadline and Presence has stopped.
-            let delayed = app.clone();
-            routes = routes.layer(axum::middleware::map_response(move |response: Response| {
-                let app = delayed.clone();
-                async move {
-                    shutdown(&app).await;
-                    response
-                }
-            }));
+        let stop = Arc::new(Notify::new());
+        if let Some(delay) = upgrade_delay {
+            // The HTTP request has been accepted, but upgrade has not registered yet.
+            let signal = stop.clone();
+            routes = routes.layer(axum::middleware::from_fn(
+                move |request: crate::Request, next: crate::Next| {
+                    signal.notify_one();
+                    async move {
+                        time::sleep(delay).await;
+                        next.run(request).await
+                    }
+                },
+            ));
         }
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!(
             "ws://{}/api/v1/live/connections",
             listener.local_addr().unwrap()
         );
-        let (stop, stopped) = oneshot::channel();
+        let stopped = stop.clone();
         let server = tokio::spawn(async move {
-            crate::serve(listener, routes, &app, async { stopped.await.unwrap() })
-                .await
-                .unwrap();
-            if !stall_upgrade {
-                app.presence.stop_gracefully().await.unwrap();
-                app.presence.wait_for_shutdown().await;
+            crate::serve(
+                listener,
+                routes,
+                &app,
+                async move { stopped.notified().await },
+            )
+            .await
+            .unwrap();
+            app.presence.stop_gracefully().await.unwrap();
+            app.presence.wait_for_shutdown().await;
+            if upgrade_delay.is_none() {
+                assert_eq!(app.stream_shutdown.receiver_count(), 0);
             }
-            assert_eq!(app.stream_shutdown.receiver_count(), 0);
         });
         (url, stop, server)
     }
@@ -252,11 +246,11 @@ mod tests {
 
     #[tokio::test]
     async fn restart_waits_for_the_client_reply_and_reconnect_uses_the_new_snapshot() {
-        let (url, stop, server) = instance(false).await;
+        let (url, stop, server) = instance(None).await;
         time::timeout(Duration::from_secs(4), async {
             let (mut client, _) = connect_async(&url).await.unwrap();
             snapshot(&mut client, 1).await;
-            stop.send(()).unwrap();
+            stop.notify_one();
             expect_restart(&mut client).await;
             assert!(!server.is_finished());
             client.flush().await.unwrap();
@@ -265,7 +259,7 @@ mod tests {
                 .unwrap()
                 .unwrap();
 
-            let (url, stop, server) = instance(false).await;
+            let (url, stop, server) = instance(None).await;
             let (mut resident, _) = connect_async(&url).await.unwrap();
             snapshot(&mut resident, 1).await;
             let (mut reconnected, _) = connect_async(&url).await.unwrap();
@@ -277,7 +271,7 @@ mod tests {
                 Message::Close(None)
             );
             snapshot(&mut resident, 1).await;
-            stop.send(()).unwrap();
+            stop.notify_one();
             expect_restart(&mut resident).await;
             resident.flush().await.unwrap();
             server.await.unwrap();
@@ -289,7 +283,7 @@ mod tests {
     #[tokio::test]
     async fn unfinished_http_does_not_delay_restart() {
         time::timeout(Duration::from_secs(3), async {
-            let (url, stop, server) = instance(false).await;
+            let (url, stop, server) = instance(None).await;
             let (mut client, _) = connect_async(&url).await.unwrap();
             snapshot(&mut client, 1).await;
             let slow = url
@@ -297,7 +291,7 @@ mod tests {
                 .replace("/api/v1/live/connections", "/slow");
             let response = reqwest::get(slow).await.unwrap();
             assert_eq!(response.status(), 200);
-            stop.send(()).unwrap();
+            stop.notify_one();
             expect_restart(&mut client).await;
             client.flush().await.unwrap();
             drop(response);
@@ -309,12 +303,12 @@ mod tests {
 
     #[tokio::test]
     async fn silent_client_releases_its_subscription_at_the_handshake_deadline() {
-        let (url, stop, server) = instance(false).await;
+        let (url, stop, server) = instance(None).await;
         time::timeout(Duration::from_secs(4), async {
             let (mut client, _) = connect_async(&url).await.unwrap();
             snapshot(&mut client, 1).await;
             let started = time::Instant::now();
-            stop.send(()).unwrap();
+            stop.notify_one();
             expect_restart(&mut client).await;
             // Reading the close queues a reply. Leave it unflushed until the server exits.
             server.await.unwrap();
@@ -326,8 +320,44 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn accepted_upgrade_registering_after_shutdown_waits_for_the_reply() {
+        let (url, _, mut server) = instance(Some(Duration::from_millis(100))).await;
+        time::timeout(Duration::from_secs(2), async {
+            let (mut client, _) = connect_async(&url).await.unwrap();
+            expect_restart(&mut client).await;
+            assert!(
+                time::timeout(Duration::from_millis(100), &mut server)
+                    .await
+                    .is_err(),
+                "serve exited before the late upgrade acknowledged 1012"
+            );
+            client.flush().await.unwrap();
+            server.await.unwrap();
+        })
+        .await
+        .expect("late upgrade was not released after acknowledgement");
+    }
+
+    #[tokio::test]
+    async fn late_upgrade_only_gets_the_remaining_shutdown_budget() {
+        let (url, _, server) = instance(Some(Duration::from_secs(2))).await;
+        let started = time::Instant::now();
+        time::timeout(Duration::from_millis(3750), async {
+            let (mut client, _) = connect_async(&url).await.unwrap();
+            expect_restart(&mut client).await;
+            // Keep the acknowledgement queued until serve reaches the original deadline.
+            server.await.unwrap();
+            assert!(started.elapsed() >= Duration::from_secs(3));
+            client.flush().await.unwrap();
+            assert!(client.next().await.is_none());
+        })
+        .await
+        .expect("HTTP completion restarted the WebSocket drain budget");
+    }
+
+    #[tokio::test]
     async fn stalled_upgrade_receives_the_restart_even_after_drain_times_out() {
-        let (url, stop, server) = instance(true).await;
+        let (url, _, server) = instance(Some(Duration::from_secs(3))).await;
         time::timeout(Duration::from_secs(5), async {
             let started = time::Instant::now();
             let (mut client, _) = connect_async(&url).await.unwrap();
@@ -335,7 +365,6 @@ mod tests {
             expect_restart(&mut client).await;
             client.flush().await.unwrap();
             assert!(client.next().await.is_none());
-            stop.send(()).unwrap();
             server.await.unwrap();
         })
         .await

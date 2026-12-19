@@ -48,7 +48,7 @@ pub fn ident(s: &str) -> bool {
     )
 }
 
-// verus-boundary 88bf361bc1abec200847261c87aa8ccffb008e82bf3db6314f793be24e07fdbe Executes timed identity GETs with Reqwest and Tokio, follows retry_identity_get and emits bounded tracing fields.
+// verus-boundary 83b76cb9f2dc8721349536c49dd4356f8a5f71da5b4d656c5bbab54818327063 Applies retry_identity_get to timed Reqwest GETs and logs transport failures separately from JSON decoding.
 pub(super) async fn read_headers<T: serde::de::DeserializeOwned>(
     http: &reqwest::Client,
     url: &Url,
@@ -117,16 +117,19 @@ pub(super) async fn read_headers<T: serde::de::DeserializeOwned>(
         // Callers decide whether to read the body. It cannot restart the clock or trigger a retry.
         return Ok((status, async move {
             let response = response.error_for_status().map_err(|_| unavailable)?;
-            let outcome = match timeout_at(deadline, response.json()).await {
-                Ok(Ok(value)) => {
-                    if attempt > 1 && status.is_success() {
-                        record("response", Some(status.as_u16()));
+            // Reqwest can classify an incomplete body as a decode error.
+            let outcome = match timeout_at(deadline, response.bytes()).await {
+                Ok(Ok(bytes)) => match serde_json::from_slice(&bytes) {
+                    Ok(value) => {
+                        if attempt > 1 && status.is_success() {
+                            record("response", Some(status.as_u16()));
+                        }
+                        return Ok(value);
                     }
-                    return Ok(value);
-                }
+                    Err(_) => "body_decode",
+                },
                 Err(_) => "body_timeout",
                 Ok(Err(e)) if e.is_timeout() => "body_timeout",
-                Ok(Err(e)) if e.is_decode() => "body_decode",
                 Ok(Err(_)) => "body_transport",
             };
             record(outcome, Some(status.as_u16()));

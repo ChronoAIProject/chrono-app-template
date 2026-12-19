@@ -1250,6 +1250,41 @@ mod identity_reads {
     }
 
     #[tokio::test]
+    async fn truncated_userinfo_body_is_a_transport_error_without_retry() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
+        let app = app_for(&url, &Settings::new()).await;
+        let user = User {
+            subject: "user".into(),
+            name: None,
+        };
+        let provider = async {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = BufReader::new(&mut socket).lines();
+            while let Some(line) = request.next_line().await.unwrap() {
+                if line.is_empty() {
+                    break;
+                }
+            }
+            socket.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 64\r\nConnection: close\r\n\r\n{\"sub\":\"private-body",
+            ).await.unwrap();
+            socket.shutdown().await.unwrap();
+        };
+        let (_, events) = tokio::join!(
+            provider,
+            logged_unavailable(userinfo_service(app, user), &url)
+        );
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0]["operation"], "userinfo");
+        assert_eq!(events[0]["http_status"], 200);
+        assert_eq!(events[0]["outcome"], "body_transport");
+        assert_eq!(events[0]["retry"], false);
+    }
+
+    #[tokio::test]
     async fn stalled_userinfo_body_after_retry_keeps_the_original_deadline() {
         use futures_util::StreamExt;
         let calls = Arc::new(AtomicUsize::new(0));

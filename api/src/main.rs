@@ -218,23 +218,27 @@ async fn router(app: App) -> std::result::Result<Router, Box<dyn Error>> {
         .await?;
     Ok(summer_web::finalize_router(&runtime, ""))
 }
-// verus-boundary 287ac672966eeae3fa52ef76b23934100ad297486f37a2f2e1fd4ec0278a427a Forwards the shutdown signal to Axum and concurrently drains upgraded sockets with Tokio.
+// verus-boundary bce7bf273739eb33e5521baada3d0fed16ecc3b486f99f1d3b21d3641276a8ff Signals upgraded sockets at shutdown and passes the original Tokio deadline to drain after Axum finishes.
 async fn serve(
     listener: tokio::net::TcpListener,
     routes: Router,
     app: &App,
     shutdown: impl std::future::Future<Output = ()> + Send + 'static,
 ) -> std::io::Result<()> {
-    // An unfinished HTTP request must not delay the WebSocket close handshake.
-    let (stop, stopping) = tokio::sync::oneshot::channel();
-    let server = axum::serve(listener, routes).with_graceful_shutdown(async move {
-        shutdown.await;
-        let _ = stop.send(());
-    });
-    let (result, ()) = tokio::join!(async { server.await }, async {
-        let _ = stopping.await;
-        presence::drain(&app.stream_shutdown).await;
-    });
+    let streams = app.stream_shutdown.clone();
+    let (stop, deadline) = tokio::sync::oneshot::channel();
+    let result = axum::serve(listener, routes)
+        .with_graceful_shutdown(async move {
+            shutdown.await;
+            let until = tokio::time::Instant::now() + Duration::from_secs(3);
+            streams.send_replace(true);
+            let _ = stop.send(until);
+        })
+        .await;
+    // Only now can no accepted HTTP request register another upgrade.
+    if let Ok(until) = deadline.await {
+        presence::drain(&app.stream_shutdown, until).await;
+    }
     result
 }
 
