@@ -1,4 +1,4 @@
-_commit: v0.2.1
+_commit: v0.2.8
 _src_path: gh:chrono-harness/chrono-harness-copier
 check_landed_dependencies: false
 dependabot_auto_merge: true
@@ -80,5 +80,6 @@ required_check: check
 roadmap_actions_lock: false
 rust_contracts: false
 strict_host_adapters: {}
-tool_install_channels: pinned
+tool_install_channels: stable
 tool_versions: {}
+worktree_maintenance: false

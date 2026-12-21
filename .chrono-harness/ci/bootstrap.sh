@@ -46,7 +46,10 @@ if [ "$#" -eq 0 ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
     programs=$(printf '%s\n' "$@" | sed "s|^http:|$bin/|")
     if [ "$GITHUB_JOB" = check ]; then set -- "$@" rust; fi
     mise trust
-    mise install "$@"
+    # Limit release lookup and installation to the registered tools for this job.
+    disabled=$(jq -er '([.tools[].command | "http:" + .] + ["http:verus", "rust"]
+        - $ARGS.positional) | join(",")' .chrono-harness/installer/request.json --args "$@")
+    MISE_DISABLE_TOOLS="$disabled" sh .chrono-harness/install-tools.sh
 fi
 while IFS= read -r program; do
     case "${program#"$bin"/}" in */*|""|.|..) echo "Invalid tool path: $program" >&2; exit 1 ;; esac
