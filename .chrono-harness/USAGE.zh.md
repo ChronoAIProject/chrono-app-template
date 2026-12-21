@@ -2,7 +2,9 @@
 
 [English](USAGE.md) · **简体中文**
 
-在仓库根目录运行 `mise trust` 和 `mise run harness-setup`。默认的 `pinned` 策略从[已提交的 mise 配方](../.config/mise/conf.d/chrono-harness.toml)读取版本和当前平台的 SHA-256。干净 CI 安装同一组工具。临时试用其他通道后，再执行默认安装即可恢复仓库固定的选版。
+在仓库根目录运行 `mise trust` 和 `mise run harness-setup`。每次安装和每个需要工具的干净 CI 作业都会为所需命令选择最新公开正式版，核对两个平台的摘要并验证本机二进制。Rust 和 Verus 使用 [mise 配方](../.config/mise/conf.d/chrono-harness.toml)中的配套版本。用 `mise current` 查看实际版本。两次安装之间如有新发行，版本可能不同。
+
+查询或校验失败时，安装停止并保留上次成功的选版。排除故障后重新运行安装。要恢复仓库固定版本，按下文用 Copier 将默认通道改为 `pinned`，再运行安装。Copier 模板本身单独升级。
 
 ### 提交第一张配置 PR
 
@@ -24,7 +26,7 @@ mise run harness-setup
 从应用的最新 `dev` 创建 integration 分支，将命令中的标签替换为本次选定的正式版本。用旧发行版、新发行版和宿主文件处理冲突，保留本仓的仓库绑定、已登记的 `check`、双语内容以及 npm 和 Cargo 依赖更新。
 
 ```sh
-uvx --from copier==9.19.1 copier update --defaults --vcs-ref v0.2.1 \
+uvx --from copier==9.19.1 copier update --defaults --vcs-ref v0.2.8 \
   --answers-file .chrono-harness/template-answers.yml
 mise run harness-setup
 ```

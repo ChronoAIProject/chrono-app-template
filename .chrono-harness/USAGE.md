@@ -2,7 +2,9 @@
 
 **English** · [简体中文](USAGE.zh.md)
 
-Run `mise trust` and `mise run harness-setup` from the repository root. The default `pinned` policy uses the committed versions and platform SHA-256 checksums in the [mise recipe](../.config/mise/conf.d/chrono-harness.toml). Clean CI installs the same tools. After a temporary channel override, run the default setup again to restore the committed selection.
+Run `mise trust` and `mise run harness-setup` from the repository root. Each setup and each clean CI job that needs harness tools selects the latest public stable releases for its commands. The installer checks both platform digests and verifies the installed binary. Rust and Verus stay paired in the [mise recipe](../.config/mise/conf.d/chrono-harness.toml). Use `mise current` to see installed versions. A later job can select a newer release.
+
+If release lookup or verification fails, installation stops and retains the last successful selection. Resolve the error and rerun setup. To restore the committed tool versions, update the saved channel to `pinned` with Copier as shown below and rerun setup. Updating the Copier template remains a separate step.
 
 ## Open the first configuration PR
 
@@ -24,7 +26,7 @@ The application adopts published Copier versions through `template-answers.yml`.
 Start an integration branch from the latest application `dev` and substitute the exact stable tag selected for the update. Resolve managed files against the old release, the new release and the host. Keep the host’s repository binding, registered `check`, translations, and npm and Cargo dependency updates.
 
 ```sh
-uvx --from copier==9.19.1 copier update --defaults --vcs-ref v0.2.1 \
+uvx --from copier==9.19.1 copier update --defaults --vcs-ref v0.2.8 \
   --answers-file .chrono-harness/template-answers.yml
 mise run harness-setup
 ```
