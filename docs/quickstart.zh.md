@@ -20,4 +20,10 @@
 2. 点击**导出配置**，用下载的文件替换仓库根目录的 `app.config.json`，将 `name` 改为应用的显示名称。
 3. 再次运行 `mise run app-dev`，让 API 重新加载配置。刷新首页和 `/api/app`，核对 `name`、`layout`、`theme` 与保存的配置一致后，提交 `app.config.json`。
 
-发布包含该提交的分支。API 镜像会包含保存的默认配置。[部署应用](deployment.zh.md)
+## 验证并停止本地应用
+
+无需发布权限。在仓库根目录运行 `mise run app-dev check`。确认两个本地账号都能在副本 A 发起授权、B 完成回调、C 读取会话，退出其中一个后另一个仍可用。配置读取结果中，`requests` 和 `success` 应都是 120，`p95_ms` 应小于 1000。最后一条消息应确认副本 B 停机前、停机期间和恢复后的 HTTP 与 WebSocket 检查通过。
+
+用 `mise run app-dev down` 停止本地容器。数据库和密钥会保留，下次运行 `mise run app-dev` 可继续使用。
+
+已有应用可按锁文件查找[助手 SDK 与工具权限](identity.zh.md)或[事件库与恢复示例](architecture.zh.md)。有发布权限并打算上线时，发布包含默认配置的分支。API 镜像会包含这份配置。按[部署指南](deployment.zh.md)核对就绪状态、应用网址和回退步骤。

@@ -62,6 +62,14 @@ API 读取 `APP_CONFIG_PATH`（默认 `../app.config.json`）和部署环境，�
 
 各 API 进程使用签发方公钥的缓存快照验签。刷新公钥期间，其他请求仍可用有效的缓存公钥验签。所有副本共用同一 Redis 或 MongoDB 存储，按签发方、受众、服务和断言编号分别领取。只有存储确认写入后，副本才接受断言。重启的进程直接使用同一批记录。[断言存储与升级](../api/README.zh.md#断言状态恢复) · [身份指南](identity.zh.md)
 
+### 查找同版 chrono-kameo-es 恢复示例
+
+在本地 [`api/Cargo.lock`](../api/Cargo.lock) 中找到 `name` 为 `chrono-kameo-es` 的包，读取 `version` 和 `source` 里 `#` 后的提交号。本例是 0.5.1（`3aff548`）。如果本地记录不同，用锁文件中的完整提交号替换下面两个示例链接中 `/blob/` 后的提交号。
+
+[`api/src/replay_bridge.rs`](../api/src/replay_bridge.rs) 导入 `chrono_kameo_es`。API 默认按上文的键领取断言。只有在滚动升级时启用 `NYXID_REPLAY_BRIDGE=true`，才会同时在原事件流中领取断言。
+
+要核对事件恢复，请用专用 MongoDB 数据库运行[三节点订单示例](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/README.md#三节点订单集群)。停止订单宿主并更新成员名单后，幸存节点应仍能读到唯一一次发货，版本保持 `revision=1`。模板的 `mise run app-dev check` 检查单副本停机期间的 API 可用性，不会重放订单事件。[恢复步骤与保证](https://github.com/ChronoAIProject/chrono-kameo-es/blob/3aff54898c949289df2624ac531b21a242eb3276/docs/storage-contracts.md#三节点订单示例)
+
 ## 业务选型与自动扩容
 
 先选**哪一步完成后可以向调用方返回成功**，再选事件存放位置和读侧索引。每行是一套可直接采用的组合。
