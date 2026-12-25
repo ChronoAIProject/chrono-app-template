@@ -20,4 +20,10 @@
 2. Select **Export config**. Replace the repository’s root `app.config.json` with the download and set `name` to your app’s display name.
 3. Run `mise run app-dev` again so the API reads the new file. Reload the home page and `/api/app` to verify the saved `name`, `layout` and `theme`. Commit `app.config.json` when they match.
 
-Publish the branch containing that commit. The API image includes the saved defaults. [Deploy your app](deployment.md)
+## Check and stop your local app
+
+You can finish locally without deployment access. Run `mise run app-dev check` from the repository root. Both local accounts should start authorization on replica A, complete the callback on B and read the session on C. Signing out of one should leave the other signed in. Check that `requests` and `success` both equal 120 and `p95_ms` is below 1000. The final message should confirm HTTP and WebSocket checks before, during and after replica B’s outage.
+
+Run `mise run app-dev down` to stop the containers. The databases and keys are kept for your next `mise run app-dev`.
+
+For an existing app, use its lockfiles to find the [Assistant SDK and tool permissions](identity.md) or the [event library and recovery example](architecture.md). If you have deployment access, publish the branch containing your saved defaults. The API image includes that configuration. Use the [deployment guide](deployment.md) to find the app URL, check readiness and roll back if needed.
