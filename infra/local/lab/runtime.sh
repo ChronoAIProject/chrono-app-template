@@ -89,22 +89,29 @@ contract_test() {
     fi
 }
 
-# A filter matching nothing exits zero. Loggers may interrupt progress lines,
-# so use the exact name under --show-output and the libtest summary. Additional
-# API binaries can legitimately report zero matches.
+# A filter matching nothing exits zero. With --show-output, libtest prints
+# captured output first, then a final successes: list just before each summary.
+# Only that list identifies the test. Other API binaries may have no matches.
 contract_result() (
     [ "$1" -eq 0 ] || return "$1"
-    names=0 passed=0
+    list=none passed=0
     while IFS= read -r line; do
         case "$line" in
-            "    $2") names=$((names + 1)) ;;
-            'test result: ok. 1 passed; 0 failed; 0 ignored;'*) passed=$((passed + 1)) ;;
-            'test result: ok. 0 passed; 0 failed; 0 ignored;'*) continue ;;
+            '') continue ;;
+            'successes:') list=empty ;;
+            "    $2")
+                if [ "$list" = empty ]; then list=match; else list=none; fi ;;
+            'test result: ok. 1 passed; 0 failed; 0 ignored;'*)
+                [ "$list" = match ] && [ "$passed" = 0 ] || return 1
+                printf '    %s\n%s\n' "$2" "$line"
+                passed=1 list=none ;;
+            'test result: ok. 0 passed; 0 failed; 0 ignored;'*)
+                [ "$list" != match ] || return 1
+                list=none ;;
             'test result:'*) return 1 ;;
-            '15001 fresh '*) ;;
-            *) continue ;;
+            '15001 fresh '*) printf '%s\n' "$line"; list=none ;;
+            *) list=none ;;
         esac
-        printf '%s\n' "$line"
     done
-    [ "$names" -eq 1 ] && [ "$passed" -eq 1 ]
+    [ "$passed" -eq 1 ]
 )

@@ -267,10 +267,19 @@ printf 'Isolated API test command checks passed.\n'
 name=application_job_recovery
 one='test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out'
 zero='test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out'
-for fault in pass empty wrong ignored duplicate nonzero timeout; do
-    named="    $name" result=$one extra=$zero cargo_status=0 expected=1
+for fault in pass printed stdout split repeated-name empty wrong ignored duplicate nonzero timeout; do
+    named="    $name" result=$one extra=$zero cargo_status=0 expected=1 output=
     case "$fault" in
         pass) expected=0 ;;
+        printed) output="---- $name stdout ----
+    $name"; expected=0 ;;
+        stdout) output="---- other stdout ----
+    $name"; named="    other" ;;
+        split) output="    $name
+$zero
+running 1 test"; named="    other" ;;
+        repeated-name) named="    $name
+    $name" ;;
         empty) named=; result=$zero ;;
         wrong) named="    ${name}_other" ;;
         ignored) result='test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 5 filtered out' ;;
@@ -280,8 +289,16 @@ for fault in pass empty wrong ignored duplicate nonzero timeout; do
     esac
     rc=0
     contract_result "$cargo_status" "$name" >/dev/null <<EOF || rc=$?
+running 0 tests
+$zero
+running 1 test
+successes:
+
+$output
+
 successes:
 $named
+
 $result
 $extra
 EOF
