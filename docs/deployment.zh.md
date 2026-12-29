@@ -21,6 +21,8 @@
 
 ## 合并后自动部署
 
+短期 `feature/*` 可向长期 `integration/*` 提 PR，例如 `integration/team/app`。PR 检查使用合并提交的双亲。集成分支首次推送按事件中默认分支的可见提交比较，后续按推送前后提交检查。即使配置了部署凭据，集成分支的推送也只运行检查。
+
 首次部署完成后，设置 `CD_PROJECT`、`CD_APP`，组织应用再设置 `CD_ORG`，与已有部署目标保持一致。在 GitHub 的 `production` 环境设置 `CHRONO_CD_API_KEY`。默认分支的发布输入有改动时，Actions 会发布并验证两个镜像。通过 **Deployments → production → View deployment** 打开站点，或在该次运行的 **Summary** 查看已验证的网站 URL、generation 和 revision。[分支规则和部署凭据配置](../infra/chrono-cd/README.zh.md#启用自动部署)
 
 ## 按时间窗口比较路由耗时

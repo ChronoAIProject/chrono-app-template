@@ -21,6 +21,8 @@ Open the `url` from the create or update response. Run the Summary’s status co
 
 ## Deploy on merge
 
+Send short-lived `feature/*` PRs to a long-lived `integration/*` branch such as `integration/team/app`. PR checks use both merge parents. The first integration push compares against the visible tip of the event's default branch. Later pushes use the before and after commits. Integration pushes run checks only, even with deployment credentials configured.
+
 After the first deployment, configure `CD_PROJECT`, `CD_APP` and, for an organization app, `CD_ORG` to match the existing destination. Set `CHRONO_CD_API_KEY` in the GitHub `production` environment. When release inputs change on the default branch, Actions publishes and verifies both images. Open **Deployments → production → View deployment** or find the verified URL, generation and revision in the run’s **Summary**. [Branch rules and scoped credential setup](../infra/chrono-cd/README.md#enable-continuous-deployment)
 
 ## Compare route latency over a time window
