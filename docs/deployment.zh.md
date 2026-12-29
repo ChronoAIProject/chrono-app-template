@@ -17,7 +17,16 @@
 
 ## 验证线上应用
 
-打开创建或更新响应中的 `url`。执行 Summary 中的状态命令，确认 `phase: ready`、两个服务均有就绪副本，并且 `route.serving: true`。用 `images.patch.json` 核对 `pods[].app_container.image_id` 中的运行镜像摘要。访问同一域名的 `/api/app`，核对发布的 `name`、`layout` 和 `theme`。
+保留创建或更新响应及其 `generation`。执行 Summary 中的状态命令，再用 GET 读取 Summary 中同一应用的路径。对照原响应核对项目、应用、所有者和代次。单看集群状态无法确定代次。集群须满足 `phase: ready` 和 `route.serving: true`。
+
+分别按应用规格核对 Web 和 API 两个服务。
+
+- 固定容量时，实际副本数 `replicas` 须等于配置数量，未配置时默认为 1。
+- 自动伸缩时，确认 `autoscaler.found: true` 且上下限与配置一致。CPU HPA 省略 `engine`，自定义指标要求 `engine: keda`。控制器的 `desired_replicas` 必须在范围内，实际副本数须达到该目标。**目标为 5 时，即使当前 2 个副本都已就绪，仍要等待。**
+
+每个服务都要达到 `phase: ready`。`ready`、`updated` 和就绪 Pod 数量都须达到实际副本数。用 `images.patch.json` 中对应服务的摘要逐一核对每个就绪 Pod 的 `app_container.image_id`。仍有退出中或未就绪的 API Pod 时，等它退出或就绪。访问响应 `url` 同域名下的 `/api/app`，核对发布的 `name`、`layout` 和 `theme`。
+
+缺少必要字段时保留原工件和代次。收到完成信号后[按原代次只读复验](../infra/chrono-cd/README.zh.md#更新与恢复)，不要重复写入。代次已变化时停止验收，先确认后续部署。
 
 ## 合并后自动部署
 

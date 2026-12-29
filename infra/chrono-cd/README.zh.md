@@ -12,7 +12,7 @@
 2. 打开成功运行的 **Summary**。复制第一段命令，在本机登录 NyxID，并用 GitHub CLI 下载这次运行的 `app.json` 和 `images.patch.json`。已登录的账号可直接下载。浏览器也可从该运行的 **Artifacts** 下载并解压到 Summary 列出的目录。工件保留 7 天。[NyxID CLI 安装](https://github.com/ChronoAIProject/NyxID/blob/main/skills/INSTALL.md) · [GitHub CLI](https://cli.github.com/)
 3. 如果 GHCR 的两个包是私有包，在本机运行 `nyxid connect github --scope read:packages`，连接有包读取权限的 GitHub 账号。公开包可直接部署。该连接取决于平台启用 GitHub 凭据转发。平台也支持在创建请求的本机私有副本里传入 `registry_credential`。
 4. 复制 Summary 的 **首次创建** 命令。它带上本次指定的项目、应用和组织，以 `PUT` 提交完整规格。请求头 `If-Match:0` 保护已有应用。出现 `409 stale_generation` 时核对应用名和归属，如果是要升级自己的现有应用，使用 **更新已部署应用的两个镜像** 命令。
-5. 在响应的 `url` 查看应用。以 Summary 中的 **查看本次部署的集群状态** 命令读取 `/status`，确认 `phase: ready`、两个服务有就绪副本、`route.serving: true`。访问同一域名的 `/api/app` 可核对本次发布的名称、布局和配色。
+5. 保留响应并[验证线上应用](../../docs/deployment.zh.md#验证线上应用)。核对同一代次、路由、Web 与 API 的副本目标、就绪 Pod 和镜像摘要。打开响应的 `url`，访问同一域名的 `/api/app`。
 
 项目名和应用名接受 1–40 位小写字母、数字和内部连字符。应用名须在个人或组织范围内唯一，平台另有保留名。`nyxid proxy request chrono-cd api/v1/account --output json` 可查看部署权限、配额及组织 ID。
 

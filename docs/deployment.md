@@ -17,7 +17,16 @@ Open the successful run’s **Summary**. Run its first command block to sign in 
 
 ## Verify the running app
 
-Open the `url` from the create or update response. Run the Summary’s status command and check for `phase: ready`, ready replicas for both services and `route.serving: true`. Compare the running image digests in `pods[].app_container.image_id` with `images.patch.json`. Open `/api/app` on the same origin and check the published `name`, `layout` and `theme`.
+Keep the create or update response and its `generation`. Run the Summary’s status command, then read the same app again using the app path from the Summary with a GET. Check the project, app, owner and generation against the response. The status response alone does not identify the generation. Require `phase: ready` and `route.serving: true`.
+
+Check Web and API separately against the app’s service specifications.
+
+- For fixed capacity, the observed `replicas` must equal the configured count (default 1).
+- For autoscaling, require `autoscaler.found: true` and matching minimum and maximum counts. CPU HPA omits `engine`. A custom metric requires `engine: keda`. The controller’s `desired_replicas` must be in range and the observed count must reach that target. **Two ready replicas cannot satisfy a target of five.**
+
+For each service, require `phase: ready`. The `ready` and `updated` counts and the number of ready Pods must each reach the observed replica count. Check every ready Pod’s `app_container.image_id` against its service digest in `images.patch.json`. Wait for any retiring or unready API Pod to exit or become ready. Open `/api/app` at the response’s `url` and check the published `name`, `layout` and `theme`.
+
+If a required observation is missing, keep the original artifacts and generation. After a completion signal, [verify that generation without repeating the write](../infra/chrono-cd/README.md#updates-and-recovery). If the generation changed, stop and identify the newer rollout.
 
 ## Deploy on merge
 
