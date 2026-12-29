@@ -21,8 +21,12 @@ ENTRYPOINT ["sh", "-ec", "\
   if [ -n \"$KUBERNETES_SERVICE_HOST\" ] && \
      printf '%s\\n' \"$pod\" | grep -Eq '^[a-z0-9]([a-z0-9-]{0,34}[a-z0-9])?-web-[a-z0-9]{1,10}-[a-z0-9]{5}$'; then \
     service=${pod%-*}; service=${service%-*}; \
-    for i in 1 2 3 4; do \
-      printf 'server %s:8080 max_fails=0;\\n' \"$service\"; \
-    done > /tmp/rollout-service.conf; \
+    if hosts=$(timeout 2 getent hosts \"$service\"); then \
+      ip=${hosts%%[[:space:]]*}; \
+      case \"$ip\" in *:*) ip=\"[$ip]\" ;; esac; \
+      for i in 1 2 3 4; do \
+        printf 'server %s:8080 max_fails=0;\\n' \"$ip\"; \
+      done > /tmp/rollout-service.conf; \
+    fi; \
   fi; \
   exec nginx -g 'daemon off;'"]
