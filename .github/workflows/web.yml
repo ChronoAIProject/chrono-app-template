@@ -39,9 +39,38 @@ jobs:
         env:
           IMAGE: ${{ steps.build.outputs.image }}
         run: |
-          docker run -d --name web -p 127.0.0.1:8080:8080 -e PORT=8080 "$IMAGE"
+          docker network create rollout
+          docker run -d --name web --network rollout --network-alias renamed-web \
+            -p 127.0.0.1:8080:8080 -e PORT=8080 "$IMAGE"
           curl --fail --silent --show-error --retry 4 --retry-all-errors http://127.0.0.1:8080/healthz
-          curl --fail --silent http://127.0.0.1:8080/ | grep -Fq 'id="root"'
+          origin=http://127.0.0.1:8080
+          peer=http://127.0.0.1:8081
+          cd "$RUNNER_TEMP"
+          modified=$(curl -fsS -o current.html -w '%header{last-modified}' "$origin/index.html")
+          test -n "$modified"
+          grep -Fq 'id="root"' current.html
+          for page in / /index.html '/en/account?lang=en'; do
+            response=$(curl -fsS -H "If-Modified-Since: $modified" -o page.html \
+              -w '%{http_code} %header{cache-control} etag=%header{etag}' "$origin$page")
+            test "$response" = '200 no-store etag='
+            cmp current.html page.html
+          done
+          # Keep the same app service name while simulating an old Pod without this build.
+          docker run -d --name peer --network rollout --hostname renamed-web-639f849d9-z3g2d \
+            -e KUBERNETES_SERVICE_HOST=local --tmpfs /usr/share/nginx/html/assets:ro \
+            -p 127.0.0.1:8081:8080 "$IMAGE"
+          curl -fsS --retry 4 --retry-all-errors "$peer/healthz"
+          module=$(grep -oE '/assets/index-[a-zA-Z0-9_-]{8}\.js' current.html | head -1)
+          test -n "$module"
+          curl -fsS "$origin$module" -o original.js
+          cache=$(curl -fsS "$peer$module" -o recovered.js -w '%header{cache-control}')
+          test "$cache" = 'public, max-age=31536000, immutable'
+          cmp original.js recovered.js
+          test "$(curl -fsSI -o /dev/null -w '%{http_code} %{size_download}' "$peer$module")" = '200 0'
+          for file in "$module?q=1" /assets/missing.js /assets/missing-AbCdEf01.js; do
+            test "$(curl -sS -o /dev/null -w '%{http_code} %header{cache-control}' "$peer$file")" = '404 no-store'
+          done
+          test "$(curl -sS -H 'X-Rollout-Asset: 1' -o /dev/null -w '%{http_code}' "$peer$module")" = 404
       - if: failure() && steps.container.outcome == 'failure'
         run: docker logs web
       - id: archive
