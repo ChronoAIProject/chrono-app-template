@@ -1,14 +1,39 @@
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
-#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r == ((fixed && actual > expected) || (api && (ready != total || ready != actual)))))]
-pub fn pending(fixed: bool, expected: i64, actual: i64, api: bool, ready: i64, total: i64) -> bool {
-    (fixed && actual > expected) || (api && (ready != total || ready != actual))
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r == (api && (ready != total || ready != actual))))]
+pub fn pending(actual: i64, api: bool, ready: i64, total: i64) -> bool {
+    api && (ready != total || ready != actual)
 }
 
-#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r == (!fixed || expected == actual)))]
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r == ((cpu && absent) || (metric && keda))))]
+pub fn engine_matches(cpu: bool, absent: bool, metric: bool, keda: bool) -> bool {
+    (cpu && absent) || (metric && keda)
+}
+
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r == (found && engine_matches
+    && bounds_match && 1 <= minimum <= desired <= maximum <= 2_147_483_647)))]
+pub fn autoscaler_target(
+    found: bool,
+    engine_matches: bool,
+    bounds_match: bool,
+    minimum: i64,
+    desired: i64,
+    maximum: i64,
+) -> bool {
+    found
+        && engine_matches
+        && bounds_match
+        && minimum >= 1
+        && minimum <= desired
+        && desired <= maximum
+        && maximum <= 2_147_483_647
+}
+
+#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r == (1 <= expected <= actual
+    && (!fixed || expected == actual))))]
 pub fn capacity(fixed: bool, expected: i64, actual: i64) -> bool {
-    !fixed || expected == actual
+    expected >= 1 && actual >= expected && (!fixed || expected == actual)
 }
 
 #[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r == (image && (!organization || binding))))]

@@ -322,7 +322,7 @@ fn failed_snapshot_stops_before_the_final_app_read_and_preserves_pending_generat
 }
 
 #[test]
-fn fixed_capacity_comes_from_live_spec_and_hpa_uses_observed_replicas() {
+fn fixed_capacity_comes_from_live_spec_and_hpa_requires_a_controller() {
     let mut f = Fixture::new("");
     f.app["spec"]["services"]["demo-api"]["replicas"] = json!(3);
     let mut io = Mock::new(vec![(200, f.app.clone()), (200, f.status.clone())]);
@@ -341,7 +341,73 @@ fn fixed_capacity_comes_from_live_spec_and_hpa_uses_observed_replicas() {
     let configured = &mut f.app["spec"]["services"]["demo-api"];
     configured.as_object_mut().unwrap().remove("replicas");
     configured["autoscaling"] = json!({"min_replicas":1,"max_replicas":3,"cpu_utilization":65});
+    let error = f.verify(f.status.clone(), f.app.clone()).unwrap_err();
+    assert!(error.to_string().contains("autoscaler"));
+    f.status["services"]["demo-api"]["autoscaler"] =
+        json!({"found":true,"min_replicas":1,"max_replicas":3,"desired_replicas":3});
     f.verify(f.status.clone(), f.app.clone()).unwrap();
+}
+
+#[test]
+fn autoscaling_checks_the_controller_target_before_counting_ready_pods() {
+    for (service, metric) in [("demo-api", false), ("demo-web", true)] {
+        let mut f = Fixture::new("");
+        let config = &mut f.app["spec"]["services"][service];
+        config["autoscaling"] = json!({"min_replicas":2,"max_replicas":5,"cpu_utilization":60});
+        let live = &mut f.status["services"][service];
+        for field in ["replicas", "ready", "updated"] {
+            live[field] = json!(2);
+        }
+        let pod = live["pods"][0].clone();
+        live["pods"] = json!([pod, pod]);
+        live["autoscaler"] = json!({"found":true,"min_replicas":2,"max_replicas":5,
+            "current_replicas":2,"desired_replicas":2});
+        if metric {
+            config["autoscaling"]["metric"] = json!({"name":"queue_depth","average_per_pod":10});
+            live["autoscaler"]["engine"] = json!("keda");
+        }
+        assert_eq!(
+            f.verify(f.status.clone(), f.app.clone()).unwrap()["generation"],
+            3
+        );
+        let mut scaling = f.status.clone();
+        scaling["services"][service]["autoscaler"]["desired_replicas"] = json!(5);
+        let error = f.verify(scaling, f.app.clone()).unwrap_err().to_string();
+        assert!(
+            error.contains("expected 5")
+                && error.contains("observed 2")
+                && error.contains("CD_VERIFY_GENERATION=3"),
+            "{error}"
+        );
+        for (field, bad) in [
+            ("found", json!(false)),
+            ("desired_replicas", Value::Null),
+            ("desired_replicas", json!(1)),
+            ("desired_replicas", json!(6)),
+            ("min_replicas", json!(1)),
+            ("max_replicas", json!(4)),
+            ("engine", if metric { json!("hpa") } else { json!("keda") }),
+        ] {
+            let mut status = f.status.clone();
+            status["services"][service]["autoscaler"][field] = bad;
+            let error = f.verify(status, f.app.clone()).unwrap_err().to_string();
+            assert!(
+                error.contains("autoscaler") && error.contains(service),
+                "{error}"
+            );
+        }
+        for fault in ["digest", "ready", "updated", "route", "pods"] {
+            let mut status = f.status.clone();
+            let live = &mut status["services"][service];
+            match fault {
+                "digest" => live["pods"][1]["app_container"]["image_id"] = json!("old"),
+                "pods" => live["pods"][1]["ready"] = json!(false),
+                "route" => status["route"]["serving"] = json!(false),
+                field => live[field] = json!(1),
+            }
+            assert!(f.verify(status, f.app.clone()).is_err(), "{fault}");
+        }
+    }
 }
 
 #[test]

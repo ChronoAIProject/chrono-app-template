@@ -111,7 +111,7 @@ pub fn update_spec(current: &Value, services: &Value) -> Result<Value> {
     Ok(spec)
 }
 
-// verus-boundary 9c30f9f019c6109a2e0f918fa7ff7cdecdb08b465cded9ca9c468fdc90097508 Decodes the cluster status and service and pod observations for the rollout, capacity and image verification policies.
+// verus-boundary a59ac2310f0975b1730479ccc64c7fde0d99499580808df793dd3cbe2df0e75e Decodes chrono-cd service, controller and pod fields for engine_matches, autoscaler_target, capacity, pending and service_replicas.
 fn verify_status(status: &Value, desired: &Value, spec: &Value, generation: i64) -> Result<()> {
     let pending = |reason: String| {
         anyhow!("部署待确认，{reason}。收到完成信号后使用原工件和 CD_VERIFY_GENERATION={generation} 只读恢复")
@@ -135,8 +135,34 @@ fn verify_status(status: &Value, desired: &Value, spec: &Value, generation: i64)
         let live = &status["services"][name];
         let configured = &spec["services"][name];
         let replicas = integer(&live["replicas"]);
-        let count = configured["replicas"].as_i64().unwrap_or(1);
-        let fixed = configured["autoscaling"].is_null();
+        let scale = &configured["autoscaling"];
+        let fixed = scale.is_null();
+        let count = if fixed {
+            configured.get("replicas").map_or(1, integer)
+        } else {
+            let controller = &live["autoscaler"];
+            let desired = integer(&controller["desired_replicas"]);
+            let metric = &scale["metric"];
+            if !rollout::autoscaler_target(
+                controller["found"] == true,
+                rollout::engine_matches(
+                    metric.is_null() && scale["cpu_utilization"].is_u64(),
+                    controller.get("engine").is_none(),
+                    metric.is_object(),
+                    controller["engine"] == "keda",
+                ),
+                controller["min_replicas"] == scale["min_replicas"]
+                    && controller["max_replicas"] == scale["max_replicas"],
+                integer(&scale["min_replicas"]),
+                desired,
+                integer(&scale["max_replicas"]),
+            ) {
+                return Err(pending(format!(
+                    "{name} unconfirmed autoscaler: check found, engine, min_replicas, max_replicas and desired_replicas"
+                )));
+            }
+            desired
+        };
         let pods = live["pods"].as_array().context("missing pod inventory")?;
         let digest = target["image"]
             .as_str()
@@ -144,24 +170,21 @@ fn verify_status(status: &Value, desired: &Value, spec: &Value, generation: i64)
             .context("invalid image")?
             .1;
         let ready: Vec<_> = pods.iter().filter(|pod| pod["ready"] == true).collect();
-        if rollout::pending(
-            fixed,
-            count,
-            replicas,
-            name.ends_with("-api"),
-            ready.len() as i64,
-            pods.len() as i64,
-        ) {
-            return Err(pending(if fixed && replicas > count {
+        let capacity = rollout::capacity(fixed, count, replicas);
+        if !capacity
+            || rollout::pending(
+                replicas,
+                name.ends_with("-api"),
+                ready.len() as i64,
+                pods.len() as i64,
+            )
+        {
+            return Err(pending(if !capacity {
                 format!("{name} replicas: expected {count}, observed {replicas}")
             } else {
                 format!("{name} still has a retiring or unready API pod")
             }));
         }
-        ensure!(
-            rollout::capacity(fixed, count, replicas),
-            "{name} replicas: expected {count}, observed {replicas}"
-        );
         let digests = ready.iter().all(|pod| {
             let image = pod["app_container"]["image_id"].as_str().unwrap_or("");
             policy::pod_digest(
