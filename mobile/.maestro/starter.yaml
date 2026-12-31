@@ -1,0 +1,24 @@
+appId: ${APP_ID}
+---
+# The app name is supplied by the project, not fixed by the template.
+- assertVisible: "欢迎使用"
+- assertVisible:
+    id: app-name
+- assertVisible:
+    id: settings
+    enabled: true
+- assertVisible: "English"
+- assertNotVisible:
+    id: qa-exception
+- takeScreenshot: home
+- tapOn:
+    id: settings
+- assertVisible: "完成"
+- assertNotVisible:
+    id: qa-exception
+- takeScreenshot: settings
+- tapOn:
+    id: done
+- assertVisible: "欢迎使用"
+- assertNotVisible:
+    id: done

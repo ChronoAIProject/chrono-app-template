@@ -63,5 +63,10 @@
   "assistantComment": "Comment ID",
   "updatesWaiting": "Discussions changed while you were editing. Save or copy your draft before reloading.",
   "reloadDiscussions": "Reload discussions",
-  "accountChanged": "Reconnect the assistant using the same NyxID account as this app."
+  "accountChanged": "Reconnect the assistant using the same NyxID account as this app.",
+  "discard": "Discard your unsaved discussion changes?",
+  "unsaved": "Unsaved changes",
+  "confirmAudience": "Visible to",
+  "emptyPrompt": "Start the first thread in this space.",
+  "deleteScope": "This action cannot be undone."
 }

@@ -1,0 +1,46 @@
+/* Untitled UI utilities are opt-in. Keep the portal and downstream resets intact. */
+@import "tailwindcss/theme.css" layer(theme) prefix(ui);
+@import "tailwindcss/utilities.css" layer(utilities) source(none) prefix(ui);
+@source "./";
+
+.ui-button, .ui-field, .ui-feedback, .ui-badge { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.ui-button {
+  min-height: 40px; font-size: 14px; font-weight: 600; line-height: 1.4;
+  border: 1px solid transparent; color: var(--on-accent); background: var(--accent);
+  box-shadow: 0 1px 2px #0002, inset 0 1px #ffffff21;
+}
+.ui-button[data-color="secondary"] { border-color: var(--line); color: var(--fg); background: var(--panel-raised); }
+.ui-button[data-color="destructive"] { color: var(--danger); background: var(--panel); border-color: currentColor; }
+.ui-button[data-hovered] { background: color-mix(in srgb, var(--accent) 90%, var(--bg)); }
+.ui-button[data-hovered][data-color="secondary"] { border-color: var(--subtle); background: var(--panel); }
+.ui-button[data-hovered][data-color="destructive"] { background: color-mix(in srgb, var(--danger) 10%, var(--panel)); }
+.ui-button[data-disabled] { cursor: not-allowed; opacity: .55; }
+.ui-button[data-pending] { cursor: wait; }
+.ui-button[data-pressed] { box-shadow: inset 0 2px 4px #0003; }
+.ui-button svg { flex: none; }
+.ui-field label { color: var(--fg); font-size: 14px; font-weight: 550; }
+.ui-input { border: 1px solid var(--subtle); background: var(--panel-raised); }
+.ui-input input { width: 100%; min-height: 42px; color: var(--fg); border: 0; background: transparent; outline: none; }
+.ui-input input::placeholder, .ui-hint { color: var(--muted); }
+.ui-hint { font-size: 13px; }
+.ui-button[data-focus-visible], .ui-input:focus-within { outline: 2px solid var(--text-accent); outline-offset: 3px; }
+.ui-field[data-invalid] .ui-input { border-color: var(--danger); color: var(--danger); }
+.ui-field[data-invalid] .ui-hint { color: var(--danger); }
+.ui-field[data-disabled] { opacity: .6; }
+:is(.ui-badge, .ui-feedback) {
+  --tone: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--line));
+  background: color-mix(in srgb, var(--tone) 8%, var(--panel)); color: var(--tone);
+}
+:is(.ui-badge, .ui-feedback)[data-tone="success"] { --tone: var(--positive); }
+:is(.ui-badge, .ui-feedback)[data-tone="error"] { --tone: var(--danger); }
+:is(.ui-badge, .ui-feedback)[data-tone="brand"] { --tone: var(--text-accent); }
+.ui-badge { font-size: 12px; line-height: 1.5; font-weight: 600; }
+.ui-feedback > div { flex: 1 1 12rem; min-width: 0; color: var(--fg); }
+@media (pointer: coarse) {
+  .ui-button { min-height: 44px; }
+  .ui-input input { font-size: 16px; }
+}
+@media (forced-colors: active) {
+  .ui-button[data-focus-visible], .ui-input:focus-within { outline-color: Highlight; }
+}

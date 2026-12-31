@@ -4,6 +4,8 @@
 
 Agents can read your app's published configuration and their verified identity through NyxID. Register `GET /api/nyxid/openapi.json` to expose operations whose OpenAPI security allows public or signed proxy calls. The portal’s full HTTP reference, including browser-session operations, is at `GET /api/openapi.json`. When adding business operations, update the HTTP handler and OpenAPI definition in the same change. [HTTP routes](src/main.rs) · [OpenAPI definition](src/catalog.rs) · [Browser sign-in](oauth.md)
 
+Enable [Agent tasks](../docs/reports.md) to publish organization report listing, submission and actions in both catalogs. The new action starts with no role or service account grants.
+
 ## Organization permissions
 
 Organization deployments set the API’s `NYXID_ORG_ID` to the deployment owner on creation and update. When upgrading an existing app that uses an exact-scoped deployment key, refresh its scope against the current app with the updated template before the first automatic release. [Refresh the deployment key](../infra/chrono-cd/credentials.md) With browser sign-in configured, a current NyxID administrator of that organization can open **Account → Organization permissions** or visit `/en/admin`. The page shows the verified role, the roles allowed for each action, and whether each rule comes from code or MongoDB.

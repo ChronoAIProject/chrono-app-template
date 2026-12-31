@@ -1,5 +1,5 @@
 import type { AssistantHost, Json, ToolResult, z as schemas } from '@chronoai/nyx-assistant-sdk'
-import { layouts, themes } from './config.ts'
+import { draftProblem, layouts, themes } from './config.ts'
 import type { AppConfig, Layout, Theme } from './config.ts'
 import { developerTopics, type DeveloperTopic } from './locale.ts'
 import { portalContext, registerPortalTools, type Portal } from './portalTools.ts'
@@ -39,7 +39,13 @@ export function registerExampleTools(host: AssistantHost, z: typeof schemas, por
     host.registerTool({ name: 'studio_reset', description: 'Restore the Studio draft to the deployed app configuration.',
       parameters: empty, execute: () => { portal().reset(); return success(exampleContext(portal()).studio) } }),
     host.registerTool({ name: 'studio_export', description: 'Request a browser download of the current Studio draft as app.config.json.',
-      parameters: empty, execute: () => { portal().download(); return success({ requested: 'app.config.json' }) } }),
+      parameters: empty, execute: () => {
+        if (draftProblem(portal().draft)) {
+          return { ok: false, code: 'invalid_draft', message: 'Resolve the Studio validation message before exporting.' }
+        }
+        portal().download()
+        return success({ requested: 'app.config.json' })
+      } }),
     host.registerTool({ name: 'portal_resource', description: 'Locate a developer link for creating an app, source, documentation, app configuration, OpenAPI, deployment or OAuth setup.',
       parameters: z.object({ resource: z.enum(resources) }), execute: ({ resource }) => success({ url: portal().resource(resource) }) }),
     host.registerTool({ name: 'read_developer_guide', description: 'Open and read the requested Developer Center topic in the selected language, including collapsed reference sections.',

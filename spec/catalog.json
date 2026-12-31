@@ -21,6 +21,21 @@
       ]
     },
     {
+      "id": "app/react-native",
+      "title": "Start a branded native app on iOS and Android",
+      "behavior": "A developer can generate a standalone project from mobile/ with a custom name, brand color, package IDs and link scheme.",
+      "acceptance": [
+        "A fresh installation opens directly in the native client without a browser, backend or account.",
+        "The home screen reflects the chosen brand. Changing language preserves the active screen. Dismissing Settings retains the language. Links cannot change consent.",
+        "The same native automation verifies startup, settings navigation and language switching on each OS.",
+        "Only configured QA development sessions with consent send anonymous settings and language changes, a controlled exception and JS timings. Withdrawing stops new and pending requests."
+      ],
+      "evidence": [
+        "https://github.com/AbigailDeng/chrono-app-template/issues/26",
+        "https://github.com/AbigailDeng/chrono-app-template/issues/27"
+      ]
+    },
+    {
       "id": "app/full-stack",
       "title": "Start a full-stack Nyx app",
       "behavior": "Developers create a GitHub repository from the template and start independent web and Rust API services through one development entry point. The API uses Axum, Kameo, Tokio and the MongoDB Rust driver and publishes its OpenAPI catalog.",
@@ -66,8 +81,38 @@
         "All thirty combinations can be selected, previewed and exported, including on narrow screens. Refreshing restores the draft.",
         "Observatory places resource navigation and app defaults beside a panoramic scene. Holo renders an orbital station and stars, Matrix renders binary rain and a radar grid, and Light renders an astrolabe and frosted geometry.",
         "Replace app.config.json with the exported file and restart the API. A new visitor sees the selected appearance.",
-        "New pages inherit the active typography and palette. A downstream stylesheet can override shared colors or fonts for the portal, studio preview and its own components."
+        "New pages inherit the active typography and palette. A downstream stylesheet can override shared colors or fonts for the portal, studio preview and its own components.",
+        "The iOS Simulator check opens the Developer Center in Safari and records both languages, keyboard visibility, rotation, validation and reset for visual inspection.",
+        "The opt-in EgoLite test checks the bilingual component preview and quickstart with a desktop mouse and emulated Chromium touch. Rotation preserves input and feedback without horizontal overflow. Only reproducible failures become drafts. Publishing requires an explicit matching GitHub origin and deduplicates open issues.",
+        "The configured home opens the localized portal. Developers can reach Studio and the quickstart without selecting a sample business.",
+        "The Developer Center previews open-source controls in all six palettes without changing the deployed theme, Studio draft or export. Derived applications can disable the preview at build time."
       ]
+    },
+    {
+      "id": "app/workspace-modules",
+      "title": "Enable optional workspace tools",
+      "behavior": "The published configuration independently enables personal reply notifications, connection checks, scoped activity and privacy controls. Each starts disabled.",
+      "acceptance": [
+        "New reply versions become unread. Loaded notifications support individual and bulk read controls, with up to 200 markers in the tab.",
+        "The table filters, sorts and pages authorized rows. A scope change or permission failure hides previous data. Connections distinguish API health, session, configuration and key instructions.",
+        "An exact deployment origin and session consent are required before posting anonymous visits to a dedicated QA or production project. Revocation stops collection.",
+        "With the same consent and deployment checks, the main app reports available Web Vitals to PostHog as web_vital events by OS family and revision. After withdrawal or an account change, sharing performance again requires a reload and fresh consent.",
+        "Both languages support narrow screens, keyboard operation, empty states and retry after failure."
+      ],
+      "evidence": ["https://github.com/AbigailDeng/chrono-app-template/issues/4", "https://github.com/AbigailDeng/chrono-app-template/issues/18"]
+    },
+    {
+      "id": "app/organization-reports",
+      "title": "Configure and run organization discussion reports",
+      "behavior": "The published tasks flag enables a local report in the browser and NyxID API. Optional approval and cost details depend on tasks. No action grant is added automatically.",
+      "acceptance": [
+        "Disabled deployments expose no task route, discovery operation or new permission. Enabling tasks requires the deployment organization.",
+        "Browser and proxy requests enforce current grants, ownership and separate reviewer identity. Service accounts need their own scope and explicit grant and cannot review.",
+        "A retry with the same principal, request ID and range returns the retained receipt. Denials carry a request ID. Only one state change commits per transition. Failure, rejection and cancellation have history and no actual usage.",
+        "The owner can run an eligible report once. A successful aggregate counts only organization threads and replies. Optional usage distinguishes the estimate from the completed local report and external fees.",
+        "Studio previews, validates, undoes, resets and exports public configuration only. It never activates tasks or exports credentials or sessions."
+      ],
+      "evidence": ["https://github.com/AbigailDeng/chrono-app-template/issues/5"]
     },
     {
       "id": "app/chrono-cd",
@@ -91,7 +136,8 @@
         "Account offers a copyable prompt for any terminal assistant in the selected language. It installs a missing NyxID CLI, reuses an accessible connection or starts catalog setup for the deployment, and verifies the service identity through the proxy. A visitor without a shared connection can add a personal credential-free connection to the HTTPS public API, verify its configuration and discover operations.",
         "After a user chooses to add the site in Account, the API reuses their personal catalog connection or requests a NyxID hosted confirmation link for this deployment. Text chat can explicitly use the visitor's granted services through NyxAgent MCP to post and read a private thread. Browser sign-in and page tools remain independently available.",
         "A configured confidential OAuth client supports authorization code with PKCE, displays the verified subject and signs out. An unconfigured fork links to setup.",
-        "NyxID discovers public and proxy-authorized operations from the registered OpenAPI URL. Browser-session-only operations remain in the full HTTP reference. An authorized agent can verify its subject and service ID and read the public discussion feed through its connection. A deployment may trust additional explicitly configured organization connections while retaining the connection shown on its account page."
+        "NyxID discovers public and proxy-authorized operations from the registered OpenAPI URL. Browser-session-only operations remain in the full HTTP reference. An authorized agent can verify its subject and service ID and read the public discussion feed through its connection. A deployment may trust additional explicitly configured organization connections while retaining the connection shown on its account page.",
+        "The account center distinguishes browser sign-in, the deployment’s service configuration and personal key authorization. Only a confirmed browser session is shown as signed in. The user can open setup or retry when configuration is unavailable."
       ]
     },
     {
@@ -104,7 +150,8 @@
         "Thread lists, details and comments enforce the stored owner and audience. Signed NyxID proxy subjects can create threads, reply and edit within the same ownership, organization role and audience rules. Organization management uses the current role after verifying the delegated account or the forwarded bearer subject. Deletion requires a same-origin signed-in browser.",
         "Unpublished replies remain confidential during concurrent publication and posting. Publishing an existing restricted thread requires deleting its comments first. The API rejects a reply or edit submitted with the previous audience.",
         "A standalone MongoDB persists threads across API restarts. One thread and its bounded comments share a document so a single write can check the audience and update the content together. CI exercises role changes, visibility races and pagination against MongoDB, and reads the public feed through the built API image.",
-        "Thread and comment pages retain the first 20 ordered rows and return the last visible ID as nextCursor exactly when another row exists. List handlers choose their own page size. Verus checks that the shared production function preserves the ordered prefix and gives its last index when the page is nonempty and more rows exist. A zero page size yields an empty page and no cursor."
+        "Thread and comment pages retain the first 20 ordered rows and return the last visible ID as nextCursor exactly when another row exists. List handlers choose their own page size. Verus checks that the shared production function preserves the ordered prefix and gives its last index when the page is nonempty and more rows exist. A zero page size yields an empty page and no cursor.",
+        "Discussion lists distinguish loading, empty and retry states. Unsaved edits are marked and discarding a draft requires confirmation. Deletion shows the target and its visibility before a destructive action."
       ],
       "evidence": [
         "https://github.com/ChronoAIProject/chrono-app-template/issues/16"
@@ -147,7 +194,8 @@
       "acceptance": [
         "Navigation, studio, identity, account and OAuth returns preserve the locale. Switching language retains the page and mounted assistant.",
         "Provide linked English and Chinese repository guides. Adding a language requires a registry entry and translated resources without application logic changes.",
-        "Pages, developer guides and discussion destinations have shareable locale-prefixed paths. Direct loads, reloads and browser history return to the same destination. Existing portal hash bookmarks open their canonical paths."
+        "Pages, developer guides and discussion destinations have shareable locale-prefixed paths. Direct loads, reloads and browser history return to the same destination. Existing portal hash bookmarks open their canonical paths.",
+        "The shared application shell provides a collapsible desktop sidebar, a dismissible narrow-screen drawer and localized breadcrumbs. Language changes preserve the active editor and route."
       ]
     },
     {
@@ -163,7 +211,8 @@
         "The deployment organization can configure who moderates other people’s discussion comments. Reads and writes to personal threads retain their resource ownership checks.",
         "For organization thread creation, administrators can require any of the selected exact values within a signed claim field and a match in every selected field of one complete path. An administrator can add alternative paths with different pairs of groups and permissions. Claims split across paths do not grant access. An editor can review the browser role rule and the additional proxy requirements before saving. Stored single-value conditions keep their original meaning. The current organization and visibility rules also apply. A missing, malformed or unmatched required claim fails its path. If no path matches, the request is denied. The browser relies on its existing session and organization permissions. Keys with identical subject claims receive identical decisions without additional calls to NyxID.",
         "Visitors can open a standalone localized permissions guide from the account center or the permissions editor. The editor displays the action settings, and the guide displays the relationship diagram without requesting the administrative policy. It traces the administrator’s saved policy, personal and organization Keys, an organization-owned Service Account with its own subject and direct roles, the NyxID service check, the signed subject, the application’s checks and their outcomes.",
-        "The browser editor offers values from the current administrator’s NyxID claims and same-field values already saved in the site policy. If the target value is absent, the administrator can add an exact NyxID identifier obtained for that group, role or permission. The editor identifies administrator-supplied values and does not present them as verified group membership. Opening a claim selector requests current options on demand. Missing choices or a failed lookup preserve saved conditions and leave role-only edits available. The options belong to the current browser subject and deployment organization."
+        "The browser editor offers values from the current administrator’s NyxID claims and same-field values already saved in the site policy. If the target value is absent, the administrator can add an exact NyxID identifier obtained for that group, role or permission. The editor identifies administrator-supplied values and does not present them as verified group membership. Opening a claim selector requests current options on demand. Missing choices or a failed lookup preserve saved conditions and leave role-only edits available. The options belong to the current browser subject and deployment organization.",
+        "Administrators review the saved and proposed rules side by side. An unconfirmed write or version conflict preserves the draft for comparison with a read-only refresh. Reapplying edits requires a separate save. A different subject, organization or loss of administrator access invalidates the old editor."
       ],
       "evidence": [
         "https://github.com/ChronoAIProject/chrono-app-template/issues/91",

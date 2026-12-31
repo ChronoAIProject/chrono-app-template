@@ -1,0 +1,54 @@
+appId: ${APP_ID}
+---
+# Only use an isolated QA project. No language changes before consent or after withdrawal may be sent.
+- assertVisible: "欢迎使用"
+- tapOn:
+    id: language
+- tapOn:
+    id: language
+- tapOn:
+    id: settings
+- assertVisible: "同意本次分享"
+- assertNotVisible:
+    id: qa-exception
+- tapOn:
+    id: qa-consent
+- assertVisible: "停止分享"
+- tapOn:
+    id: qa-exception
+- assertVisible: "测试异常已捕获"
+- tapOn:
+    id: done
+- assertVisible: "欢迎使用"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - pressKey: Home
+      - launchApp:
+          stopApp: false
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - launchApp:
+          appId: com.android.settings
+          stopApp: false
+      - back
+- assertVisible: "欢迎使用"
+- tapOn:
+    id: language
+- assertVisible: "Welcome"
+- tapOn:
+    id: settings
+- assertVisible: "Stop sharing"
+- tapOn:
+    id: qa-consent
+- assertVisible: "Share for this session"
+- assertNotVisible:
+    id: qa-exception
+- tapOn:
+    id: done
+- tapOn:
+    id: language
+- assertVisible: "欢迎使用"

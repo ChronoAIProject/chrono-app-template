@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { destination, feedHref, feedPath, threadHref, canPost, canPublish, overLimit, limits, discussionRequest, DiscussionError, errorKey, appendPage } from './discussions.ts'
+import { hasThreadDraft, destination, feedHref, feedPath, threadHref, canPost, canPublish, overLimit, limits, discussionRequest, DiscussionError, errorKey, appendPage } from './discussions.ts'
 import type { DiscussionContext } from './discussions.ts'
 import { languageLocation, resolveRoute } from './locale.ts'
 
@@ -55,4 +55,14 @@ test('composer limits and privacy conflict match the API', () => {
   assert.equal(overLimit('文'.repeat(2001),limits.comment), true)
   assert.equal(errorKey(new DiscussionError(409,'visibility_conflict')), 'visibilityConflict')
   assert.equal(errorKey(new DiscussionError(409,'thread_full')), 'threadFull')
+})
+
+test('draft status follows actual title, message and audience changes, including reversions', () => {
+  const saved = { title: 'Roadmap', body: 'Hello', visibility: 'private' as const }
+  assert.equal(hasThreadDraft(undefined, 'public', { title: '', body: '', visibility: 'public' }), false)
+  assert.ok(hasThreadDraft(undefined, 'internal', { title: '', body: '', visibility: 'public' }))
+  assert.equal(hasThreadDraft(saved, 'private', { ...saved }), false)
+  assert.ok(hasThreadDraft(saved, 'private', { ...saved, title: 'Edited' }))
+  assert.ok(hasThreadDraft(saved, 'private', { ...saved, body: '' }))
+  assert.ok(hasThreadDraft(saved, 'private', { ...saved, visibility: 'public' }))
 })

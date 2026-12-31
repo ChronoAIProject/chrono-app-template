@@ -4,6 +4,8 @@
 
 ## 创建并运行应用
 
+只做 iOS 或 Android 应用时，按[移动端启动说明](../mobile/README.zh.md)生成独立项目，直接在生成目录的 `App.tsx` 写首页。下面的步骤用于网页和 API。
+
 1. 在 GitHub 选择 **Use this template → Create a new repository**，然后克隆自己创建的仓库。[使用此模板](https://github.com/ChronoAIProject/chrono-app-template/generate)
 2. 按本地启动说明安装工具并启动本机 Docker。在新仓库根目录运行已登记的开发命令。[本地启动与数据库选项](../README.zh.md#本地启动)
 
@@ -16,9 +18,15 @@
 
 ## 预览并保存默认外观
 
-1. 在本地门户选择**界面工作室**。选好布局和配色，分别查看**桌面预览**和**手机预览**。浏览器会保存草稿。[布局和配色选项](../README.zh.md#选布局和配色)
-2. 点击**导出配置**，用下载的文件替换仓库根目录的 `app.config.json`，将 `name` 改为应用的显示名称。
-3. 再次运行 `mise run app-dev`，让 API 重新加载配置。刷新首页和 `/api/app`，核对 `name`、`layout`、`theme` 与保存的配置一致后，提交 `app.config.json`。
+1. 在本地门户选择**界面工作室**。填写公开名称，选好布局、配色和[可选模块](workspace.zh.md)，分别查看**桌面预览**和**手机预览**。浏览器会保存草稿。[布局和配色选项](../README.zh.md#选布局和配色)
+2. 可以先**撤销**编辑或**恢复默认**。检查 JSON 后点击**导出配置**，用下载的文件替换仓库根目录的 `app.config.json`。若开启 [Agent 任务](reports.zh.md)，还需配置组织并单独授权。
+3. 再次运行 `mise run app-dev`，让 API 重新加载配置。刷新首页和 `/api/app`，核对 `name`、`layout`、`theme` 和可选的 `modules` 与保存的配置一致后，提交 `app.config.json`。
+
+## 写自己的首页
+
+先把应用名改成自己的项目名，确认侧栏、首页和工作室预览一致。然后编辑 [AppPage.tsx](../web/src/AppPage.tsx)，把首页的资源链接替换成你的第一个业务操作。首页和工作室预览使用同一组件。文案分别在 [zh/app.json](../web/src/messages/zh/app.json) 和 [en/app.json](../web/src/messages/en/app.json)。侧栏在 [WorkspaceNavigation.tsx](../web/src/WorkspaceNavigation.tsx)，路由在 [locale.ts](../web/src/locale.ts)。可选模块默认关闭，按需开启。
+
+只有准备把自己的仓库也作为模板时，才需要在 GitHub 勾选 **Template repository**。启动 Vite 时设置 `TEMPLATE_REPOSITORY=组织名/仓库名`，或作为网页 Docker 构建参数传入。创建入口使用此设置，源码链接由 `SOURCE_REPOSITORY` 决定。
 
 ## 验证并停止本地应用
 

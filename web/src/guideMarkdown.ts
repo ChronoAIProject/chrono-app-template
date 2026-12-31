@@ -7,7 +7,10 @@ export function guideEdition(path: string) {
   return { topic: match[1], locale: match[2] ?? defaultLocale }
 }
 
-export function compileGuide(markdown: string, file: string, sourceUrl: string) {
+export const defaultTemplate = 'ChronoAIProject/chrono-app-template'
+const canonicalCreateUrl = 'https://github.com/' + defaultTemplate + '/generate'
+
+export function compileGuide(markdown: string, file: string, sourceUrl: string, createUrl = canonicalCreateUrl) {
   const docs = new URL(sourceUrl + '/blob/HEAD/docs/')
   const source = new URL(file, docs)
   const current = guideEdition(file)
@@ -23,6 +26,10 @@ export function compileGuide(markdown: string, file: string, sourceUrl: string) 
         return
       }
 
+      if (href === canonicalCreateUrl) {
+        token.href = createUrl
+        return
+      }
       if (href.startsWith('/') && !href.startsWith('//')) return
 
       const destination = new URL(href, source)

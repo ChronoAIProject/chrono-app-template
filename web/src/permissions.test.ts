@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { conditionBranches, checkManagementAccess, requestClaimOptions, requestPermissions, siteClaimValues, validClaimValue } from './permissions.ts'
+import { invalidatesEditor, reviewPermissionDraft, conditionBranches, checkManagementAccess, requestClaimOptions, requestPermissions, siteClaimValues, validClaimValue } from './permissions.ts'
 
 const subject = 'user:管理'
 const signal = new AbortController().signal
@@ -247,4 +247,64 @@ test('an administrator can use an exact identifier outside the available and sav
   })
   assert.deepEqual(siteClaimValues(updated.actions, 'groups', []), [supplied])
   assert.deepEqual(siteClaimValues(updated.actions, 'roles', []), [])
+})
+
+test('conflict review replays only the edited memberships on the latest policy', () => {
+  const first = '00000000-0000-0000-0000-000000000001'
+  const second = '00000000-0000-0000-0000-000000000002'
+  const third = '00000000-0000-0000-0000-000000000003'
+  const original = { ...review, roles: ['admin'], serviceAccountSubjects: [first], verifiedServiceAccountSubjects: [first] }
+  const base = { ...policy, actions: [original] }
+  const server = {
+    ...original, roles: ['admin', 'viewer'], agentRoles: ['member'], agentRolesOverridden: true,
+    serviceAccountSubjects: [first, second], verifiedServiceAccountSubjects: [first, second],
+  }
+  const latest = { ...policy, revision: 3, actions: [server] }
+  const change = { organizationId: 'org-a', revision: 2, action: 'review', roles: ['member'], serviceAccountSubjects: [third] }
+  const draft = reviewPermissionDraft(base, change, latest)
+  assert.deepEqual(draft.roles, ['viewer', 'member'])
+  assert.deepEqual(draft.agentRoles, ['member'])
+  assert.deepEqual(draft.serviceAccountSubjects, [second, third])
+  assert.deepEqual(draft.verifiedServiceAccountSubjects, [first, second])
+  assert.deepEqual(latest.actions[0].roles, ['admin', 'viewer'])
+  assert.equal(latest.revision, 3)
+  assert.deepEqual(reviewPermissionDraft(base, { ...change, roles: null }, latest).roles, ['admin'])
+  assert.equal(reviewPermissionDraft(base, { ...change, roles: null }, latest).overridden, false)
+})
+
+test('review keeps a concurrent revocation and an unrelated condition intact', () => {
+  const row = { ...review, roles: ['admin', 'member'], supportsProxyCondition: true, proxyCondition: { groups: ['A'] } }
+  const latest = { ...policy, revision: 3, actions: [{ ...row, roles: ['admin'], proxyCondition: { groups: ['B'] } }] }
+  const change = { organizationId: 'org-a', action: 'review', revision: 2, roles: ['admin', 'member', 'viewer'] }
+  const draft = reviewPermissionDraft({ ...policy, actions: [row] }, change, latest)
+  assert.deepEqual(draft.roles, ['admin', 'viewer'])
+  assert.deepEqual(draft.proxyCondition, { groups: ['B'] })
+})
+
+test('an old draft is never applied to a different subject, tenant, role or action contract', () => {
+  const change = { organizationId: 'org-a', revision: 2, action: 'review', roles: [] }
+  for (const [patch, message] of [
+    [{ subject: 'another-user' }, 'accountChanged'],
+    [{ organizationId: 'org-b' }, 'organizationChanged'],
+    [{ currentRole: 'member' }, 'denied'],
+    [{ actions: [] }, 'ruleChanged'],
+    [{ roles: ['admin'] }, 'ruleChanged'],
+    [{ actions: [{ ...review, serviceAccountScope: 'changed:review' }] }, 'ruleChanged'],
+    [{ actions: [{ ...review, verifiedServiceAccountSubjects: [] }] }, 'ruleChanged'],
+  ] as const) {
+    assert.throws(() => reviewPermissionDraft(policy, change, { ...policy, ...patch }), { message })
+    assert.equal(invalidatesEditor(message), true)
+  }
+  assert.throws(() => reviewPermissionDraft(policy, change, { ...policy, revision: 1 }), /checkFailed/)
+  for (const reason of ['signInRequired', 'unconfigured']) assert.ok(invalidatesEditor(reason))
+  for (const reason of ['saveFailed', 'conflict', 'checkFailed', 'Failed to fetch']) assert.ok(!invalidatesEditor(reason))
+})
+
+test('an acknowledgement must still match the organization, administrator and requested claim rules', async () => {
+  const change = { organizationId: 'org-a', revision: 2, action: 'review', proxyCondition: { groups: ['alpha'] } }
+  const request = (patch: Partial<typeof policy>) =>
+    requestPermissions(subject, signal, change, async () => Response.json({ ...policy, ...patch }))
+  await assert.rejects(request({ organizationId: 'org-b' }), /organizationChanged/)
+  await assert.rejects(request({ currentRole: 'viewer' }), /denied/)
+  await assert.rejects(request({}), /saveFailed/)
 })

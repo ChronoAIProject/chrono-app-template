@@ -110,3 +110,13 @@ test('a portal without example pages exposes only the host navigation and accoun
   release()
   assert.equal((await invoke('account_status')).ok, false)
 })
+
+test('the Studio assistant cannot download an invalid module combination', async () => {
+  const { portal, invoke, calls } = setup()
+  portal.draft = { ...portal.draft, modules: { approvals: true } }
+  assert.equal((await invoke('studio_export')).ok, false)
+  assert.deepEqual(calls, [])
+  await invoke('studio_reset')
+  assert.equal((await invoke('studio_export')).ok, true)
+  assert.deepEqual(calls, ['download'])
+})

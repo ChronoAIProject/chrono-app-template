@@ -1,0 +1,32 @@
+appId: ${APP_ID}
+---
+# Start after changing the settings note with Fast Refresh, as described in the README.
+- assertVisible: "界面刷新后，语言设置仅在本次运行中生效。"
+- takeScreenshot: refreshed
+- assertVisible: "同意本次分享"
+- assertNotVisible:
+    id: qa-exception
+- tapOn:
+    id: done
+- tapOn:
+    id: language
+- assertVisible: "Welcome"
+- takeScreenshot: local-language
+- tapOn:
+    id: language
+- assertVisible: "欢迎使用"
+- tapOn:
+    id: settings
+- assertVisible: "同意本次分享"
+- tapOn:
+    id: qa-consent
+- assertVisible: "触发测试异常"
+- tapOn:
+    id: qa-exception
+- assertVisible: "测试异常已捕获"
+- takeScreenshot: new-session
+- tapOn:
+    id: qa-consent
+- assertVisible: "同意本次分享"
+- assertNotVisible:
+    id: qa-exception

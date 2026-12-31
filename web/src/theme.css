@@ -1,7 +1,7 @@
 /* Set the deployed preset in app.config.json. Override individual properties
    in an unlayered :root rule below the presets to brand a downstream app. */
 @layer presets {
-  :root, .swatch-nyx {
+  :root, .ui-sample, .swatch-nyx {
     --bg: #0d0d0d;
     --panel: #171717;
     --panel-raised: #202021;
@@ -13,10 +13,10 @@
     --on-accent: #fff;
     --text-accent: #b59ff9;
     --art: 265;
-    --font: 'Mona Sans Variable', system-ui, sans-serif;
+    --font: 'Mona Sans Variable', 'PingFang SC', system-ui, sans-serif;
   }
 
-  :root[data-theme='cma'], .swatch-cma {
+  :is(:root, .ui-sample)[data-theme='cma'], .swatch-cma {
     --bg: #0b0b0c;
     --panel: #141416;
     --panel-raised: #1c1c1f;
@@ -28,10 +28,10 @@
     --on-accent: #0b0b0c;
     --text-accent: #d7ff5a;
     --art: 78;
-    --font: 'Geist Variable', system-ui, sans-serif;
+    --font: 'Geist Variable', 'PingFang SC', system-ui, sans-serif;
   }
 
-  :root[data-theme='chronoai'], .swatch-chronoai {
+  :is(:root, .ui-sample)[data-theme='chronoai'], .swatch-chronoai {
     --bg: #000;
     --panel: #101113;
     --panel-raised: #1b1d22;
@@ -47,15 +47,15 @@
     --heading-font: 'Inter Tight Variable', var(--font);
   }
 
-  :root:is([data-theme='holo'], [data-theme='matrix'], [data-theme='light']) {
-    --font: 'Geist Variable', system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  :is(:root, .ui-sample):is([data-theme='holo'], [data-theme='matrix'], [data-theme='light']) {
+    --font: 'Geist Variable', 'PingFang SC', system-ui, 'Microsoft YaHei', sans-serif;
     --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace;
     --icon-accent-bg: color-mix(in srgb, var(--text-accent) 12%, var(--panel));
     --icon-blue-bg: color-mix(in srgb, var(--blue) 12%, var(--panel));
     --icon-amber-bg: color-mix(in srgb, var(--gold) 12%, var(--panel));
   }
 
-  :root[data-theme='holo'], .swatch-holo {
+  :is(:root, .ui-sample)[data-theme='holo'], .swatch-holo {
     --bg: #04070c;
     --panel: #080f1a;
     --panel-raised: #0c1523;
@@ -73,7 +73,7 @@
     --art: 187;
   }
 
-  :root[data-theme='matrix'], .swatch-matrix {
+  :is(:root, .ui-sample)[data-theme='matrix'], .swatch-matrix {
     --bg: #000602;
     --panel: #021007;
     --panel-raised: #021409;
@@ -91,7 +91,7 @@
     --art: 142;
   }
 
-  :root[data-theme='light'], .swatch-light {
+  :is(:root, .ui-sample)[data-theme='light'], .swatch-light {
     color-scheme: light;
     --bg: #dce2ea;
     --panel: #eef2f7;
@@ -110,7 +110,7 @@
     --art: 176;
   }
 
-  :root {
+  :root, .ui-sample {
     color-scheme: dark;
     --positive: #7dc49e;
     --danger: #ffb8ad;
@@ -118,12 +118,10 @@
 }
 
 :root:is([data-theme='holo'], [data-theme='matrix'], [data-theme='light']) {
-  .portal-brand, .panel-label, .connected, .config-source, .header-menu-trigger {
+  .workspace-brand, .panel-label, .connected, .config-source, .header-menu-trigger {
     font-family: var(--font-mono);
   }
 
-  .portal-brand { font-size: 20px; letter-spacing: .04em; }
-  .portal-label { font-family: var(--font); }
   .topbar { background: linear-gradient(var(--panel), var(--bg)); }
   .connected {
     padding: 5px 10px;
@@ -145,5 +143,5 @@
   }
 }
 
-:root[data-theme='matrix'] .portal-brand { text-shadow: 0 0 8px rgb(34 255 122 / 48%); }
+:root[data-theme='matrix'] .workspace-brand { text-shadow: 0 0 8px rgb(34 255 122 / 48%); }
 .swatches:is(.swatch-holo, .swatch-matrix, .swatch-light) i:nth-child(2) { background: var(--gold); }

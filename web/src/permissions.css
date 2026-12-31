@@ -49,3 +49,25 @@
 .condition-branch button, .proxy-condition > .add-branch { justify-self: start; }
 .proxy-condition .condition-or, .branch-summary strong { color: var(--text-accent); margin: .35rem 0; font-weight: 600; }
 .branch-summary > div + div { margin-block-start: .4rem; }
+.permission-action { overflow-wrap: anywhere; }
+.permission-review {
+  margin-block: 18px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg);
+}
+.permission-review > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 18px; }
+.permission-review h4 { font-size: 16px; margin: 0; }
+.permission-comparison { display: grid; gap: 1px; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--line); }
+.permission-comparison > div { padding: 16px 18px; background: var(--panel-raised); }
+.permission-comparison > div + div { background: color-mix(in srgb, var(--text-accent) 5%, var(--panel)); }
+.permission-comparison > div + div > strong { color: var(--text-accent); }
+.permission-comparison .permission-mapping { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.permission-comparison dt:not(:first-child) { margin-top: 10px; }
+.permission-recovery { margin-top: 16px; display: grid; gap: 14px; }
+.permission-recovery .permission-mapping { margin: 0; }
+.permission-action > .ui-feedback { margin-top: 12px; }
+@media (max-width: 650px) {
+  .permission-comparison, .permission-mapping { grid-template-columns: minmax(0, 1fr); }
+  .permission-mapping dt:not(:first-child) { margin-top: 8px; }
+  .permission-choices { padding-inline-start: 0; }
+  .condition-values { margin-inline-start: 0; }
+  .permission-editor * { min-width: 0; max-width: 100%; }
+}

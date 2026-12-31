@@ -1,0 +1,7 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "path": "bridge",
+    "modules": ["expo.modules.singlepost.SinglePostModule"]
+  }
+}

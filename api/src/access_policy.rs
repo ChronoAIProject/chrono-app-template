@@ -577,3 +577,106 @@ pub fn thread_role_lookup(personal: bool, public: bool) -> RoleLookup {
 pub fn has_thread_edit(expected_visibility: bool, fields: usize) -> bool {
     expected_visibility && fields >= 2
 }
+
+/// Separate service principals from personal browser or delegated subjects.
+/// Organization keys can project an administrator role. A report approval
+/// needs an independent personal subject and a credential for live membership.
+#[cfg_attr(verus_keep_ghost, verus_spec(ok => ensures
+    ok == (!organization_key && (!proxy || (forwarded && !service_claim))),
+))]
+pub fn task_identity(
+    proxy: bool,
+    forwarded: bool,
+    service_claim: bool,
+    organization_key: bool,
+) -> bool {
+    !organization_key && (!proxy || (forwarded && !service_claim))
+}
+
+#[cfg_attr(verus_keep_ghost, verus_spec(review => ensures
+    review == (approvals && administrator && !service),
+))]
+pub fn task_reviewer(approvals: bool, administrator: bool, service: bool) -> bool {
+    approvals && administrator && !service
+}
+
+#[cfg_attr(verus_keep_ghost, verus_spec(same => ensures
+    same == (subject_matches && same_principal_kind),
+))]
+pub fn task_owner(subject_matches: bool, same_principal_kind: bool) -> bool {
+    subject_matches && same_principal_kind
+}
+
+pub struct TaskRights {
+    pub review: bool,
+    pub cancel: bool,
+    pub run: bool,
+}
+
+/// Both the policy at submission and any stricter policy at execution apply.
+#[cfg_attr(verus_keep_ghost, verus_spec(rights => ensures
+    rights.review == (reviewer && !owner && pending && original_approval),
+    rights.cancel == (owner && (pending || ready)),
+    rights.run == (owner && ready && (approved || (!original_approval && !approval_now))),
+))]
+pub fn task_rights(
+    owner: bool,
+    reviewer: bool,
+    pending: bool,
+    ready: bool,
+    original_approval: bool,
+    approval_now: bool,
+    approved: bool,
+) -> TaskRights {
+    TaskRights {
+        review: reviewer && !owner && pending && original_approval,
+        cancel: owner && (pending || ready),
+        run: owner && ready && (approved || !(original_approval || approval_now)),
+    }
+}
+
+pub enum TaskDecision {
+    Deny,
+    Conflict,
+    Approve,
+    Reject,
+    Cancel,
+    Execute,
+}
+
+#[derive(Clone, Copy)]
+pub enum TaskAction {
+    Approve,
+    Reject,
+    Cancel,
+    Run,
+}
+
+#[cfg_attr(verus_keep_ghost, verus_spec(next => ensures
+    (next is Deny) == (if action is Approve || action is Reject { owner || !reviewer } else { !owner }),
+    (next is Approve) == (action is Approve && !owner && reviewer && rights.review),
+    (next is Reject) == (action is Reject && !owner && reviewer && rights.review),
+    (next is Cancel) == (action is Cancel && owner && rights.cancel),
+    (next is Execute) == (action is Run && owner && rights.run),
+    (next is Conflict) == (if action is Approve || action is Reject { !owner && reviewer && !rights.review }
+        else if action is Cancel { owner && !rights.cancel } else { owner && !rights.run }),
+))]
+pub fn task_decision(
+    action: TaskAction,
+    owner: bool,
+    reviewer: bool,
+    rights: &TaskRights,
+) -> TaskDecision {
+    use TaskDecision::*;
+    match action {
+        TaskAction::Approve if owner || !reviewer => Deny,
+        TaskAction::Reject if owner || !reviewer => Deny,
+        TaskAction::Cancel if !owner => Deny,
+        TaskAction::Run if !owner => Deny,
+        TaskAction::Approve if rights.review => Approve,
+        TaskAction::Reject if rights.review => Reject,
+        TaskAction::Cancel if rights.cancel => Cancel,
+        TaskAction::Run if rights.run => Execute,
+        _ => Conflict,
+    }
+}

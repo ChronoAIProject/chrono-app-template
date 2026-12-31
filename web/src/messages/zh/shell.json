@@ -18,5 +18,19 @@
   "retry": "重新连接",
   "loading": "正在加载应用…",
   "connected": "API 已连接",
-  "assistantRetry": "重新加载以启动 Nyx 助手"
+  "assistantRetry": "重新加载以启动 Nyx 助手",
+  "workspace": "工作区",
+  "resources": "开发",
+  "breadcrumb": "面包屑导航",
+  "openNav": "打开导航",
+  "closeNav": "关闭导航",
+  "expandNav": "展开侧栏",
+  "collapseNav": "收起侧栏",
+  "notifications": "通知中心",
+  "activity": "活动记录",
+  "connections": "连接管理",
+  "analytics": "隐私设置",
+  "tools": "常用工具",
+  "unreadCount": "{count} 条未读",
+  "tasks": "Agent 任务"
 }

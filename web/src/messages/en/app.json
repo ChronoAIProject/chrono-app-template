@@ -7,7 +7,7 @@
   "layout": "Layout",
   "palette": "Palette",
   "studio": "Interface studio",
-  "studioDetail": "Preview layouts and palettes, then export your configuration.",
+  "studioDetail": "Preview the name, layout, palette and modules, then export your configuration.",
   "api": "Application API",
   "apiDetail": "Explore the same-origin endpoints in the OpenAPI specification.",
   "developers": "Developer Center",

@@ -1,0 +1,24 @@
+appId: ${APP_ID}
+---
+- assertVisible: "欢迎使用"
+- setOrientation: LANDSCAPE_LEFT
+- assertVisible:
+    id: app-name
+- takeScreenshot: home-landscape
+- tapOn:
+    id: settings
+- assertVisible: "完成"
+- tapOn:
+    id: settings-language
+- assertVisible: "Done"
+- takeScreenshot: settings-landscape
+- setOrientation: PORTRAIT
+- assertVisible: "Done"
+- tapOn:
+    id: done
+- assertVisible: "Welcome"
+- setOrientation: LANDSCAPE_LEFT
+- assertVisible: "Settings"
+- takeScreenshot: english-landscape
+- setOrientation: PORTRAIT
+- assertVisible: "Welcome"

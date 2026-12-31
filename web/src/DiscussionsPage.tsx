@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, ChevronRight, Globe2, LockKeyhole, MessageSquare, Plus, UsersRound } from 'lucide-react'
+import { Badge, Button, Feedback as Notice, Input } from './ui/Controls'
+import { confirmDiscard } from './drafts'
 import { messages } from './messages'
 import { navigateTo, pageHref } from './locale'
 import type { Locale } from './locale'
 import {
-  appendPage, canPost, canPublish, destination, discussionRequest, discussionsChanged, errorKey, feedHref, feedPath, limits, overLimit, threadHref,
+  appendPage, canPost, canPublish, destination, discussionRequest, discussionsChanged, errorKey, feedHref, feedPath, hasThreadDraft, limits, overLimit, threadHref,
 } from './discussions'
 import type { DiscussionContext, Feed, Reply, Thread, ThreadSummary, Visibility } from './discussions'
 import './discussions.css'
@@ -57,11 +59,10 @@ function useWrite() {
 }
 
 function Feedback({ t, locale, error, retry }: Props & { error: string; retry?: () => void }) {
-  return <div className="discussion-feedback" role="alert">
-    <p>{t[error]}</p>
-    {(error === 'orgLogin' || error === 'signInRequired') && <a href={pageHref(locale, 'account')}>{t.account}</a>}
-    {retry && <button type="button" className="secondary-button" onClick={retry}>{t.retry}</button>}
-  </div>
+  return <Notice kind="error" action={retry && <Button color="secondary" onPress={retry}>{t.retry}</Button>}>
+    {t[error]}
+    {(error === 'orgLogin' || error === 'signInRequired') && <> <a href={pageHref(locale, 'account')}>{t.account}</a></>}
+  </Notice>
 }
 
 function Stamp({ value, locale }: { value: string; locale: Locale }) {
@@ -76,12 +77,15 @@ function ThreadForm({ thread, feed, t, locale, allowPublic, back, saved, reloadT
   const [body, setBody] = useState(thread?.body ?? '')
   const ownerType = thread?.ownerType ?? (feed.space === 'organization' ? 'organization' : 'personal')
   const privateMode = ownerType === 'organization' ? 'internal' : 'private'
-  const [visibility, setVisibility] = useState<Visibility>(thread?.visibility ?? (feed.space === 'public' ? 'public' : privateMode))
+  const initialVisibility = thread?.visibility ?? (feed.space === 'public' ? 'public' : privateMode)
+  const [visibility, setVisibility] = useState<Visibility>(initialVisibility)
+  const dirty = hasThreadDraft(thread, initialVisibility, { title, body, visibility })
   const { write, pending, error } = useWrite()
   const tooLong = overLimit(title, limits.title) || overLimit(body, limits.body)
-  function submit(event: FormEvent) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (tooLong || error === 'visibilityConflict') return
+    if (pending || tooLong || error === 'visibilityConflict' || !title.trim() || !body.trim()) return
+    const form = event.currentTarget
     const values: Record<string, string> = {}
     if (thread) values.expectedVisibility = thread.visibility
     if (!thread || thread.permissions.edit) { values.title = title.trim(); values.body = body.trim() }
@@ -90,26 +94,35 @@ function ThreadForm({ thread, feed, t, locale, allowPublic, back, saved, reloadT
       values.ownerType = ownerType
       if (feed.space === 'organization' && feed.orgId) values.orgId = feed.orgId
     }
-    void write<{thread: Thread}>(thread ? threadsPath + '/' + encodeURIComponent(thread.id) : threadsPath,
-      thread ? 'PATCH' : 'POST', values, result => saved(result.thread))
+    const path = thread ? threadsPath + '/' + encodeURIComponent(thread.id) : threadsPath
+    void write<{ thread: Thread }>(path, thread ? 'PATCH' : 'POST', values, result => {
+      // The create callback navigates before React commits a new render.
+      form.removeAttribute('data-draft')
+      saved(result.thread)
+    })
   }
-  return <form className="discussion-form" onSubmit={submit}>
+  return <form className="discussion-form" data-draft={dirty ? t.discard : undefined} onSubmit={submit}>
     <h2>{thread ? t.editThread : t.newThread}</h2>
     {(!thread || thread.permissions.edit) && <>
-      <label>{t.title}<input required value={title} onChange={e => setTitle(e.target.value)} /></label>
-      <label>{t.body}<textarea required rows={6} value={body} onChange={e => setBody(e.target.value)} /></label>
+      <Input label={t.title} isRequired isDisabled={pending} value={title} onChange={setTitle}
+        error={overLimit(title, limits.title) ? t.threadLimits : undefined} />
+      <label>{t.body}<textarea disabled={pending} required rows={6} value={body} onChange={e => setBody(e.target.value)} /></label>
     </>}
     {(!thread || thread.permissions.changeVisibility) && <label>{t.visibility}
-      <select value={visibility} onChange={e => setVisibility(e.target.value as Visibility)}>
+      <select disabled={pending} value={visibility} onChange={e => setVisibility(e.target.value as Visibility)}>
         {[privateMode, 'public'].map(key => <option key={key} value={key} disabled={key === 'public' && !allowPublic}>{t[key]}</option>)}
       </select></label>}
     {tooLong && <p className="discussion-muted" role="status">{t.threadLimits}</p>}
-    {error === 'visibilityConflict' && reloadThread ? <div className="discussion-feedback" role="alert"><p>{t.reloadThreadEdit}</p>
-      <button type="button" className="secondary-button" onClick={reloadThread}>{t.reloadThread}</button></div>
+    {error === 'visibilityConflict' && reloadThread ? <Notice kind="error" action={
+      <Button color="secondary" onPress={() => { if (confirmDiscard()) reloadThread() }}>{t.reloadThread}</Button>
+    }>{t.reloadThreadEdit}</Notice>
       : error && <Feedback locale={locale} t={t} error={error} />}
     <div className="discussion-actions">
-      <button className="primary-button" disabled={pending || error === 'visibilityConflict' || tooLong || !title.trim() || !body.trim()}>{pending ? t.saving : thread ? t.save : t.publish}</button>
-      <button className="secondary-button" type="button" disabled={pending} onClick={back}>{t.cancel}</button>
+      <Button type="submit" isLoading={pending} isDisabled={error === 'visibilityConflict' || tooLong || !title.trim() || !body.trim()}>
+        {pending ? t.saving : thread ? t.save : t.publish}
+      </Button>
+      <Button color="secondary" isDisabled={pending} onPress={() => { if (!dirty || window.confirm(t.discard)) back() }}>{t.cancel}</Button>
+      {dirty && !pending && <Badge tone="brand">{t.unsaved}</Badge>}
     </div>
   </form>
 }
@@ -119,35 +132,56 @@ function ReplyForm({ t, locale, id, visibility, reloadThread, comment, cancel, s
 }) {
   const [body, setBody] = useState(comment?.body ?? '')
   const { write, pending, error } = useWrite()
+  const dirty = body !== (comment?.body ?? '')
   const visibilityChanged = error === 'visibilityConflict'
   const path = threadsPath + '/' + encodeURIComponent(id) + '/comments' + (comment ? '/' + encodeURIComponent(comment.id) : '')
   const tooLong = overLimit(body, limits.comment)
-  function submit(event: FormEvent) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (tooLong || visibilityChanged) return
+    if (pending || tooLong || visibilityChanged || !body.trim()) return
     void write(path, comment ? 'PATCH' : 'POST', { body: body.trim(), expectedVisibility: visibility }, () => { setBody(''); saved() })
   }
-  return <form className="discussion-form reply-form" onSubmit={submit}>
-    <label>{comment ? t.editComment : t.reply}<textarea rows={3} required value={body} onChange={e => setBody(e.target.value)} /></label>
+  return <form className="discussion-form reply-form" data-draft={dirty ? t.discard : undefined} onSubmit={submit}>
+    <label>{comment ? t.editComment : t.reply}<textarea disabled={pending} rows={3} required value={body} onChange={e => setBody(e.target.value)} /></label>
     {tooLong && <p className="discussion-muted" role="status">{t.commentLimit}</p>}
-    {visibilityChanged ? <div className="discussion-feedback" role="alert"><p>{t.reloadVisibility}</p>
-      <button type="button" className="secondary-button" onClick={reloadThread}>{t.reloadThread}</button></div>
+    {visibilityChanged ? <Notice kind="error" action={
+      <Button color="secondary" onPress={() => { if (confirmDiscard()) reloadThread() }}>{t.reloadThread}</Button>
+    }>{t.reloadVisibility}</Notice>
       : error && <Feedback locale={locale} t={t} error={error} />}
     <div className="discussion-actions">
-      <button className="primary-button" disabled={pending || tooLong || visibilityChanged || !body.trim()}>{pending ? t.saving : comment ? t.save : t.postComment}</button>
-      {cancel && <button type="button" className="secondary-button" disabled={pending} onClick={cancel}>{t.cancel}</button>}
+      <Button type="submit" isLoading={pending} isDisabled={tooLong || visibilityChanged || !body.trim()}>
+        {pending ? t.saving : comment ? t.save : t.postComment}
+      </Button>
+      {cancel && <Button color="secondary" isDisabled={pending} onPress={() => {
+        if (!dirty || window.confirm(t.discard)) cancel()
+      }}>{t.cancel}</Button>}
+      {dirty && !pending && <Badge tone="brand">{t.unsaved}</Badge>}
     </div>
   </form>
 }
 
-function DeleteAction({ t, locale, path, kind, done }: Props & { path: string; kind: 'thread'|'comment'; done: () => void }) {
+function DeleteAction({ t, locale, path, kind, done, target, visibility }: Props & {
+  path: string; kind: 'thread'|'comment'; done: () => void; target: string; visibility: Visibility
+}) {
   const [confirming, setConfirming] = useState(false)
   const { write, pending, error } = useWrite()
   if (!confirming) return <button className="action-link danger" onClick={() => setConfirming(true)}>{kind === 'thread' ? t.deleteThread : t.deleteComment}</button>
-  return <div className="delete-confirm">
-    <span>{kind === 'thread' ? t.confirmThread : t.confirmComment}</span>
-    <button className="secondary-button danger" disabled={pending} onClick={() => void write(path, 'DELETE', undefined, done)}>{pending ? t.saving : t.remove}</button>
-    <button className="action-link" disabled={pending} onClick={() => setConfirming(false)}>{t.cancel}</button>
+  return <div className="delete-confirm" role="group" aria-label={t.remove}>
+    <div role="alert">
+      <strong>{kind === 'thread' ? t.confirmThread : t.confirmComment}</strong>
+      <p><bdi>{target}</bdi></p>
+      <small>{t.confirmAudience} · {t[visibility]} · {t.deleteScope}</small>
+    </div>
+    <Button color="secondary" isDisabled={pending} onPress={() => setConfirming(false)}>{t.cancel}</Button>
+    <Button color="destructive" isLoading={pending} onPress={() => {
+      const draft = kind === 'thread' ? document.querySelector('form[data-draft]') : null
+      if (draft && !confirmDiscard()) return
+      void write(path, 'DELETE', undefined, () => {
+        // The thread and its reply editor are gone. Do not ask again on redirect.
+        draft?.removeAttribute('data-draft')
+        done()
+      })
+    }}>{pending ? t.saving : t.remove}</Button>
     {error && <Feedback locale={locale} t={t} error={error} />}
   </div>
 }
@@ -160,19 +194,19 @@ function Comments({ id, visibility, reloadThread, permitted, guest, locale, t }:
   function reload() { setEditing(''); setRevision(n => n + 1) }
   return <section className="discussion-comments" aria-label={t.comments}>
     <h2>{t.comments}</h2>
-    {permitted && <ReplyForm locale={locale} id={id} visibility={visibility} reloadThread={reloadThread} t={t} saved={reload} />}
+    {permitted && !editing && <ReplyForm locale={locale} id={id} visibility={visibility} reloadThread={reloadThread} t={t} saved={reload} />}
     {!permitted && guest && <a className="account-link" href={pageHref(locale, 'account')}>{t.loginReply}</a>}
     <div className="comment-list">
       {list.items?.map(comment => <article key={comment.id} className="comment-card">
         <div className="discussion-meta"><strong>{comment.author.name || comment.author.subject}</strong><Stamp locale={locale} value={comment.createdAt} /></div>
         {editing === comment.id ? <ReplyForm locale={locale} id={id} visibility={visibility} reloadThread={reloadThread} comment={comment} t={t} cancel={() => setEditing('')} saved={reload} /> : <>
           <p className="discussion-text">{comment.body}</p><div className="discussion-actions">
-            {comment.permissions.edit && <button className="action-link" onClick={() => setEditing(comment.id)}>{t.editComment}</button>}
-            {comment.permissions.delete && <DeleteAction locale={locale} kind="comment" t={t} path={path + '/' + encodeURIComponent(comment.id)} done={reload} />}
+            {comment.permissions.edit && <button className="action-link" onClick={() => { if (confirmDiscard()) setEditing(comment.id) }}>{t.editComment}</button>}
+            {!editing && comment.permissions.delete && <DeleteAction locale={locale} kind="comment" visibility={visibility} target={comment.body} t={t} path={path + '/' + encodeURIComponent(comment.id)} done={reload} />}
           </div></>}
       </article>)}
     </div>
-    {!list.items?.length && list.items && <p className="discussion-muted">{t.noComments}</p>}
+    {!list.pending && !list.error && list.items?.length === 0 && <Notice kind="info">{t.noComments}</Notice>}
     <ListStatus locale={locale} t={t} list={list} />
   </section>
 }
@@ -209,7 +243,7 @@ function usePages<T extends {id: string}>(path: string, field: 'threads'|'commen
 
 type ListState = { pending:boolean; error:string; next: string|null; more:()=>void; retry:()=>void }
 function ListStatus({ t, locale, list }: Props & { list: ListState }) {
-  if (list.pending) return <p className="discussion-muted" role="status">{t.loading}</p>
+  if (list.pending) return <Notice kind="loading">{t.loading}</Notice>
   if (list.error) return <Feedback locale={locale} t={t} error={list.error} retry={list.retry} />
   return list.next ? <button className="secondary-button" onClick={list.more}>{t.more}</button> : null
 }
@@ -220,7 +254,7 @@ function ThreadView({ id, guest, t, locale }: Props & { id:string; guest:boolean
   const result = useRead<{thread: Thread}>(path, revision)
   const [editing, setEditing] = useState(false)
   if (result.error) return <Feedback locale={locale} t={t} error={result.error} retry={() => setRevision(n => n + 1)} />
-  if (!result.data) return <p className="discussion-muted" role="status">{t.loading}</p>
+  if (!result.data) return <Notice kind="loading">{t.loading}</Notice>
   const { thread } = result.data
   const feed: Feed = thread.visibility === 'public' ? { space: 'public' } :
     thread.ownerType === 'organization' ? { space:'organization', orgId:thread.ownerId } : { space:'personal' }
@@ -231,11 +265,12 @@ function ThreadView({ id, guest, t, locale }: Props & { id:string; guest:boolean
       <div className="discussion-meta"><span className="visibility">{t[thread.visibility]}</span><span>{thread.author.name || thread.author.subject}</span><Stamp value={thread.createdAt} locale={locale} /></div>
       <h2>{thread.title}</h2><p className="discussion-text">{thread.body}</p>
       <div className="discussion-actions">
-        {(thread.permissions.edit || thread.permissions.changeVisibility) && <button className="action-link" onClick={() => setEditing(true)}>{t.editThread}</button>}
-        {thread.permissions.delete && <DeleteAction locale={locale} t={t} kind="thread" path={path} done={() => navigateTo(feedHref(locale, feed))} />}
+        {(thread.permissions.edit || thread.permissions.changeVisibility) && <button className="action-link" onClick={() => { if (confirmDiscard()) setEditing(true) }}>{t.editThread}</button>}
+        {thread.permissions.delete && <DeleteAction locale={locale} t={t} kind="thread" visibility={thread.visibility} target={thread.title} path={path} done={() => navigateTo(feedHref(locale, feed))} />}
       </div>
     </article>}
-    <Comments id={thread.id} visibility={thread.visibility} reloadThread={updated} permitted={thread.permissions.comment} guest={guest} t={t} locale={locale} />
+    {!editing && <Comments id={thread.id} visibility={thread.visibility} reloadThread={updated}
+      permitted={thread.permissions.comment} guest={guest} t={t} locale={locale} />}
   </div>
 }
 
@@ -244,7 +279,7 @@ function FeedView({ feed, context, t, locale }: Props & { feed: Feed; context: D
   const list = usePages<ThreadSummary>(feedPath(feed), 'threads')
   return <section className="discussion-feed">
     <header className="discussion-heading"><h2>{feed.space === 'organization' ? context?.organizations.find(org => org.id === feed.orgId)?.name : t[feed.space + 'Feed']}</h2>
-      {canPost(context, feed) && !creating && <button className="primary-button" onClick={() => setCreating(true)}><Plus size={16} />{t.newThread}</button>}
+      {canPost(context, feed) && !creating && <Button onPress={() => setCreating(true)} iconLeading={<Plus size={16} aria-hidden="true" />}>{t.newThread}</Button>}
     </header>
     {creating && <ThreadForm locale={locale} feed={feed} t={t} allowPublic={canPublish(context,feed)} back={() => setCreating(false)} saved={thread => navigateTo(threadHref(locale, thread.id))} />}
     <div className="thread-list">{list.items?.map(thread => <a className="thread-row" href={threadHref(locale, thread.id)} key={thread.id}>
@@ -252,7 +287,9 @@ function FeedView({ feed, context, t, locale }: Props & { feed: Feed; context: D
         <span className="discussion-meta"><span>{thread.author.name || thread.author.subject}</span><Stamp locale={locale} value={thread.createdAt} /><span>{t[thread.visibility]}</span><span>{t.commentCount.replace('{count}', String(thread.commentCount))}</span></span></span>
       <ChevronRight size={16} />
     </a>)}</div>
-    {!list.items?.length && list.items && <p className="discussion-muted">{t.noThreads}</p>}
+    {!creating && !list.pending && !list.error && list.items?.length === 0 && <Notice kind="info">
+      {t.noThreads} {canPost(context, feed) && t.emptyPrompt}
+    </Notice>}
     <ListStatus locale={locale} t={t} list={list} />
   </section>
 }
@@ -288,10 +325,7 @@ export function Discussions({ locale, pathname, sessionNotice }: { locale: Local
   const feed = 'space' in route ? { ...route, orgId: org?.id } : null
   const actorKey = JSON.stringify([data?.actor?.kind, data?.actor?.subject,
     orgs.map(org => [org.id, org.role]).sort(([a], [b]) => a.localeCompare(b)), data?.organizationsError])
-  return <main className="shell discussion-page" ref={page} onChange={event => {
-    const form = (event.target as HTMLElement).closest('form')
-    if (form) form.dataset.draft = 'true'
-  }}>
+  return <main className="shell discussion-page" ref={page}>
     <header className="discussion-title"><div><h1>{t.heading}</h1><p>{t.intro}</p></div>
       {!data?.actor && data && <a className="secondary-button" href={pageHref(locale, 'account')}>{t.signIn}</a>}
     </header>
@@ -302,10 +336,10 @@ export function Discussions({ locale, pathname, sessionNotice }: { locale: Local
     {error && <Feedback locale={locale} t={t} error={error} retry={() => setRevision(n => n + 1)} />}
     {updatesWaiting && <div className="discussion-feedback" role="status">
       <span>{t.updatesWaiting}</span><button className="secondary-button" onClick={() => {
-        setUpdatesWaiting(false); setContentRevision(n => n + 1)
+        if (confirmDiscard()) { setUpdatesWaiting(false); setContentRevision(n => n + 1) }
       }}>{t.reloadDiscussions}</button>
     </div>}
-    {checking && data && <p role="status" className="discussion-muted">{t.loading}</p>}
+    {checking && data && <Notice kind="loading">{t.loading}</Notice>}
     {verifyingActor && <p role="status" className="discussion-muted">{messages(locale, 'account')[sessionNotice]}</p>}
     <div key={contentRevision} hidden={verifyingActor || Boolean(checking && data) || Boolean(error && data?.actor)}>
     {wanted === 'organization' && data?.actor && <>
@@ -317,11 +351,11 @@ export function Discussions({ locale, pathname, sessionNotice }: { locale: Local
         </select></label>}
     </>}
     {'invalid' in route ? <Feedback locale={locale} t={t} error="notFound" /> :
-      !data && !error ? <p role="status" className="discussion-muted">{t.loading}</p> :
+      !data && !error ? <Notice kind="loading">{t.loading}</Notice> :
       'threadId' in route ? <ThreadView key={actorKey + '/' + route.threadId} id={route.threadId} guest={!data?.actor} t={t} locale={locale} /> :
-      wanted !== 'public' && !data?.actor ? <p className="discussion-muted">{t.loginSpace} <a href={pageHref(locale, 'account')}>{t.account}</a></p> :
-      wanted === 'organization' && !org ? !data?.organizationsUnavailable && <p className="discussion-muted">{t.noOrganizations}</p> :
-      feed ? <FeedView key={actorKey + feedHref(locale, feed)} context={data ?? null} feed={feed} t={t} locale={locale} /> : null}
+      wanted !== 'public' && !data?.actor ? <Notice kind="info">{t.loginSpace} <a href={pageHref(locale, 'account')}>{t.account}</a></Notice> :
+      wanted === 'organization' && !org ? !data?.organizationsUnavailable && <Notice kind="info">{t.noOrganizations}</Notice> :
+      feed ? <FeedView key={actorKey + feedPath(feed)} context={data ?? null} feed={feed} t={t} locale={locale} /> : null}
     </div>
   </main>
 }

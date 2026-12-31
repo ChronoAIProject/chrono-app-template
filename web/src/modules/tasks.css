@@ -1,0 +1,34 @@
+.task-compose, .report-card, .task-confirm {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border: 1px solid var(--line);
+  background: var(--panel); padding: clamp(16px, 2vw, 24px); border-radius: 14px;
+}
+.task-compose, .task-confirm { border-color: color-mix(in srgb, var(--text-accent) 38%, var(--line)); }
+.task-compose { margin-bottom: 7px; }
+.task-compose .ui-badge { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.task-compose p, .task-confirm p, .report-card p { color: var(--muted); line-height: 1.6; max-width: 82ch; }
+.task-settings, .report-card h3 { display: flex; align-items: center; gap: 8px; }
+.task-settings { color: var(--text-accent); font-weight: 550; }
+.task-settings svg, .report-card h3 svg { flex: none; }
+.task-confirm:focus-visible { outline: 2px solid var(--text-accent); outline-offset: 3px; }
+.report-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.report-card h3, .task-confirm h3 { font-weight: 600; font-size: 16px; margin: 0; }
+.report-meta { display: flex; gap: 4px 18px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+.report-result, .report-cost { display: grid; gap: 15px; font-variant-numeric: tabular-nums; }
+.report-result { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 15px; background: var(--bg); border-radius: 10px; }
+.report-card dt { color: var(--muted); font-size: 13px; }
+.report-result dd { color: var(--fg); font-weight: 600; font-size: 24px; letter-spacing: -.03em; }
+.report-cost { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block: 12px; border-block: 1px solid var(--line); }
+.report-cost dd { margin-top: 4px; font-weight: 550; }
+.report-history { font-size: 13px; color: var(--muted); min-width: 0; }
+.report-history[open] { width: 100%; }
+.report-history summary { color: var(--text-accent); font-weight: 570; cursor: pointer; padding-block: 10px; }
+.report-history ol { margin: 12px 0; padding-inline-start: 22px; }
+.report-history li + li { margin-top: 9px; }
+.report-history strong { color: var(--fg); }
+.tools-page code { font-size: 12px; overflow-wrap: anywhere; white-space: normal; }
+@media (max-width: 520px) {
+  .report-cost { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .report-result { grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); gap: 10px; }
+  .report-result dd { font-size: 20px; }
+  .task-compose .tools-select { width: 100%; justify-content: space-between; }
+}

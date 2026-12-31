@@ -4,6 +4,8 @@
 
 ## Create and run your app
 
+For iOS or Android only, [generate a standalone app](../mobile/README.md) and edit `App.tsx` in the new directory. The steps below run the web app and API.
+
 1. On GitHub, choose **Use this template → Create a new repository**. Clone the repository you created. [Use this template](https://github.com/ChronoAIProject/chrono-app-template/generate)
 2. Install the local prerequisites and start Docker. From the root of your new repository, run the registered development task. [Local setup and database options](../README.md#run-your-own-app)
 
@@ -16,9 +18,15 @@
 
 ## Preview and save your defaults
 
-1. Choose **Interface studio** in the local portal. Pick a layout and palette, then check **Desktop preview** and **Mobile preview**. The browser keeps your draft. [Layout and palette options](../README.md#choose-a-layout-and-palette)
-2. Select **Export config**. Replace the repository’s root `app.config.json` with the download and set `name` to your app’s display name.
-3. Run `mise run app-dev` again so the API reads the new file. Reload the home page and `/api/app` to verify the saved `name`, `layout` and `theme`. Commit `app.config.json` when they match.
+1. Choose **Interface studio** in the local portal. Set the public name, layout and palette. Choose [optional modules](workspace.md), then check **Desktop preview** and **Mobile preview**. The browser keeps your draft. [Layout and palette options](../README.md#choose-a-layout-and-palette)
+2. Use **Undo** or **Reset** to revise the draft. Inspect the JSON, select **Export config** and replace the root `app.config.json` with the download. [Agent tasks](reports.md) also requires an organization and explicit grants.
+3. Run `mise run app-dev` again so the API reads the new file. Reload the home page and `/api/app` to verify the saved `name`, `layout`, `theme` and any `modules` flags. Commit `app.config.json` when they match.
+
+## Build your home page
+
+Set your own app name and check it in the sidebar, on Home and in Studio. Replace the resource links in [AppPage.tsx](../web/src/AppPage.tsx) with your first action. Home and the Studio preview use the same component. Edit the labels in [en/app.json](../web/src/messages/en/app.json) and [zh/app.json](../web/src/messages/zh/app.json). The sidebar lives in [WorkspaceNavigation.tsx](../web/src/WorkspaceNavigation.tsx) and routes in [locale.ts](../web/src/locale.ts). Optional modules start disabled.
+
+If you want others to create projects from your repository, enable **Template repository** on GitHub. Set `TEMPLATE_REPOSITORY=owner/repository` when starting Vite or as a web Docker build argument. This changes the creation links independently of `SOURCE_REPOSITORY`.
 
 ## Check and stop your local app
 

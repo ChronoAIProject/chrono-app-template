@@ -445,6 +445,62 @@ async fn observatory_presets_are_served_as_application_defaults() {
 }
 
 #[tokio::test]
+async fn workspace_modules_are_explicit_and_typed() {
+    for (modules, enabled) in [(None, false), (Some(json!({"notifications":true})), true)] {
+        let mut config = defaults();
+        if let Some(flags) = modules {
+            config["modules"] = flags;
+        }
+        let app = Application::new(config, &Settings::new()).await.unwrap();
+        let result = expect(
+            &app,
+            M::GET,
+            "/api/app",
+            &HeaderMap::new(),
+            Value::Null,
+            200,
+        )
+        .await;
+        let schema = expect(
+            &app,
+            M::GET,
+            "/api/nyxid/openapi.json",
+            &HeaderMap::new(),
+            Value::Null,
+            200,
+        )
+        .await;
+        assert_eq!(
+            schema["components"]["schemas"]["Modules"]["properties"]["activity"]["type"],
+            "boolean"
+        );
+        assert!(
+            schema["components"]["schemas"]["DiscussionThreadSummary"]["properties"]["lastReplyAt"]
+                .is_object()
+        );
+        if enabled {
+            assert_eq!(
+                result["modules"],
+                json!({
+                    "notifications":true,"activity":false,"connections":false,"analytics":false,
+                    "tasks":false,"approvals":false,"costs":false
+                })
+            );
+        } else {
+            assert!(result.get("modules").is_none());
+        }
+    }
+    for bad in [
+        json!({"analytics":"true"}),
+        json!({"secret":"not-a-project-token"}),
+    ] {
+        let mut config = defaults();
+        config["modules"] = bad;
+        assert!(Application::new(config, &Settings::new()).await.is_err());
+    }
+}
+
+#[tokio::test]
 async fn startup_and_public_routes() {
     let a = Application::new(defaults(), &Settings::new())
         .await
@@ -2768,7 +2824,7 @@ async fn organization_service_accounts_are_granted_per_registered_action() {
     );
     let mut app = Application::new(defaults(), &env).await.unwrap();
     let state = Arc::get_mut(&mut app).unwrap();
-    state.actions = &[
+    state.actions = vec![
         &READ,
         &WRITE,
         &permissions::CREATE_THREAD,
@@ -3177,7 +3233,7 @@ async fn organization_proxy_admin_changes_only_one_verified_service_account_gran
     };
     let path = action_path(&ACTION, TARGET);
     let mut disabled = Application::new(defaults(), &env).await.unwrap();
-    Arc::get_mut(&mut disabled).unwrap().actions = &[&ACTION];
+    Arc::get_mut(&mut disabled).unwrap().actions = vec![&ACTION];
     expect(
         &disabled,
         M::GET,
@@ -3197,7 +3253,7 @@ async fn organization_proxy_admin_changes_only_one_verified_service_account_gran
     );
     let mut app = Application::new(defaults(), &env).await.unwrap();
     let state = Arc::get_mut(&mut app).unwrap();
-    state.actions = &[&ACTION, &OTHER_ACTION];
+    state.actions = vec![&ACTION, &OTHER_ACTION];
     state.org_base = upstream.url.clone();
     state
         .identity
@@ -3549,6 +3605,69 @@ async fn architecture_tabs_receive_connection_snapshots() {
     count(&mut first, 1).await;
     first.close(None).await.unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires TEST_MONGODB_URI"]
+async fn workspace_feed_reports_reply_activity_only_inside_the_authorized_space() {
+    let app = mongo_app().await;
+    let mut env = settings();
+    env.insert(
+        "MONGODB_URI".into(),
+        std::env::var("TEST_MONGODB_URI").unwrap(),
+    );
+    env.insert("MONGODB_DATABASE".into(), app.store.db.name().into());
+    let mut config = defaults();
+    config["modules"] = json!({"activity": true});
+    let enabled = Application::new(config, &env).await.unwrap();
+    let alice = browser(&app, "alice", None);
+    let bob = browser(&app, "bob", None);
+    let feed = "/api/v1/threads?space=personal";
+    let thread = expect(
+        &app,
+        M::POST,
+        "/api/v1/threads",
+        &alice,
+        json!({"title":"Update","ownerType":"personal","body":"confidential"}),
+        201,
+    )
+    .await;
+    let path = format!(
+        "/api/v1/threads/{}/comments",
+        thread["thread"]["id"].as_str().unwrap()
+    );
+    let previous = expect(&enabled, M::GET, feed, &alice, Value::Null, 200).await;
+    assert!(previous["threads"][0].get("lastReplyAt").is_none());
+    let reply = expect(
+        &app,
+        M::POST,
+        &path,
+        &alice,
+        json!({"body":"private reply","expectedVisibility":"private"}),
+        201,
+    )
+    .await;
+    let page = expect(&enabled, M::GET, feed, &alice, Value::Null, 200).await;
+    let row = &page["threads"][0];
+    assert_eq!(row["lastReplyAt"], reply["comment"]["updatedAt"]);
+    assert!(row["lastReplyAt"].is_string());
+    assert_eq!(row["commentCount"], 1);
+    for key in ["comments", "body"] {
+        assert!(row.get(key).is_none());
+    }
+    assert_eq!(
+        expect(&enabled, M::GET, feed, &bob, Value::Null, 200).await["threads"],
+        json!([])
+    );
+    expect(&enabled, M::GET, feed, &HeaderMap::new(), Value::Null, 401).await;
+    assert!(
+        expect(&app, M::GET, feed, &alice, Value::Null, 200).await["threads"][0]
+            .get("lastReplyAt")
+            .is_none()
+    );
+}
+
+#[path = "reports.rs"]
+mod reports;
 
 #[tokio::test]
 #[ignore = "requires TEST_REDIS_URL and TEST_MONGODB_URI"]

@@ -8,7 +8,7 @@ import type { Locale } from './locale'
 import { messages } from './messages'
 import { useBrowserAccount } from './useBrowserAccount'
 
-export function useAccountShell(page: string, locale: Locale, config: AppConfig | null, showService = true) {
+export function useAccountShell(page: string, locale: Locale, config: AppConfig | null, showService = true, retryConfig?: () => void) {
   const [menuOpen, setMenuOpen] = useState(false)
   const account = useBrowserAccount(menuOpen || page === 'account')
   const [serviceChatOwner, setServiceChatOwner] = useState<string | null>(null)
@@ -40,7 +40,7 @@ export function useAccountShell(page: string, locale: Locale, config: AppConfig 
   let title: string | undefined
   switch (page) {
     case 'account':
-      content = <Account config={config} locale={locale} account={account} serviceChat={serviceChat}
+      content = <Account config={config} retryConfig={retryConfig} locale={locale} account={account} serviceChat={serviceChat}
         changeChat={() => setServiceChatOwner(serviceChat ? null : subject)} />
       title = messages(locale, 'account').title
       break

@@ -3,6 +3,8 @@
   "status": "active",
   "owners": [
     "host",
+    "mobile",
+    "mobile-tests",
     "web",
     "web-tests",
     "api",
@@ -13,6 +15,83 @@
     "lab-load-tests"
   ],
   "projects": [
+    {
+      "id": "mobile",
+      "kind": "production",
+      "root": "mobile",
+      "language": "typescript",
+      "test_project": "mobile-tests",
+      "actions": {
+        "build": {
+          "operation": "build.mobile",
+          "tool": "mise",
+          "argv": [
+            "exec",
+            "node@24",
+            "--",
+            "npm",
+            "run",
+            "export:native",
+            "--prefix",
+            "mobile"
+          ]
+        },
+        "install": {
+          "operation": "prepare.mobile",
+          "tool": "mise",
+          "argv": [
+            "exec",
+            "node@24",
+            "--",
+            "npx",
+            "--yes",
+            "pnpm@10.2.1",
+            "--dir",
+            "mobile",
+            "install",
+            "--frozen-lockfile",
+            "--ignore-scripts"
+          ]
+        },
+        "typecheck": {
+          "operation": "verify.mobile-types",
+          "tool": "mise",
+          "argv": [
+            "exec",
+            "node@24",
+            "--",
+            "npm",
+            "run",
+            "typecheck",
+            "--prefix",
+            "mobile"
+          ]
+        }
+      },
+      "manifest": "mobile/package.json",
+      "lockfile": "mobile/pnpm-lock.yaml"
+    },
+    {
+      "id": "mobile-tests",
+      "kind": "test",
+      "language": "typescript",
+      "tests_for": "mobile",
+      "actions": {
+        "execute": {
+          "operation": "test.mobile",
+          "tool": "mise",
+          "argv": [
+            "exec",
+            "node@24",
+            "--",
+            "npm",
+            "test",
+            "--prefix",
+            "mobile"
+          ]
+        }
+      }
+    },
     {
       "id": "web",
       "kind": "production",

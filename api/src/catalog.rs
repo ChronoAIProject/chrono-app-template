@@ -61,6 +61,19 @@ impl AgentService {
         }
     }
 }
+/// Optional workspace surfaces. No module is active on a fresh deployment.
+#[derive(Clone, Default, Deserialize, Serialize, ToSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Modules {
+    pub notifications: bool,
+    pub connections: bool,
+    pub activity: bool,
+    pub tasks: bool,
+    pub approvals: bool,
+    pub costs: bool,
+    pub analytics: bool,
+}
+
 #[derive(Clone, Deserialize, Serialize, ToSchema)]
 pub struct AppConfig {
     #[schema(min_length = 1, max_length = 80)]
@@ -71,6 +84,8 @@ pub struct AppConfig {
     layout: Layout,
     #[schema(inline)]
     theme: Theme,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub modules: Option<Modules>,
     #[serde(default)]
     assistant: bool,
     #[serde(
@@ -81,6 +96,11 @@ pub struct AppConfig {
     pub agent_service: Option<AgentService>,
 }
 impl AppConfig {
+    // verus-boundary 0cb2fc51ec443e5d779bcbc7537f955e7e1f2fbca500e30402d9e0912a01d4d9 Maps the optional deployment flag to the verified task_module decision shared by routes, grants and API discovery.
+    pub fn tasks_enabled(&self) -> bool {
+        config_policy::task_module(self.modules.as_ref().map(|m| m.tasks))
+    }
+
     // verus-boundary c87c65b220976db21048f9e568713a92a0c23aee61bef45c1807e91093e8fcac Deserializes the deployment JSON, counts and trims Unicode scalars, and parses the environment flag before applying verified name, valid_identifier and assistant decisions.
     pub fn parse(value: Value, env: &Settings) -> std::result::Result<Self, Box<dyn Error>> {
         let mut config: Self = serde_json::from_value(value)?;
@@ -137,7 +157,7 @@ async fn me(State(a): State<App>, h: HeaderMap) -> Result<Json<Identity>> {
 #[derive(OpenApi)]
 #[openapi(paths(health,app_config,me, permissions::read, permissions::update, permissions::options, permissions::read_service_account_grant, permissions::update_service_account_grant),components(schemas(Health,AppConfig,Identity,permissions::OrganizationPermissions,permissions::ActionPermissions,permissions::Edit,permissions::ClaimOptions,permissions::ServiceAccountGrant,permissions::ServiceAccountGrantUpdate)),servers((url="/")))]
 struct Catalog;
-// verus-boundary 3a922bb67ebaadb8ac7e058fe585c2245b38a0ee34c167c015b816027e842196 Merges the generated utoipa schema and embedded discussion JSON into an OpenAPI document and installs the delegation header schema.
+// verus-boundary 0af22469e5b8c750fa52b97201a3b796bf4c7ad57b9697e3555ea991a738d7fa Merges the generated utoipa schema, optional task_module operations and embedded discussion JSON into an OpenAPI document and installs the delegation header schema.
 pub fn document(config: &AppConfig) -> Value {
     let mut spec = serde_json::to_value(Catalog::openapi()).unwrap();
     spec["info"] = json!({"title":config.name,"version":"1.0.0"});
@@ -155,6 +175,17 @@ pub fn document(config: &AppConfig) -> Value {
                     .as_object_mut()
                     .unwrap(),
             );
+    }
+    if config.tasks_enabled() {
+        let mut tasks: Value =
+            serde_json::from_str(include_str!("task-openapi.json")).expect("task catalog");
+        for path in ["/paths", "/components/schemas"] {
+            spec.pointer_mut(path)
+                .unwrap()
+                .as_object_mut()
+                .unwrap()
+                .append(tasks.pointer_mut(path).unwrap().as_object_mut().unwrap());
+        }
     }
     for k in ["securitySchemes", "responses"] {
         spec["components"][k] = discussions["components"][k].take();

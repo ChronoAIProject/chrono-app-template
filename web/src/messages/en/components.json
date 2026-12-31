@@ -1,0 +1,13 @@
+{
+  "title": "Component preview",
+  "local": "Preview only",
+  "name": "Application name",
+  "hint": "Try submitting an empty name to see validation. Nothing is sent or saved.",
+  "placeholder": "Your application",
+  "required": "Enter an application name.",
+  "submit": "Try submitting",
+  "saving": "Previewing…",
+  "reset": "Reset",
+  "done": "“{name}” passed validation. Your app settings are unchanged.",
+  "invalid": "The preview needs a name. Try again."
+}

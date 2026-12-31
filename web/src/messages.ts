@@ -17,7 +17,7 @@ export function messages(locale: Locale, feature: string): Catalog {
 
 export function resourceLinks(locale: Locale) {
   return {
-    create: 'https://github.com/ChronoAIProject/chrono-app-template/generate',
+    create: import.meta.env.VITE_TEMPLATE_URL as string,
     source: import.meta.env.VITE_SOURCE_URL as string,
     docs: docsUrl('README.md', locale),
     openapi: '/api/openapi.json',

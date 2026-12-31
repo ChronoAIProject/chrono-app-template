@@ -20,6 +20,7 @@
     "tests": [
       "lab-load-tests",
       "api-tests",
+      "mobile-tests",
       "web-tests",
       "deploy-spec-tests",
       "rust-contract-inventory"

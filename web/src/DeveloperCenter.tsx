@@ -4,6 +4,8 @@ import { defaultLocale, developerTopics, docPath, locales, localized, isPortalPa
 import type { DeveloperTopic, Locale } from './locale'
 import { docsUrl, messages, resourceLinks } from './messages'
 import { LiveConnections } from './LiveConnections'
+import { ComponentPreview } from './ui/ComponentPreview'
+import type { Theme } from './config'
 import './developers.css'
 
 const guides = import.meta.glob<string>([
@@ -46,7 +48,7 @@ const articleActions = {
   deployment: ['deployDocs', 'openapi'],
 } as const
 
-export function DeveloperCenter({ locale, topic, onLanguage }: { locale: Locale; topic?: DeveloperTopic; onLanguage: (next: Locale) => void }) {
+export function DeveloperCenter({ locale, topic, onLanguage, theme }: { locale: Locale; theme: Theme; topic?: DeveloperTopic; onLanguage: (next: Locale) => void }) {
   const t = messages(locale, 'developers')
   const links = actionLinks(locale)
 
@@ -77,6 +79,7 @@ export function DeveloperCenter({ locale, topic, onLanguage }: { locale: Locale;
         })}
       </div>
     </section>
+    {import.meta.env.VITE_COMPONENT_PREVIEW !== 'false' && <ComponentPreview locale={locale} initialTheme={theme} />}
     <section className="developer-section developer-project" aria-labelledby="developer-project-heading">
       <h2 id="developer-project-heading">{t.projectLinks}</h2>
       <div className="developer-actions"><Action {...links.create} /><Action {...links.studio} /><Action {...links.config} /><Action {...links.openapi} /></div>

@@ -18,5 +18,19 @@
   "retry": "Retry connection",
   "loading": "Loading your app…",
   "connected": "API connected",
-  "assistantRetry": "Reload to start Nyx assistant"
+  "assistantRetry": "Reload to start Nyx assistant",
+  "workspace": "Workspace",
+  "resources": "Build",
+  "breadcrumb": "Breadcrumb",
+  "openNav": "Open navigation",
+  "closeNav": "Close navigation",
+  "expandNav": "Expand sidebar",
+  "collapseNav": "Collapse sidebar",
+  "notifications": "Inbox",
+  "activity": "Activity",
+  "connections": "Connections",
+  "analytics": "Privacy",
+  "tools": "Tools",
+  "unreadCount": "{count} unread",
+  "tasks": "Agent tasks"
 }

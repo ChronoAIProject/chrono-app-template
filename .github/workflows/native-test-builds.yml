@@ -1,0 +1,267 @@
+name: Native QA packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Test package to build
+        required: true
+        type: choice
+        default: android
+        options: [android, ios, both]
+      run_maestro:
+        description: Install each package on a fresh simulator and run the offline UI flows
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: QA / ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platform == 'both' && '["android","ios"]' || inputs.platform == 'ios' && '["ios"]' || '["android"]') }}
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-24.04' }}
+    timeout-minutes: ${{ inputs.run_maestro && 85 || 60 }}
+    defaults:
+      run:
+        working-directory: mobile
+        shell: bash
+    env:
+      TARGET: ${{ matrix.platform }}
+      APP_VARIANT: qa
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      COCOAPODS_DISABLE_STATS: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npx --yes pnpm@10.2.1 install --frozen-lockfile --ignore-scripts
+
+      - name: Generate an isolated QA project
+        run: |
+          set -eu
+          android_id=$(jq -er '.expo.android.package + ".qa"' app.json)
+          ios_id=$(jq -er '.expo.ios.bundleIdentifier + ".qa"' app.json)
+          scheme=$(jq -er '.expo.scheme + "-qa"' app.json)
+          # A static starter has no APP_VARIANT resolver. Only edit this runner's checkout.
+          if [[ ! -f app.config.ts && ! -f app.config.js ]]; then
+            jq '.expo.name += " QA" | .expo.scheme += "-qa" |
+                .expo.android.package += ".qa" | .expo.ios.bundleIdentifier += ".qa"' \
+              app.json > app.qa.json
+            mv app.qa.json app.json
+          fi
+          ./node_modules/.bin/expo config --type public --json |
+            jq -e --arg android "$android_id" --arg ios "$ios_id" --arg scheme "$scheme" \
+            '.android.package == $android and .ios.bundleIdentifier == $ios and
+             .scheme == $scheme and (.extra.posthogQA == null)' > /dev/null
+          printf 'QA_ANDROID_ID=%s\nQA_IOS_ID=%s\n' "$android_id" "$ios_id" >> "$GITHUB_ENV"
+          ./node_modules/.bin/expo prebuild --platform "$TARGET" --no-install
+          mkdir -p "$RUNNER_TEMP/qa-packages"
+
+      - name: Build APK with Expo's test key and verify its signer
+        if: matrix.platform == 'android'
+        env:
+          NODE_ENV: production
+        run: |
+          set -eu
+          cd android
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          # Build Tools 37 changed apksigner's certificate labels. Keep the parser and tools paired.
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          for tool in "$tools/apksigner" "$tools/aapt"; do
+            [[ -f "$tool" && -x "$tool" ]] || { echo "Missing or non-executable: $tool" >&2; exit 1; }
+          done
+          ./gradlew --no-daemon :app:assembleRelease
+          apk=app/build/outputs/apk/release/app-release.apk
+          expected=$(keytool -exportcert -keystore app/debug.keystore -alias androiddebugkey -storepass android |
+            sha256sum | cut -d ' ' -f 1)
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/qa-cert.txt"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/qa-cert.txt"
+          signers=$(grep -F ' certificate SHA-256 digest:' "$RUNNER_TEMP/qa-cert.txt" |
+            grep -v '^Source Stamp Signer certificate SHA-256 digest:')
+          test "$signers" = "Signer #1 certificate SHA-256 digest: $expected"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/qa-apk.txt"
+          package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/qa-apk.txt")
+          test "$package" = "$QA_ANDROID_ID"
+          bundle=assets/index.android.bundle
+          entries=$(unzip -Z1 "$apk" "$bundle")
+          test "$entries" = "$bundle"
+          unzip -p "$apk" "$bundle" > "$RUNNER_TEMP/index.android.bundle"
+          test -s "$RUNNER_TEMP/index.android.bundle"
+          cp "$apk" "$RUNNER_TEMP/qa-packages/mobile-qa.apk"
+
+      - name: Build an Apple Silicon simulator app with ad hoc signing
+        if: matrix.platform == 'ios'
+        env:
+          NODE_ENV: production
+        run: |
+          set -eu
+          cd ios
+          pod install
+          # Bash 3.2 does not reliably exit on a failed standalone [[ ... ]] under -e.
+          shopt -s nullglob
+          workspace=(*.xcworkspace)
+          schemes=(*.xcodeproj/xcshareddata/xcschemes/*.xcscheme)
+          [[ ${#workspace[@]} == 1 && -d "${workspace[0]}" ]] || { echo "Expected one workspace" >&2; exit 1; }
+          [[ ${#schemes[@]} == 1 && -f "${schemes[0]}" ]] || { echo "Expected one shared scheme" >&2; exit 1; }
+          scheme=$(basename "${schemes[0]}" .xcscheme)
+          xcodebuild -workspace "${workspace[0]}" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/Derived" ARCHS=arm64 CODE_SIGN_IDENTITY=- build
+          apps=("$RUNNER_TEMP"/Derived/Build/Products/Release-iphonesimulator/*.app)
+          [[ ${#apps[@]} == 1 && -d "${apps[0]}" ]] || { echo "Expected one simulator app" >&2; exit 1; }
+          app=${apps[0]}
+          executable=$(plutil -convert json -o - "$app/Info.plist" |
+            jq -er --arg id "$QA_IOS_ID" '
+              select(.CFBundleIdentifier == $id and .CFBundlePackageType == "APPL" and
+                     .DTPlatformName == "iphonesimulator" and
+                     .CFBundleSupportedPlatforms == ["iPhoneSimulator"]) |
+              .CFBundleExecutable | select(type == "string" and length > 0 and
+                (test("[/[:cntrl:]]") | not))') || { echo "Invalid simulator Info.plist" >&2; exit 1; }
+          test -f "$app/$executable"
+          # Check the binary too. A device build can also be arm64.
+          vtool -arch arm64 -show-build "$app/$executable" | grep -E '^[[:space:]]*platform[[:space:]]+IOSSIMULATOR$'
+          codesign --verify --strict "$app"
+          test -f "$app/main.jsbundle"
+          test -s "$app/main.jsbundle"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/qa-packages/mobile-qa.app.zip"
+
+      - name: Record revision and SHA-256
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/qa-packages"
+          printf '%s\n' "$GITHUB_SHA" > REVISION
+          shasum -a 256 mobile-qa.* REVISION > SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-qa-${{ matrix.platform }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/qa-packages/
+          retention-days: 3
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Verify local inputs and prepare Maestro 2.14.0
+        id: regression
+        if: inputs.run_maestro
+        timeout-minutes: 5
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/qa-packages"
+          test "$(cat REVISION)" = "$GITHUB_SHA"
+          package=mobile-qa.apk
+          if [[ "$TARGET" == ios ]]; then package=mobile-qa.app.zip; fi
+          shasum -a 256 "$package" REVISION | cmp - SHA256SUMS
+          mkdir "$RUNNER_TEMP/evidence"
+          cp REVISION SHA256SUMS "$RUNNER_TEMP/evidence/"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o maestro.zip \
+            https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.14.0/maestro.zip
+          echo '8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  maestro.zip' | shasum -a 256 -c -
+          unzip -q maestro.zip
+          chmod +x maestro/bin/maestro
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Install the uploaded package and run the three offline flows
+        if: inputs.run_maestro
+        timeout-minutes: 18
+        run: |
+          set -eu
+          packages="$RUNNER_TEMP/qa-packages"
+          if [[ "$TARGET" == android ]]; then
+            app="$QA_ANDROID_ID"
+            device=emulator-5554
+            export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+            image='system-images;android-36;default;x86_64'
+            sdkmanager "emulator" "$image"
+            # CLI 12 can index AVDs under XDG_CONFIG_HOME while the emulator looks under HOME.
+            export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+            mkdir "$ANDROID_AVD_HOME"
+            avdmanager create avd -n starter -k "$image" -d pixel_6 <<< no
+            if [[ ! -s "$ANDROID_AVD_HOME/starter.ini" || ! -s "$ANDROID_AVD_HOME/starter.avd/config.ini" ]]; then
+              echo 'Missing starter AVD index or configuration.' >&2
+              exit 1
+            fi
+            if ! emulator -list-avds | grep -Fx starter; then
+              echo 'The emulator cannot find the starter AVD.' >&2
+              exit 1
+            fi
+            emulator -avd starter -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader &
+            emu_pid=$!
+            trap 'kill "$emu_pid" 2>/dev/null || true; wait "$emu_pid" 2>/dev/null || true' EXIT
+            require_emulator() {
+              if ! kill -0 "$emu_pid" 2>/dev/null; then
+                trap - EXIT
+                rc=0
+                wait "$emu_pid" || rc=$?
+                echo "Android emulator exited before APK installation (status $rc)." >&2
+                exit 1
+              fi
+            }
+            deadline=$((SECONDS + 240))
+            until booted=$(adb -s "$device" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') && [[ "$booted" == 1 ]]; do
+              require_emulator
+              if (( SECONDS >= deadline )); then
+                echo 'Android did not finish booting within four minutes.' >&2
+                exit 1
+              fi
+              sleep 2
+            done
+            require_emulator
+            if ! adb -s "$device" emu avd name | tr -d '\r' | grep -Fx starter; then
+              echo "Expected starter on $device." >&2
+              exit 1
+            fi
+            adb -s "$device" shell settings put secure show_ime_with_hard_keyboard 1
+            adb -s "$device" shell wm dismiss-keyguard
+            require_emulator
+            adb -s "$device" install "$packages/mobile-qa.apk"
+          else
+            app="$QA_IOS_ID"
+            defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+            device=$(xcrun simctl create Starter 'iPhone 16')
+            xcrun simctl bootstatus "$device" -b
+            ditto -x -k "$packages/mobile-qa.app.zip" "$RUNNER_TEMP/simulator"
+            set -- "$RUNNER_TEMP"/simulator/*.app
+            test "$#" -eq 1
+            test -d "$1"
+            xcrun simctl install "$device" "$1"
+          fi
+
+          failed=0
+          for flow in starter navigation language; do
+            if [[ "$TARGET" == android ]]; then
+              adb -s "$device" shell am start -S -W -n "$app/.MainActivity"
+            else
+              xcrun simctl launch --terminate-running-process "$device" "$app"
+            fi
+            sh .maestro/test.sh "$device" "$app" "$RUNNER_TEMP/evidence/$flow" "$flow" || failed=1
+          done
+          exit "$failed"
+
+      - name: Keep package identity, reports and screenshots even after a failed test
+        if: ${{ !cancelled() && inputs.run_maestro && steps.regression.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-ui-${{ matrix.platform }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/evidence/REVISION
+            ${{ runner.temp }}/evidence/SHA256SUMS
+            ${{ runner.temp }}/evidence/*/result.xml
+            ${{ runner.temp }}/evidence/**/*.png
+          retention-days: 3

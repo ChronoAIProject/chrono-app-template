@@ -244,6 +244,24 @@
       "tracked": false
     },
     {
+      "path": "mobile/node_modules/",
+      "owner": "host",
+      "kind": "installed-dependencies",
+      "tracked": false
+    },
+    {
+      "path": "mobile/dist/",
+      "owner": "mobile",
+      "kind": "build-output",
+      "tracked": false
+    },
+    {
+      "path": "mobile/.expo/",
+      "owner": "mobile",
+      "kind": "build-output",
+      "tracked": false
+    },
+    {
       "path": "web/node_modules/",
       "owner": "host",
       "kind": "installed-dependencies",

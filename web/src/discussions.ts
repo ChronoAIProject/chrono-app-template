@@ -12,7 +12,7 @@ export type DiscussionContext = {
 }
 export type ThreadSummary = {
   id: string; title: string; ownerType: 'personal' | 'organization'; ownerId: string
-  visibility: Visibility; commentCount: number; author: Actor; createdAt: string; updatedAt: string
+  visibility: Visibility; lastReplyAt?: string; commentCount: number; author: Actor; createdAt: string; updatedAt: string
 }
 export type Thread = ThreadSummary & {
   body: string
@@ -67,6 +67,11 @@ export function canPublish(context: DiscussionContext | null, feed: Feed): boole
   if (context?.actor?.kind !== 'browser') return false
   if (feed.space !== 'organization') return true
   return context.organizations.some(org => org.id === feed.orgId && org.role === 'admin')
+}
+
+export function hasThreadDraft(thread: Pick<Thread, 'title' | 'body'> | undefined, initial: Visibility,
+  input: Pick<Thread, 'title' | 'body' | 'visibility'>): boolean {
+  return input.title !== (thread?.title ?? '') || input.body !== (thread?.body ?? '') || input.visibility !== initial
 }
 
 export const limits = { title: 160, body: 16_000, comment: 2_000 } as const

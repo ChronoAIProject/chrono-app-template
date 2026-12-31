@@ -112,6 +112,49 @@ pub fn public_service<T>(hosted: Option<bool>, service: Option<T>) -> Option<T> 
     }
 }
 
+/// A retry may reuse its receipt only for the identical report parameters.
+#[cfg_attr(verus_keep_ghost, verus_spec(ok => ensures ok == (same_range && unexpired)))]
+pub fn task_replay(same_range: bool, unexpired: bool) -> bool {
+    same_range && unexpired
+}
+
+#[cfg_attr(verus_keep_ghost, verus_spec(days => ensures
+    (days == 0 || days == 7 || days == 30),
+    (days == 0) == all, (days == 7) == (!all && week),
+))]
+pub fn report_days(all: bool, week: bool) -> i64 {
+    if all {
+        0
+    } else if week {
+        7
+    } else {
+        30
+    }
+}
+
+#[cfg_attr(verus_keep_ghost, verus_spec(output => ensures
+    output == (if show { Some(completed) } else { None::<bool> }),
+))]
+pub fn task_cost(show: bool, completed: bool) -> Option<bool> {
+    if show {
+        Some(completed)
+    } else {
+        None
+    }
+}
+
+#[cfg_attr(verus_keep_ghost, verus_spec(state => ensures
+    (state == "pending") == approvals,
+    (state == "ready") == !approvals,
+))]
+pub fn initial_task_state(approvals: bool) -> &'static str {
+    if approvals {
+        "pending"
+    } else {
+        "ready"
+    }
+}
+
 /// Only an explicit Redis provider inherits the original local fallback.
 /// Provisioning a URL never changes the selected assertion backend.
 #[cfg_attr(verus_keep_ghost, verus_spec(result => ensures

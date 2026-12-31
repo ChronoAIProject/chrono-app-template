@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { updateBrowserAccount, authNotice, cliServicePrompt, requestSession, signInHref } from './account.ts'
+import { accountSteps, updateBrowserAccount, authNotice, cliServicePrompt, requestSession, signInHref } from './account.ts'
 
 import en from './messages/en/account.json' with { type: 'json' }
 import zh from './messages/zh/account.json' with { type: 'json' }
@@ -125,4 +125,19 @@ test('a public HTTPS deployment can be added personally with or without an exist
     assert.ok(catalog)
     assert.deepEqual(catalog.split('\n').filter(line => line.startsWith('nyxid service add ')), [])
   }
+})
+
+test('separates browser access, service configuration and unverified key grants', () => {
+  const app = { assistant: true, agentService: { id: 'site', catalogSlug: 'site' } }
+  const signedIn = { enabled: true, hostedNyxID: true, user: { name: 'Guest', subject: 'user' } }
+  assert.deepEqual(accountSteps(signedIn, false, false, app), { browser: 'ready', service: 'configured', key: 'verifyKey' })
+  assert.equal(accountSteps({ ...signedIn, user: null }, false, false, app).service, 'needsLogin')
+  assert.equal(accountSteps({ ...signedIn, hostedNyxID: false }, false, false, app).service, 'hostedRequired')
+  assert.equal(accountSteps(signedIn, true, false, app).browser, 'needsReview')
+  assert.equal(accountSteps(signedIn, false, true, app).browser, 'checkingStatus')
+  assert.equal(accountSteps(null, false, false, null).service, 'checkingStatus')
+  assert.deepEqual(accountSteps({ enabled: false, user: null }, false, false, {}), {
+    browser: 'unconfigured', service: 'setupNeeded', key: 'optional',
+  })
+  assert.equal(accountSteps(null, false, false, { agentService: { id: 'org' } }).service, 'shared')
 })

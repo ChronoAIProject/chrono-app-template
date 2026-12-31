@@ -198,13 +198,13 @@ async fn access(a: &App, who: Option<&Actor>, row: &Document) -> Result<Access> 
         comment: rights.comment,
     })
 }
-// verus-boundary 2e0ce9c62b40418d8f2ff4fec532eecbd9836e3dab012d081f52853df348f3b8 Translates MongoDB object IDs, datetimes and BSON documents into the HTTP JSON representation.
+// verus-boundary f6a3ec5726d6461820b7a80acd9e19d0a2dc03f17a602109d45fe07d1a86d2a2 Translates MongoDB object IDs, datetimes and BSON documents into the HTTP JSON representation.
 fn view(mut row: Document) -> Result<Value> {
     if let Ok(id) = row.get_object_id("_id") {
         row.remove("_id");
         row.insert("id", id.to_hex());
     }
-    for key in ["createdAt", "updatedAt"] {
+    for key in ["createdAt", "updatedAt", "lastReplyAt"] {
         if let Ok(date) = row.get_datetime(key) {
             row.insert(key, date.try_to_rfc3339_string().map_err(|_| BAD_DATA)?);
         }
@@ -274,7 +274,7 @@ async fn context(State(a): State<App>, h: HeaderMap) -> Result<Json<Value>> {
         json!({"actor":who,"organizations":orgs.unwrap_or_default(),"organizationsUnavailable":err.is_some(),"organizationsError":err}),
     ))
 }
-// verus-boundary 20a366e7ed024798afe6aee1410b61e9efd1889ad33ef5c749d370ef27e89ca8 Decodes the requested space with verified query_space, retrieves the caller's organization role when required, then runs the scoped MongoDB query.
+// verus-boundary fa45c2a1905396ed4d4ee876af41f79a1e821ae89e03cad88ad75167295d9362 Decodes the requested space with verified query_space, checks the organization role and uses activity_metadata to choose the scoped MongoDB projection.
 async fn list(State(a): State<App>, h: HeaderMap, Query(q): Query<Params>) -> Result<Json<Value>> {
     let who = auth::actor(&a, &h, &Method::GET).await?;
     let space = q.get("space").map(String::as_str).unwrap_or("public");
@@ -304,12 +304,26 @@ async fn list(State(a): State<App>, h: HeaderMap, Query(q): Query<Params>) -> Re
     if let Some(cursor) = before(&q)? {
         filter.insert("_id", doc! {"$lt":cursor});
     }
+    // A comment write does not change the thread's own edit timestamp.
+    // Derive the most recent reply in this query without sending the comments.
+    let projection = if a
+        .config
+        .modules
+        .as_ref()
+        .is_some_and(|m| config_policy::activity_metadata(m.notifications, m.activity))
+    {
+        doc! {"ownerType":1,"ownerId":1,"visibility":1,"title":1,"author":1,"createdAt":1,
+        "updatedAt":1,"commentCount":1,
+        "lastReplyAt":{"$ifNull":[{"$max":"$comments.updatedAt"},"$$REMOVE"]}}
+    } else {
+        doc! {"comments":0,"body":0}
+    };
     let rows: Vec<Document> = a
         .store
         .threads()
         .await?
         .find(filter)
-        .projection(doc! {"comments":0,"body":0})
+        .projection(projection)
         .sort(doc! {"_id":-1})
         .limit(PAGE_SIZE as i64 + 1)
         .await?

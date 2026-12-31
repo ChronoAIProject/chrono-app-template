@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Braces, Copy, Fingerprint, LogIn, LogOut, Network, RefreshCw, ShieldCheck } from 'lucide-react'
-import { authNotice, cliServicePrompt, signInHref } from './account'
+import { Badge, Button, Feedback } from './ui/Controls'
+import { accountSteps, authNotice, cliServicePrompt, signInHref } from './account'
 import type { AppConfig } from './config'
 import type { BrowserAccount } from './useBrowserAccount'
 
@@ -28,15 +29,26 @@ function CliPrompt({ prompt, copy }: { prompt: string; copy: Record<string, stri
   </details>
 }
 
-export function Account({ config, locale, account, serviceChat, changeChat }: {
-  config: AppConfig | null; locale: Locale; account: BrowserAccount; serviceChat: boolean; changeChat: () => void
+export function Account({ config, locale, account, serviceChat, changeChat, retryConfig }: {
+  retryConfig?: () => void; config: AppConfig | null; locale: Locale; account: BrowserAccount; serviceChat: boolean; changeChat: () => void
 }) {
   const copy = messages(locale, 'account')
+  const shell = messages(locale, 'shell')
   const links = resourceLinks(locale)
   const displayName = config?.name || copy.appFallback
   const agent = config?.agentService
   const prompt = config && cliServicePrompt(copy, location.origin, agent)
   const { session, leaving, error } = account
+  const steps = accountSteps(session, Boolean(error), leaving, config)
+  const signedIn = steps.browser === 'ready'
+  const onboarding = [
+    { title: copy.browserStep, status: steps.browser, detail: copy.browserIntro,
+      href: signedIn ? pageHref(locale, 'discussions') : '#browser-heading', action: signedIn ? copy.browse : copy.inspectSignIn },
+    { title: copy.serviceStep, status: retryConfig ? 'configUnavailable' : steps.service, detail: copy.serviceIntro,
+      href: '#registration-heading', action: copy.inspectService },
+    { title: copy.keyStep, status: retryConfig ? 'configUnavailable' : steps.key, detail: config?.assistant ? copy.keyIntro : copy.keyOptional,
+      href: pageHref(locale, 'identity'), action: copy.inspectKey },
+  ]
   const setupDescription = !agent?.catalogSlug ? copy.existingDescription
     : session && !session.hostedNyxID ? copy.hostedSignInRequired
     : session?.user ? copy.addDescription : copy.signInForService
@@ -59,8 +71,8 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
   let identityDescription
   let sessionAction
   if (error) {
-    identityDescription = <p role="alert">{copy[error]}</p>
-    sessionAction = <button className="secondary-button" onClick={account.refresh}><RefreshCw size={15} aria-hidden="true" />{copy.check}</button>
+    identityDescription = <Feedback kind="error">{copy[error]}</Feedback>
+    sessionAction = <Button color="secondary" onPress={() => void account.refresh()} iconLeading={<RefreshCw size={15} aria-hidden="true" />}>{copy.check}</Button>
   } else if (!session) {
     identityDescription = <p role="status">{copy.checking}</p>
   } else if (session.user) {
@@ -70,7 +82,9 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
         <dt>{copy.accountId}</dt><dd><code><bdi translate="no">{session.user.subject}</bdi></code></dd>
       </dl>
     </>
-    sessionAction = <button disabled={leaving} className="secondary-button" onClick={logout}><LogOut size={15} aria-hidden="true" />{leaving ? copy.signingOut : copy.signOut}</button>
+    sessionAction = <Button color="secondary" isLoading={leaving} onPress={() => void logout()} iconLeading={<LogOut size={15} aria-hidden="true" />}>
+      {leaving ? copy.signingOut : copy.signOut}
+    </Button>
   } else if (session.enabled) {
     identityDescription = <p>{copy.signInDescription.replace('{appName}', () => displayName)}</p>
     sessionAction = <a className="primary-button" id="nyxid-sign-in" href={signInHref(locale)}><LogIn size={15} aria-hidden="true" />{copy.signIn}</a>
@@ -83,10 +97,25 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
     <a className="back-link" href={pageHref(locale, 'overview')}><ArrowLeft size={13} /> {copy.overview}</a>
     <h1 id="account-heading" tabIndex={-1}>{copy.title}</h1>
     {notice && <p className="notice" role="status">{copy[notice]}</p>}
+    <section className="onboarding" aria-label={copy.start}>
+      <h2>{copy.start}</h2>
+      <ol>
+        {onboarding.map((step, index) => <li key={step.href}>
+          <div className="step-status"><span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+            <Badge tone={step.status === 'ready' ? 'success' : step.status === 'needsReview' ? 'error' : 'neutral'}>
+              {copy[step.status]}
+            </Badge>
+          </div>
+          <h3>{step.title}</h3>
+          <p>{step.detail}</p>
+          <a href={step.href}>{step.action} <ArrowRight size={15} aria-hidden="true" /></a>
+        </li>)}
+      </ol>
+    </section>
     <section className="account-identity" aria-labelledby="browser-heading">
       <span className="identity-icon"><Fingerprint size={28} aria-hidden="true" /></span>
       <div className="identity-summary">
-        <h2 id="browser-heading">{account.displayIdentity ? <bdi translate="no">{account.displayIdentity}</bdi> : copy.session}</h2>
+        <h2 id="browser-heading" tabIndex={-1}>{account.displayIdentity ? <bdi translate="no">{account.displayIdentity}</bdi> : copy.session}</h2>
         {identityDescription}
       </div>
       {sessionAction}
@@ -94,7 +123,9 @@ export function Account({ config, locale, account, serviceChat, changeChat }: {
     <div className="account-grid">
       <section className="account-card" aria-labelledby="registration-heading">
         <h2 id="registration-heading" tabIndex={-1}><Network aria-hidden="true" size={20} />{copy.registration}</h2>
-        {agent ? <>
+        {retryConfig ? <Feedback kind="error" action={<Button color="secondary" onPress={retryConfig}>{shell.retry}</Button>}>
+          {shell.unavailable}
+        </Feedback> : !config ? <Feedback kind="loading">{shell.loading}</Feedback> : agent ? <>
           <p>{setupDescription}</p>
           <div className="account-links">
             {agent.catalogSlug && session?.hostedNyxID && session.user && <form action="/api/auth/nyxid/service" method="post">

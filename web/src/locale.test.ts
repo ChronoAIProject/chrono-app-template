@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { docPath, languageLocation, isPortalPath, localized, pageHref, portalPages, resolveRoute } from './locale.ts'
+import { docPath, languageLocation, isPortalPath, localized, navigateTo, pageHref, portalPages, resolveRoute, watchNavigation } from './locale.ts'
 import { compileGuide } from './guideMarkdown.ts'
 
 test('the first visit uses English and a returning visit uses the saved language', () => {
@@ -87,4 +87,63 @@ test('a third registered language uses the same navigation, catalog and document
   assert.equal(localized({ en: 'guide' }, 'pt-BR'), 'guide')
   assert.equal(docPath('api/README.md', 'pt-BR'), 'api/README.pt-BR.md')
   assert.equal(docPath('api/README.md', 'en'), 'api/README.md')
+})
+
+test('Back and Forward return to the same draft on cancel without adding history entries', t => {
+  const location = new URL('https://app.test/zh/account')
+  let dirty = false
+  let accept = false
+  let prompts = 0
+  let changes = 0
+  let cursor = 0
+  const entries = [{ href: location.href, state: null }]
+  const browser = Object.assign(new EventTarget(), { confirm: () => { prompts++; return accept } })
+  const history = {
+    get state() { return entries[cursor].state },
+    replaceState(state) { entries[cursor].state = state },
+    pushState(state, _, href) {
+      location.href = new URL(href, location).href
+      entries.splice(++cursor, entries.length, { href: location.href, state })
+    },
+    go(delta) {
+      cursor += delta
+      location.href = entries[cursor].href
+      browser.dispatchEvent(new Event('popstate'))
+    },
+  }
+  const document = { querySelector: () => dirty ? { dataset: { draft: 'Discard?' } } : null }
+  const globals = { location, history, window: browser, document }
+  const originals = new Map(Object.keys(globals).map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))
+  for (const [name, value] of Object.entries(globals)) Object.defineProperty(globalThis, name, { configurable: true, value })
+  const stop = watchNavigation(() => { changes++ })
+  t.after(() => {
+    stop()
+    for (const [name, old] of originals) {
+      if (old) Object.defineProperty(globalThis, name, old)
+      else Reflect.deleteProperty(globalThis, name)
+    }
+  })
+  navigateTo('/zh/discussions/personal')
+  dirty = true
+  navigateTo('/en/discussions/personal')
+  history.go(-1)
+  assert.equal(prompts, 0)
+  assert.equal(changes, 3)
+  history.go(-1)
+  assert.equal(location.pathname, '/zh/discussions/personal')
+  assert.equal(changes, 3)
+  assert.equal(prompts, 1)
+  navigateTo('/zh/account')
+  assert.equal(cursor, 1)
+  assert.equal(prompts, 2)
+  accept = true
+  history.go(-1)
+  assert.equal(location.pathname, '/zh/account')
+  assert.equal(changes, 4)
+  accept = false
+  history.go(2)
+  assert.equal(location.pathname, '/zh/account')
+  assert.equal(changes, 4)
+  assert.equal(entries.length, 3)
+  assert.equal(prompts, 4)
 })

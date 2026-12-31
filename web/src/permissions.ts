@@ -133,7 +133,12 @@ export async function requestPermissions(
   }
   if (change) {
     const saved = (data as PermissionPolicy).actions.find(action => action.id === change.action)
-    if (!saved || data.organizationId !== change.organizationId) throw new Error('saveFailed')
+    if (data.organizationId !== change.organizationId) throw new Error('organizationChanged')
+    if (data.currentRole !== 'admin') throw new Error('denied')
+    if (!saved) throw new Error('saveFailed')
+    if (change.proxyCondition !== undefined && !sameConditions(saved.proxyCondition, change.proxyCondition)) {
+      throw new Error('saveFailed')
+    }
     if (change.roles !== undefined && (saved.overridden !== (change.roles !== null) ||
         !sameMembers(saved.roles, change.roles ?? saved.defaultRoles))) throw new Error('saveFailed')
     if (change.agentRoles !== undefined && (saved.agentRolesOverridden !== (change.agentRoles !== null) ||
@@ -189,4 +194,64 @@ export function siteClaimValues(actions: PermissionAction[], field: ClaimField, 
     }
   }
   return [...saved].sort()
+}
+
+export function sameFields(fields: FieldConditions, stored: FieldConditions) {
+  return claimFields.every(field => {
+    const a = fields[field]
+    const b = stored[field]
+    return a === b || (!!a && !!b && sameMembers(a, b))
+  })
+}
+
+function sameConditions(saved: ProxyCondition | null | undefined, requested: ProxyCondition | null) {
+  const actual = conditionBranches(saved)
+  const expected = conditionBranches(requested)
+  return actual.length === expected.length && expected.every((fields, i) => sameFields(fields, actual[i]))
+}
+
+export function invalidatesEditor(code: string) {
+  return ['accountChanged', 'organizationChanged', 'signInRequired', 'denied', 'unconfigured', 'ruleChanged'].includes(code)
+}
+
+// Replay the delta, never a whole stale policy. Keep concurrent grants and
+// revocations that the administrator did not touch in this editor.
+function applyMembers(original: string[], draft: string[], latest: string[]) {
+  return [...new Set([
+    ...latest.filter(id => !original.includes(id) || draft.includes(id)),
+    ...draft.filter(id => !original.includes(id)),
+  ])]
+}
+
+export function reviewPermissionDraft(base: PermissionPolicy, change: PermissionChange, latest: PermissionPolicy): PermissionAction {
+  if (base.subject !== latest.subject) throw new Error('accountChanged')
+  if (latest.currentRole !== 'admin') throw new Error('denied')
+  if (base.organizationId !== latest.organizationId || change.organizationId !== base.organizationId) {
+    throw new Error('organizationChanged')
+  }
+  const original = base.actions.find(item => item.id === change.action)
+  const current = latest.actions.find(item => item.id === change.action)
+  if (!original || !current || !sameMembers(latest.roles, base.roles) ||
+      original.serviceAccountScope !== current.serviceAccountScope ||
+      original.supportsProxyCondition !== current.supportsProxyCondition ||
+      Boolean(original.verifiedServiceAccountSubjects) !== Boolean(current.verifiedServiceAccountSubjects)) {
+    throw new Error('ruleChanged')
+  }
+  if (change.revision !== base.revision || latest.revision < base.revision) throw new Error('checkFailed')
+  const next = { ...current }
+  if (change.roles !== undefined) {
+    next.overridden = change.roles !== null
+    next.roles = change.roles === null ? current.defaultRoles : applyMembers(original.roles, change.roles, current.roles)
+  }
+  if (change.agentRoles !== undefined) {
+    next.agentRolesOverridden = change.agentRoles !== null
+    next.agentRoles = change.agentRoles === null ? current.defaultAgentRoles
+      : applyMembers(original.agentRoles, change.agentRoles, current.agentRoles)
+  }
+  for (const list of accountRuleLists) {
+    const value = change[list]
+    if (value) next[list] = applyMembers(original[list] ?? [], value, current[list] ?? [])
+  }
+  if (change.proxyCondition !== undefined) next.proxyCondition = change.proxyCondition
+  return next
 }

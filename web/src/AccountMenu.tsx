@@ -5,6 +5,7 @@ import type { BrowserSession } from './account'
 import { MenuItem } from '@headlessui/react'
 import { HeaderMenu } from './HeaderMenu'
 import { pageHref } from './locale'
+import { confirmDiscard } from './drafts'
 import type { Locale } from './locale'
 import { messages, resourceLinks } from './messages'
 import type { BrowserAccount } from './useBrowserAccount'
@@ -21,6 +22,7 @@ export function AccountMenu({ account, label, locale, page, atService, showServi
   const identity = account.displayIdentity
   const [signedOut, setSignedOut] = useState<BrowserSession | null>(null)
   async function logout(subject: string) {
+    if (!confirmDiscard()) return
     try { setSignedOut(await account.logout(subject)) } catch { /* The shared session supplies the error and retry action. */ }
   }
 

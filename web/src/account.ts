@@ -72,3 +72,20 @@ export async function requestSession(
   }
   return { ...provider, enabled: true, user: { subject: data.user.subject, name: data.user.name } }
 }
+
+// Configuration describes the deployment. The browser session cannot attest to a
+// personal service connection or the grants on an assistant's selected key.
+export function accountSteps(session: BrowserSession | null, unavailable: boolean, leaving: boolean,
+  config: { agentService?: AgentService; assistant?: boolean } | null) {
+  const browser = unavailable ? 'needsReview'
+    : !session || leaving ? 'checkingStatus'
+    : session.user ? 'ready' : session.enabled ? 'needsLogin' : 'unconfigured'
+  const service = !config ? 'checkingStatus'
+    : !config.agentService ? 'setupNeeded'
+    : !config.agentService.catalogSlug ? 'shared'
+    : browser === 'checkingStatus' || browser === 'needsReview' ? browser
+    : !session?.hostedNyxID ? 'hostedRequired'
+    : browser === 'ready' ? 'configured' : browser
+  const key = !config ? 'checkingStatus' : config.assistant ? 'verifyKey' : 'optional'
+  return { browser, service, key }
+}

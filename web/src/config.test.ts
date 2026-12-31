@@ -52,3 +52,24 @@ test('deployment service access stays out of appearance exports and rejects inva
     assert.equal(isAppConfig({ ...base, agentService }), false)
   }
 })
+
+test('Studio exports only the public schema and restores drafts only for matching deployments', () => {
+  const options = { tasks: true, approvals: true, costs: true, analytics: false }
+  const proposal = { ...draft, modules: options, privateKey: 'never', session: 'never', assistant: true,
+    agentService: { id: 'never' }, provider: { token: 'never' } }
+  const expected = { ...draft, modules: options }
+  assert.deepEqual(JSON.parse(configFile(proposal)), expected)
+  const raw = JSON.stringify({ base, draft: { ...proposal, permissionNamespace: 'other' } })
+  assert.deepEqual(storedDraft(raw, base), expected)
+  for (const other of [{ ...base, permissionNamespace: 'different' }, { ...base, modules: { tasks: true } }]) {
+    assert.deepEqual(storedDraft(raw, other), other)
+  }
+  for (const modules of [{ approvals: true }, { costs: true, tasks: false }, { tasks: true, token: true }]) {
+    const invalid = { ...draft, modules }
+    assert.equal(isAppConfig(invalid), false)
+    assert.throws(() => configFile(invalid))
+    assert.deepEqual(storedDraft(JSON.stringify({ base, draft: invalid }), base), base)
+  }
+  assert.throws(() => configFile({ ...proposal, name: ' ' }))
+  assert.ok(isAppConfig({ ...draft, modules: { tasks: false, costs: false, approvals: false } }))
+})

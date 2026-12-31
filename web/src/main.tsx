@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { ArrowUpRight, BookOpen, CircleAlert, Command, MessagesSquare, PanelsTopLeft, SlidersHorizontal } from 'lucide-react'
+import { ArrowUpRight, CircleAlert } from 'lucide-react'
 import '@fontsource-variable/mona-sans/wght.css'
 import '@fontsource-variable/geist/wght.css'
 import { AppPage } from './AppPage'
+import { WorkspacePage, isModule, useAnalytics } from './modules/WorkspacePages'
+import { useInbox } from './modules/useUpdates'
+import { WorkspaceNavigation } from './WorkspaceNavigation'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { Studio } from './Studio'
 import { useAccountShell } from './useAccountShell'
@@ -13,11 +16,13 @@ import type { Device, ExamplePortal } from './examplePortalTools'
 import { Assistant } from './Assistant'
 import { Discussions } from './DiscussionsPage'
 import { DeveloperCenter } from './DeveloperCenter'
-import { configFile, isAppConfig, storedDraft } from './config'
+import { configFile, draftProblem, isAppConfig, publishedDefaults, storedDraft } from './config'
 import type { AppConfig } from './config'
-import { isDeveloperTopic, isPortalPath, languageLocation, navigateTo, navigationEvent, pageHref, resolveRoute } from './locale'
+import { isDeveloperTopic, isPortalPath, languageLocation, navigateTo, pageHref, resolveRoute, watchNavigation } from './locale'
 import type { Locale, Page } from './locale'
 import { resourceLinks, messages } from './messages'
+import { Button } from './ui/Controls'
+import { guardUnload } from './drafts'
 import './styles.css'
 import './navigation.css'
 import './corporate.css'
@@ -25,13 +30,6 @@ import './observatory.css'
 
 const draftKey = 'chrono-app:studio-draft'
 const languageKey = 'chrono-app:language'
-const pages = [
-  { id: 'overview', icon: PanelsTopLeft },
-  { id: 'discussions', icon: MessagesSquare },
-  { id: 'developers', icon: BookOpen },
-  { id: 'studio', icon: SlidersHorizontal },
-] as const
-
 function readRoute() {
   let saved: string | null = null
   try { saved = localStorage.getItem(languageKey) } catch { /* Explicit language URLs also work without storage. */ }
@@ -53,8 +51,12 @@ function Application() {
   const [error, setError] = useState<ConfigError | null>(null)
   const [attempt, setAttempt] = useState(0)
   const t = messages(locale, 'shell')
-  const shell = useAccountShell(page, locale, base)
+  function retryConfig() { setError(null); setAttempt(value => value + 1) }
+  const shell = useAccountShell(page, locale, base, true, error === null ? undefined : retryConfig)
   const { account, subject, serviceChat } = shell
+  const actor = account.leaving || account.error ? null : subject
+  const inbox = useInbox(base?.modules?.notifications ? actor : null, base?.permissionNamespace ?? '')
+  const metrics = useAnalytics(page, Boolean(base?.modules?.analytics), actor)
   const topic = isDeveloperTopic(page) ? page : undefined
   const section = topic ? 'developers' : page
   const title = shell.title ?? (topic ? messages(locale, 'developers')[topic] : t[page])
@@ -62,18 +64,17 @@ function Application() {
   const links = resourceLinks(locale)
   const [device, setDevice] = useState<Device>('desktop')
   const [notice, setNotice] = useState('')
+  const [undoStack, setUndoStack] = useState<AppConfig[]>([])
   useEffect(() => {
     function changed() {
       setRoute(readRoute())
       if (!location.hash) window.scrollTo(0, 0)
     }
-    window.addEventListener('popstate', changed)
-    window.addEventListener('hashchange', changed)
-    window.addEventListener(navigationEvent, changed)
+    window.addEventListener('beforeunload', guardUnload)
+    const stop = watchNavigation(changed)
     return () => {
-      window.removeEventListener('popstate', changed)
-      window.removeEventListener('hashchange', changed)
-      window.removeEventListener(navigationEvent, changed)
+      window.removeEventListener('beforeunload', guardUnload)
+      stop()
     }
   }, [])
 
@@ -107,6 +108,7 @@ function Application() {
       try { saved = localStorage.getItem(draftKey) } catch { /* Browser storage is optional. */ }
       setBase(config)
       setDraft(storedDraft(saved, config))
+      setUndoStack([])
     }
     void load()
     return () => request.abort()
@@ -119,17 +121,31 @@ function Application() {
 
   function save(value: AppConfig) {
     setDraft(value)
-    try { localStorage.setItem(draftKey, JSON.stringify({ base, draft: value })) } catch { /* Preserve the current selection in memory. */ }
+    if (!base || draftProblem(value)) return
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({ base: publishedDefaults(base), draft: publishedDefaults(value) }))
+    } catch { /* Preserve the current selection in memory. */ }
   }
 
   function navigate(page: Page) {
     navigateTo(pageHref(locale, page))
   }
 
-  function select(value: AppConfig) { save(value); setNotice('') }
-  function reset() { if (base) { save(base); setNotice('restored') } }
+  function select(value: AppConfig) {
+    if (draft) setUndoStack(previous => [...previous.slice(-29), draft])
+    save(value)
+    setNotice('')
+  }
+  function reset() { if (base) { select(base); setNotice('restored') } }
+  function undo() {
+    const previous = undoStack.at(-1)
+    if (!previous) return
+    setUndoStack(current => current.slice(0, -1))
+    save(previous)
+    setNotice('undone')
+  }
   function download() {
-    if (!draft) return
+    if (!draft || draftProblem(draft)) return
     const url = URL.createObjectURL(new Blob([configFile(draft)], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
@@ -183,26 +199,19 @@ function Application() {
     event.preventDefault()
     navigateTo(link.pathname + link.search + link.hash)
   }}>
-    <header className="topbar portal-header"><div className="topbar-inner">
-      <a className="brand portal-brand" href={pageHref(locale, 'overview')} aria-label={t.home}><span className="brand-mark"><Command size={21} strokeWidth={2.4} /></span><span>chrono</span><span className="portal-label">{t.portal}</span></a>
-      <nav className="main-nav" aria-label={t.nav}>
-        {pages.map(({ id, icon: Icon }) => <a key={id} className={section === id ? 'active' : ''} aria-current={section === id ? 'page' : undefined} href={pageHref(locale, id)}><Icon size={15} aria-hidden="true" />{t[id]}</a>)}
-      </nav>
-      {/* Let the destination heading keep focus when a menu item changes the page or section. */}
-      <div className="portal-tools" key={page + location.hash}>
-        <a className="docs-link" href={links.docs} aria-label={t.docs} target="_blank" rel="noreferrer"><BookOpen size={15} /><span>{t.docs}</span><ArrowUpRight size={13} /></a>
-        <LanguageSwitcher locale={locale} label={t.language} onSelect={selectLanguage} />
-        {shell.menu}
-      </div>
-    </div></header>
+    <WorkspaceNavigation locale={locale} page={page} fragment={location.hash} modules={base?.modules} unread={inbox.count} name={base?.name} title={title} tools={<>
+      <LanguageSwitcher locale={locale} label={t.language} onSelect={selectLanguage} />
+      {shell.menu}
+    </>} />
     {shell.content ?? (page === 'discussions' ? <Discussions key={account.lastConfirmedSubject} locale={locale} pathname={location.pathname}
       sessionNotice={account.leaving ? 'signingOut' : account.session ? '' : account.error || 'checking'} />
-      : section === 'developers' ? <DeveloperCenter locale={locale} topic={topic} onLanguage={selectLanguage} />
+      : section === 'developers' ? <DeveloperCenter locale={locale} theme={theme} topic={topic} onLanguage={selectLanguage} />
       : error !== null ? <main className="shell state-panel" role="alert"><CircleAlert size={25} /><h1>{t.unavailable}</h1>
         <p>{typeof error === 'number' ? t.http.replace('{status}', String(error)) : t[error]}</p>
-        <button className="primary-button" onClick={() => { setError(null); setAttempt(attempt + 1) }}>{t.retry}</button></main>
+        <Button onPress={retryConfig}>{t.retry}</Button></main>
       : !base || !draft ? <main className="shell state-panel" role="status">{t.loading}</main>
-      : page === 'studio' ? <Studio locale={locale} draft={draft} update={select} reset={reset} device={device} setDevice={setDevice} notice={notice} download={download} />
+      : isModule(page) ? <WorkspacePage locale={locale} config={base} account={account} page={page} inbox={inbox} metrics={metrics} />
+      : page === 'studio' ? <Studio locale={locale} draft={draft} update={select} reset={reset} undo={undoStack.length ? undo : undefined} device={device} setDevice={setDevice} notice={notice} download={download} />
       : <main className="shell overview"><div className="page-heading"><h2>{t.overview}</h2><span className="connected"><i />{t.connected}</span></div><AppPage config={base} locale={locale} /></main>)}
     <footer className="footer"><span>{t.template}</span><a href={links.source} target="_blank" rel="noreferrer">{t.source} <ArrowUpRight size={12} /></a></footer>
     {portal && (account.session || account.error) && <Assistant portal={portal}

@@ -1,0 +1,114 @@
+{
+  "paths": {
+    "/api/v1/agent/tasks": {
+      "get": {
+        "operationId": "listDiscussionReports",
+        "summary": "List your reports and eligible pending reviews in the deployed organization",
+        "description": "Requires agent.discussion-report. A proxy supplies a fresh signed assertion and a subject-bound forwarded access or delegation token. A direct service account needs the deployment namespace scope and an explicit grant. Up to 20 items, newest first.",
+        "security": [{"BrowserSession":[]},{"NyxIDProxy":[]},{"NyxIDServiceAccount":[]}],
+        "parameters": [{"in":"query","name":"before","schema":{"$ref":"#/components/schemas/ReportId"}}],
+        "responses": {
+          "200": {"description":"Authorized task page","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReportPage"}}}},
+          "400": {"description":"Invalid cursor"},
+          "401": {"description":"Missing or expired identity"},
+          "403": {"description":"Current grant required"},
+          "503": {"description":"Identity or database unavailable"}
+        }
+      },
+      "post": {
+        "operationId": "createDiscussionReport",
+        "summary": "Submit a local organization report without running it",
+        "description": "Requires agent.discussion-report and live organization authority as for listDiscussionReports. Use 12 random bytes encoded as 24 lower-case hex digits. Reuse this requestId with the same range on an uncertain retry. Retention is 30 days. The range selects thread creation time at execution. No external model or invoice.",
+        "security": [{"BrowserSession":[]},{"NyxIDProxy":[]},{"NyxIDServiceAccount":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{
+          "type":"object","additionalProperties":false,"required":["requestId","range"],
+          "properties":{"requestId":{"$ref":"#/components/schemas/ReportId"},"range":{"$ref":"#/components/schemas/ReportRange"}}
+        }}}},
+        "responses": {
+          "201": {"description":"Created once","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReportReceipt"}}}},
+          "200": {"description":"Previously created report","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReportReceipt"}}}},
+          "400": {"description":"Invalid request ID"},
+          "401": {"description":"Missing or expired identity"},
+          "403": {"description":"Current grant required"},
+          "409": {"description":"Request ID conflict or browser identity changed"},
+          "422": {"description":"Invalid JSON fields"},
+          "503": {"description":"Read again before retrying with the same request ID"}
+        }
+      }
+    },
+    "/api/v1/agent/tasks/{id}/actions": {
+      "post": {
+        "operationId": "actOnDiscussionReport",
+        "summary": "Approve, reject, cancel or run an eligible report",
+        "description": "Requires the same live grant as listDiscussionReports. Another authorized personal administrator can review. Only the creator can cancel or run. Check permissions on the receipt. A failed aggregation returns status failed without actual usage. A race or unknown response requires reading the latest receipt.",
+        "security": [{"BrowserSession":[]},{"NyxIDProxy":[]},{"NyxIDServiceAccount":[]}],
+        "parameters": [{"in":"path","name":"id","required":true,"schema":{"$ref":"#/components/schemas/ReportId"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{
+          "type":"object","additionalProperties":false,"required":["action"],
+          "properties":{"action":{"type":"string","enum":["approve","reject","cancel","run"]}}
+        }}}},
+        "responses": {
+          "200": {"description":"Committed state and history","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReportReceipt"}}}},
+          "400": {"description":"Invalid action or task ID"},
+          "401": {"description":"Missing or expired identity"},
+          "403": {"description":"Not authorized for that action"},
+          "404": {"description":"Not visible or expired"},
+          "409": {"description":"State conflict or browser identity changed"},
+          "422": {"description":"Invalid JSON fields"},
+          "503": {"description":"Reread the current state before retrying"}
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ReportId": {"type":"string","pattern":"^[a-f0-9]{24}$"},
+      "ReportRange": {"type":"string","enum":["week","month","all"],"description":"Past 7 days, past 30 days or all time."},
+      "ReportPage": {
+        "type":"object","required":["organizationId","approvals","costs","nextCursor","items"],
+        "properties":{
+          "organizationId":{"type":"string"},"approvals":{"type":"boolean"},"costs":{"type":"boolean"},
+          "nextCursor":{"oneOf":[{"$ref":"#/components/schemas/ReportId"},{"type":"null"}]},
+          "items":{"type":"array","items":{"$ref":"#/components/schemas/DiscussionReport"},"maxItems":20}
+        }
+      },
+      "ReportReceipt": {
+        "type":"object","required":["task","replayed"],
+        "properties":{"task":{"$ref":"#/components/schemas/DiscussionReport"},"replayed":{"type":"boolean"}}
+      },
+      "ReportUsage": {
+        "type":"object","required":["reports","externalUsd"],
+        "properties":{"reports":{"type":"integer","enum":[1]},"externalUsd":{"type":"number","enum":[0]}}
+      },
+      "DiscussionReport": {
+        "type":"object",
+        "required":["id","requestId","owner","service","mine","range","status","requiresApproval","expiresAt","history","permissions","result"],
+        "properties":{
+          "id":{"$ref":"#/components/schemas/ReportId"},"requestId":{"$ref":"#/components/schemas/ReportId"},
+          "owner":{"type":"string"},"service":{"type":"boolean"},"mine":{"type":"boolean"},
+          "range":{"$ref":"#/components/schemas/ReportRange"},
+          "status":{"type":"string","enum":["pending","ready","cancelled","rejected","failed","succeeded"]},
+          "requiresApproval":{"type":"boolean"},"expiresAt":{"type":"string","format":"date-time"},
+          "history":{"type":"array","maxItems":3,"items":{
+            "type":"object","required":["event","actor","channel","at","traceId"],
+            "properties":{
+              "event":{"type":"string","enum":["created","approved","rejected","cancelled","succeeded","failed"]},
+              "channel":{"type":"string","enum":["browser","proxy","service_account"]},
+              "actor":{"type":"string"},"at":{"type":"string","format":"date-time"},"traceId":{"type":"string"}
+            }
+          }},
+          "permissions":{"type":"object","required":["review","cancel","run"],"properties":{
+            "review":{"type":"boolean"},"cancel":{"type":"boolean"},"run":{"type":"boolean"}
+          }},
+          "result":{"type":["object","null"],"required":["threads","replies","unanswered"],"properties":{
+            "threads":{"type":"integer","minimum":0},"replies":{"type":"integer","minimum":0},"unanswered":{"type":"integer","minimum":0}
+          }},
+          "cost":{"type":"object","required":["estimate","actual"],"properties":{
+            "estimate":{"$ref":"#/components/schemas/ReportUsage"},
+            "actual":{"oneOf":[{"$ref":"#/components/schemas/ReportUsage"},{"type":"null"}]}
+          }}
+        }
+      }
+    }
+  }
+}

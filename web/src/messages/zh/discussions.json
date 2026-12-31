@@ -63,5 +63,10 @@
   "assistantComment": "评论 ID",
   "updatesWaiting": "编辑期间讨论已更新。请先保存或复制草稿，再重新加载。",
   "reloadDiscussions": "重新加载讨论",
-  "accountChanged": "请使用与本应用相同的 NyxID 账号重新连接助手。"
+  "accountChanged": "请使用与本应用相同的 NyxID 账号重新连接助手。",
+  "discard": "确定放弃尚未保存的讨论内容吗？",
+  "unsaved": "更改未保存",
+  "confirmAudience": "可见范围",
+  "emptyPrompt": "可以在这里发布第一条话题。",
+  "deleteScope": "删除后无法恢复。"
 }

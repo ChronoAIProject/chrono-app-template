@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test src/permissions.test.ts src/config.test.ts src/account.test.ts src/locale.test.ts src/discussions.test.ts src/portalTools.test.ts src/discussionTools.test.ts src/connectionStream.test.ts vite.config.test.ts"
+    "test": "node --test src/permissions.test.ts src/config.test.ts src/modules.test.ts src/reports.test.ts src/account.test.ts src/locale.test.ts src/discussions.test.ts src/portalTools.test.ts src/discussionTools.test.ts src/connectionStream.test.ts vite.config.test.ts src/performance.test.ts"
   },
   "dependencies": {
     "@chronoai/nyx-assistant-sdk": "github:ChronoAIProject/nyx-assistant-sdk#v0.4.1",
@@ -20,14 +20,18 @@
     "@headlessui/react": "2.2.10",
     "lucide-react": "1.97.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-aria-components": "1.23.0",
+    "react-dom": "19.3.1",
+    "web-vitals": "6.2.3"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
     "marked": "18.4.5",
+    "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "vite": "8.4.6"
   }

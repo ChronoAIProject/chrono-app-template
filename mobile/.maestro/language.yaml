@@ -1,0 +1,24 @@
+appId: ${APP_ID}
+---
+- assertVisible: "欢迎使用"
+- tapOn:
+    id: language
+- assertVisible: "Welcome"
+- assertVisible: "Settings"
+- assertVisible: "简体中文"
+- assertVisible:
+    id: app-name
+- takeScreenshot: home-en
+- tapOn:
+    id: settings
+- assertVisible: "Done"
+- tapOn:
+    id: settings-language
+- assertVisible: "完成"
+- assertNotVisible: "Done"
+- takeScreenshot: settings-zh
+- tapOn:
+    id: done
+- assertVisible: "欢迎使用"
+- assertVisible: "English"
+- assertVisible: "设置"

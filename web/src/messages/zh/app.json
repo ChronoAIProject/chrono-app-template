@@ -7,7 +7,7 @@
   "layout": "布局",
   "palette": "配色",
   "studio": "界面工作室",
-  "studioDetail": "预览布局与配色，导出应用配置。",
+  "studioDetail": "预览名称、布局、配色和模块，导出应用配置。",
   "api": "应用 API",
   "apiDetail": "通过 OpenAPI 规范查看本站提供的接口。",
   "developers": "开发者中心",

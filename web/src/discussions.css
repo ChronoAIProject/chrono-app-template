@@ -27,10 +27,9 @@
 .discussion-page .danger { color: var(--danger); }
 .discussion-form { display: grid; gap: 15px; }
 .discussion-form label, .org-select { display: grid; gap: 6px; font-size: 13px; font-weight: 550; }
-.discussion-form input, .discussion-form textarea, .discussion-form select, .org-select select { width: 100%; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); padding: 10px 12px; color: var(--fg); font: inherit; }
+.discussion-form textarea, .discussion-form select, .org-select select { width: 100%; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); padding: 10px 12px; color: var(--fg); font: inherit; }
 .discussion-form textarea { resize: vertical; }
 .org-select { width: min(360px, 100%); margin-bottom: 22px; }
-.discussion-form .primary-button:disabled { opacity: .55; cursor: default; }
 .discussion-comments { margin: 25px 0 0; }
 .discussion-comments h2 { margin-bottom: 13px; }
 .discussion-comments .comment-card { border-top: 1px solid var(--line); padding: 18px 3px; }
@@ -46,7 +45,7 @@
   .discussion-tabs a { padding: 7px 9px; }
 }
 .discussion-title > div, .discussion-heading h2, .discussion-meta > * { min-width: 0; overflow-wrap: anywhere; }
-.discussion-heading .primary-button { flex: none; }
+.discussion-heading .ui-button { flex: none; }
 .discussion-confirmation {
   width: min(580px, calc(100vw - 32px)); max-height: 85dvh; margin: auto; padding: 24px;
   overflow: auto; border: 1px solid var(--line); border-radius: 12px; color: var(--fg); background: var(--panel);
@@ -55,3 +54,14 @@
 .discussion-confirmation dt { margin-top: 12px; font-size: 13px; color: var(--muted); }
 .discussion-confirmation dd { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .discussion-confirmation form, .discussion-confirmation p { margin-top: 18px; }
+.discussion-page .ui-feedback { margin-block: 14px; }
+.discussion-page .ui-feedback a { color: var(--text-accent); text-decoration: underline; }
+.discussion-form .ui-feedback { margin: 0; }
+.delete-confirm {
+  width: 100%; padding: 16px; background: color-mix(in srgb, var(--danger) 5%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--danger) 42%, var(--line)); border-radius: 10px;
+}
+.delete-confirm > div { width: 100%; }
+.delete-confirm strong { color: var(--danger); }
+.delete-confirm p { margin-block: 6px; max-height: 9em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.delete-confirm small { color: var(--muted); }

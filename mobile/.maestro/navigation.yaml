@@ -1,0 +1,32 @@
+appId: ${APP_ID}
+---
+- assertVisible: "欢迎使用"
+- tapOn:
+    id: settings
+- assertVisible:
+    id: settings-language
+- tapOn:
+    id: settings-language
+- assertVisible: "Done"
+- takeScreenshot: settings-en
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: done
+- assertNotVisible:
+    id: settings-language
+- assertVisible: "Welcome"
+- tapOn:
+    id: settings
+- assertVisible: "Done"
+- tapOn:
+    id: done
+- assertVisible: "Welcome"
+- takeScreenshot: home-after-back

@@ -1,0 +1,10 @@
+node_modules/
+.expo/
+.env*
+!.env.example
+dist/
+ios/
+android/
+/modules/single-post/bridge/build/
+*.tsbuildinfo
+.maestro/tests/

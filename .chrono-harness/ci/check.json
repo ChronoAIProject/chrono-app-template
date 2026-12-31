@@ -14,6 +14,9 @@
     "artifacts": [
       ".chrono-harness/bin/",
       ".chrono-harness/state/",
+      "mobile/node_modules/",
+      "mobile/dist/",
+      "mobile/.expo/",
       "web/node_modules/",
       "infra/chrono-cd/target/",
       ".chrono-harness/pr.json",
@@ -41,6 +44,10 @@
           "test:api-tests"
         ],
         "report_path": ".chrono-harness/state/api/check.json"
+      },
+      "mobile": {
+        "tests": ["test:mobile-tests"],
+        "report_path": ".chrono-harness/state/mobile/check.json"
       },
       "web": {
         "tests": [

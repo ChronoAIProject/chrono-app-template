@@ -551,7 +551,7 @@ async fn profile(client: &NyxId, token: &AccessToken) -> Result<nyxid_client::Pr
         })
 }
 
-// verus-boundary 7b52355e12af037ea3bb8fd451ff1f948fce28016ff9cd3732f552159de918ee Supplies the verified holder, service_account_id and registered scope to service_access and loads current claims with profile.
+// verus-boundary d9244ccbe70e1235d71e79831e9307a4f02ecec5f25826db6e62162940c5d9de Supplies the verified holder, service_account_id and registered scope to service_access and loads current claims with profile.
 async fn service_account_actor(a: &App, token: &str, required_scope: &str) -> Result<Actor> {
     let browser = a.browser.as_ref().ok_or(BAD)?;
     let client = browser.nyxid(a).await?;
@@ -579,6 +579,7 @@ async fn service_account_actor(a: &App, token: &str, required_scope: &str) -> Re
         user,
         kind: "service_account",
         permission_claims: Some(permissions::Claims {
+            service_account: true,
             roles: current.roles,
             groups: current.groups,
             permissions: current.permissions,
@@ -607,7 +608,7 @@ pub async fn actor(a: &App, h: &HeaderMap, method: &Method) -> Result<Option<Act
 }
 
 /// Direct service credentials are accepted only by routes that pass their registered action.
-// verus-boundary d26ae8436b05088736154227396aed07fee9e76f78936e9c0b57a8de33ccdf3f Applies channel and proxy_delete, checks delegation against the signed identity, retains any forwarded bearer for the request and applies needs_login and expected_account.
+// verus-boundary 121691e18cdc37f626e2ce5cb6da721dfa1846b9504e1d1e2be0f90e72cc9633 Applies channel and proxy_delete, retains the SDK caller classification, checks delegation against the signed identity, retains any forwarded bearer for the request and applies needs_login and expected_account.
 pub async fn action_actor(
     a: &App,
     h: &HeaderMap,
@@ -650,6 +651,7 @@ pub async fn action_actor(
                     .map(|s| policy::display_chars(s).into_iter().collect()),
             };
             let claims = permissions::Claims {
+                service_account: c.caller == nyxid_client::Caller::ServiceAccount,
                 roles: std::mem::take(&mut c.roles),
                 groups: std::mem::take(&mut c.groups),
                 permissions: std::mem::take(&mut c.permissions),

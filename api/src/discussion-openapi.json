@@ -525,6 +525,7 @@
           "visibility": {"$ref": "#/components/schemas/DiscussionVisibility"},
           "createdAt": {"type": "string", "format": "date-time"},
           "updatedAt": {"type": "string", "format": "date-time"},
+          "lastReplyAt": {"type": "string", "format": "date-time", "description": "Most recent visible reply update, when the workspace feed is enabled and replies exist."},
           "commentCount": {"type": "integer", "minimum": 0, "maximum": 1000}
         },
         "required": ["id", "title", "ownerType", "ownerId", "author", "visibility", "createdAt", "updatedAt", "commentCount"],

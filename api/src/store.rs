@@ -59,6 +59,7 @@ pub struct Store {
     pub db: Database,
     pub redis: Option<ConnectionManager>,
     threads: OnceCell<Collection<Document>>,
+    tasks: OnceCell<Collection<Document>>,
     grants: OnceCell<Collection<Document>>,
 }
 impl Store {
@@ -76,7 +77,7 @@ impl Store {
                 .build(),
         )
     }
-    // verus-boundary 419be25d91731808b549dd54136d110569756c77d86b48fc0b3c3ff73d23d07b Parses MongoDB options, configures the driver and uses configured_database to select the explicit or URI database before applying the app default. Builds the lazy Redis manager selected by redis_endpoint.
+    // verus-boundary a3a936cf900556f6fca5c0186ff5ab8308ebd45c56a8285dccb2cd539681a8ea Parses MongoDB options, configures the driver and uses configured_database to select the explicit or URI database before applying the app default. Builds the lazy Redis manager selected by redis_endpoint.
     pub async fn new(env: &Settings) -> std::result::Result<Self, Box<dyn Error>> {
         let mut opts = ClientOptions::parse(
             env.get("MONGODB_URI")
@@ -111,6 +112,7 @@ impl Store {
             db,
             redis,
             threads: OnceCell::new(),
+            tasks: OnceCell::new(),
             grants: OnceCell::new(),
         })
     }
@@ -134,6 +136,31 @@ impl Store {
             })
             .await
     }
+    // verus-boundary 34fc806a5aadefbf41b97b2db164cdb5e1ed15d9493f37b1b6c85eb64bf9e93d Initializes a majority-journaled task collection and its tenant, principal, idempotency and retention indexes through OnceCell.
+    pub async fn tasks(&self) -> Result<&Collection<Document>> {
+        self.tasks
+            .get_or_try_init(|| async {
+                let coll = self.durable_collection("workspaceTasks");
+                coll.create_indexes([
+                    IndexModel::builder()
+                        .keys(doc! {"org":1,"service":1,"owner":1,"requestId":1})
+                        .options(IndexOptions::builder().unique(true).build())
+                        .build(),
+                    IndexModel::builder()
+                        .keys(doc! {"org":1,"service":1,"owner":1,"_id":-1})
+                        .build(),
+                    IndexModel::builder().keys(doc! {"org":1,"_id":-1}).build(),
+                    IndexModel::builder()
+                        .keys(doc! {"expiresAt":1})
+                        .options(IndexOptions::builder().expire_after(Duration::ZERO).build())
+                        .build(),
+                ])
+                .await?;
+                Ok(coll)
+            })
+            .await
+    }
+
     // verus-boundary ea767519869b8024ca3d0c839e34cc7103ebfa142dd1a30b3db9fdb3231a19ca Initializes the MongoDB grants collection and its expiresAt TTL index through OnceCell.
     pub async fn grants(&self) -> Result<&Collection<Document>> {
         self.grants

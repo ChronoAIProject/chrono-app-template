@@ -4,6 +4,12 @@
 
 开发者可以在示例站的开发者中心查看浏览器登录、Agent 身份、布局工作室和发布流程，再从模板创建自己的 Nyx 应用。网页使用 React、TypeScript 和 Vite，API 使用 Rust、Axum、Kameo、Tokio 和 MongoDB。前后端共用一个站点域名，分别由 chrono-cd 把 `/` 和 `/api` 路由到独立服务。[打开开发者中心](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/developers) · [English developer center](https://chrono-app-starter-chronoai.apps.nyxid.ai/en/developers) · [预览布局与配色](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/studio) · [用此模板创建仓库](https://github.com/ChronoAIProject/chrono-app-template/generate)
 
+## 第一次用模板
+
+- **做网页**。用上方链接创建自己的仓库，克隆后按[本地启动](#本地启动)运行。在界面工作室改名、选布局和配色，导出的文件替换根目录的 [app.config.json](app.config.json)。可选工作区模块默认关闭。
+- **写自己的首页**。从 [web/src/AppPage.tsx](web/src/AppPage.tsx) 开始。它同时用于首页和工作室预览。中英文文案在 [zh/app.json](web/src/messages/zh/app.json) 和 [en/app.json](web/src/messages/en/app.json)，侧栏在 [WorkspaceNavigation.tsx](web/src/WorkspaceNavigation.tsx)。
+- **只做手机应用**。按 [React Native 启动说明](mobile/README.zh.md) 生成独立项目。创建命令会设置应用名、品牌色和双端标识。打开生成目录中的 `App.tsx` 即可替换首页，无需启动网页和后端。
+
 ![界面工作室的响应式布局预览](docs/studio.webp)
 
 [快速开始](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/developers/quickstart) · [API、身份与助手](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/developers/identity) · [架构与数据](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/developers/architecture) · [部署与验证](https://chrono-app-starter-chronoai.apps.nyxid.ai/zh/developers/deployment)
@@ -27,9 +33,28 @@ mise trust
 mise run app-dev
 ```
 
-打开 <http://localhost:5173/zh/> 进入界面工作室。本地 NyxID 在 <http://localhost:3000>，登录和授权仅使用本机测试账号。首次启动自动创建两个账号及 OAuth 客户端。在仓库的 Git 公共目录（`git rev-parse --path-format=absolute --git-common-dir`）下查看 `chrono-app/dev-cluster/keys/account.json` 和 `second.json`。不要提交、上传或打印凭据。
+打开 <http://localhost:5173/zh/> 进入首页，点击侧栏的**界面工作室**。本地 NyxID 在 <http://localhost:3000>，登录和授权仅使用本机测试账号。首次启动自动创建两个账号及 OAuth 客户端。在仓库的 Git 公共目录（`git rev-parse --path-format=absolute --git-common-dir`）下查看 `chrono-app/dev-cluster/keys/account.json` 和 `second.json`。不要提交、上传或打印凭据。
 
 运行 `mise run app-dev check` 验收跨副本登录、双账号退出隔离、并发读取和单副本故障恢复。运行 `mise run app-dev down` 停止容器，保留数据库和密钥。[本地集群与数据隔离](infra/chrono-cd/README.zh.md#mongodb)
+
+### 只看网页控件
+
+准备 Node.js 24，在仓库根目录运行以下命令。打开[开发者中心](http://127.0.0.1:5194/zh/developers)可查看控件和快速开始文档。仅启动网页时，首页、工作室和账号功能需要的 API 尚未运行。
+
+```sh
+npm ci --prefix web
+npm run dev --prefix web -- --host 127.0.0.1 --port 5194 --strictPort
+```
+
+[网页自动化说明](web/mobile-ios.md)涵盖桌面、触摸、转屏、键盘和表单校验。
+
+## 使用工作区
+
+桌面侧栏可以收起，窄屏下从左上角打开导航，按 Esc 返回。用户中心分别显示网页登录、服务配置和助手 Key 的状态。只有确认管理权限后才会出现组织权限入口。
+
+讨论和权限草稿只保存在当前页面内。切换语言会保留草稿，离开编辑页前会提示确认。如果权限保存失败，请先核对最新版本。重新应用会把修改带入编辑器，核对差异后需要再次保存。账号或组织变更、管理权限失效时会清除原权限草稿。
+
+按需开启通知中心、连接管理、活动记录与访问统计。四项默认关闭，配置、权限与回退见[工作区模块指南](docs/workspace.zh.md)。可[在 PostHog 查看网页性能](docs/workspace.zh.md#在-posthog-查看网页性能)，按 iOS 和 Android 比较主应用的表现。[Agent 任务](docs/reports.zh.md)可提供组织讨论统计、独立审批和用量回执。任务默认关闭，初始无授权。
 
 ## 使用讨论区
 
@@ -47,7 +72,9 @@ mise run app-dev
 
 TruReturing Live 提供三种场景风格。**星穹**（`holo`）在螺旋星河中展示青色轨道站；**矩阵**（`matrix`）在雷达网格上绘制绿色二进制雨；**曜白**（`light`）以日光、刻度星盘和磨砂晶体构图。观测台控制台显示本应用的资源与实际配置。[上游视觉参考](https://github.com/the-omega-institute/trureturing-live/tree/d907967f27b7e7feda791f157aa1a583444b23c0#architecture--interactive-views) · [MIT 许可](web/public/trureturing-license.txt)
 
-在**界面工作室**可为任意布局选择上述风格，也可选 **NyxID**（紫色、黑曜石底）、**Metaverse CMA**（青柠色、石墨灰底）或 **ChronoAI**（品牌蓝、黑与白），然后切换桌面与手机预览。浏览器会记住草稿。点击**导出配置**，用下载的文件替换仓库根目录的 `app.config.json`，把 `name` 改为应用名并提交。首页按该文件显示给所有访客。线上默认值随下一次 API 镜像发布生效。
+在**界面工作室**可为任意布局选择上述风格，也可选 **NyxID**（紫色、黑曜石底）、**Metaverse CMA**（青柠色、石墨灰底）或 **ChronoAI**（品牌蓝、黑与白），然后填写应用名称，选择模块，切换桌面与手机预览。可以撤销修改或恢复当前部署的默认值。核对公开配置后点击**导出配置**，用下载的文件替换仓库根目录的 `app.config.json` 并提交。首页按该文件显示给所有访客。线上默认值随下一次 API 镜像发布生效。
+
+在**开发者中心 → 组件预览**切换六套配色，试用表单校验与等待状态。预览留在浏览器内，工作室草稿不受影响。在网页构建环境中设置 `VITE_COMPONENT_PREVIEW=false` 可隐藏预览。业务页面可直接复用[共享控件](web/src/ui/Controls.tsx)。按钮、输入框与标签改编自 [Untitled UI React 开源版](https://github.com/untitleduico/react/tree/bff7606f3ce705f0ba5984f383f11f865024e1f7/components/base)，保留 [MIT 许可](web/public/untitled-ui-license.txt)。控件采用 React Aria、模板配色和 Lucide 图标。Tailwind 只在 `web/src/ui` 中扫描 `ui:` 前缀的工具类，未引入全局重置样式。
 
 新增页面会继承当前配色、文字颜色和字体。自己的组件也可以写 `background: var(--panel)` 和 `color: var(--fg)` 来使用这些颜色。要为整站换品牌色，在主题文件的预设层之后添加下面的规则。[主题文件](web/src/theme.css)
 
@@ -84,7 +111,7 @@ API 默认启用助手。设置 `NYX_ASSISTANT_ENABLED=false` 可以关闭挂件
 
 | 入口 | 修改内容 |
 | --- | --- |
-| [app.config.json](app.config.json) | 应用名称、默认布局和配色 |
+| [app.config.json](app.config.json) | 应用名称、布局、配色与模块开关 |
 | [web/src/AppPage.tsx](web/src/AppPage.tsx) | 首页内容、资源与操作入口 |
 | [web/src/Studio.tsx](web/src/Studio.tsx) 和 [styles.css](web/src/styles.css) | 外观选择器、通用布局、调色板和响应式样式 |
 | [api/src/main.rs](api/src/main.rs) | HTTP 接口。公开配置和健康探针开箱可用 |
